@@ -1,0 +1,58 @@
+# Local development infrastructure (P1-A08). Synthetic data only.
+name: longevityhub
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "54321:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  gcs:
+    image: fsouza/fake-gcs-server:1.52
+    command:
+      [
+        "-scheme",
+        "http",
+        "-port",
+        "4443",
+        "-public-host",
+        "localhost:4443",
+        "-data",
+        "/data",
+      ]
+    ports:
+      - "4443:4443"
+    volumes:
+      - ./docker/gcs-data:/data
+
+  # Optional: run with `docker compose --profile pubsub up` and set EVENT_TRANSPORT=pubsub
+  # (topics/subscriptions: `PUBSUB_EMULATOR_HOST=localhost:8085 bun run --cwd packages/events dev:pubsub`).
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    profiles: ["pubsub"]
+    command:
+      [
+        "gcloud",
+        "beta",
+        "emulators",
+        "pubsub",
+        "start",
+        "--host-port=0.0.0.0:8085",
+        "--project=longevityhub-local",
+      ]
+    ports:
+      - "8085:8085"
+
+volumes:
+  pgdata:
