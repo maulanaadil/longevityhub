@@ -1,0 +1,98 @@
+import { isStaffRole, type MeResponse, type TokenResponse } from "@repo/contracts";
+import { File, Paths } from "expo-file-system";
+import * as SecureStore from "expo-secure-store";
+import { create } from "zustand";
+
+const REFRESH_KEY = "lh.refreshToken";
+const USER_KEY = "lh.user";
+
+/**
+ * iOS keeps Keychain items (SecureStore) after the app is deleted. A marker in the app's own
+ * container tells a fresh install apart, so a reinstall never resumes the previous session.
+ */
+const clearSessionAfterReinstall = async () => {
+  const marker = new File(Paths.document, "installation.marker");
+  if (marker.exists) return;
+  await SecureStore.deleteItemAsync(REFRESH_KEY);
+  await SecureStore.deleteItemAsync(USER_KEY);
+  marker.create();
+};
+
+interface SessionState {
+  hydrated: boolean;
+  accessToken: string | null;
+  refreshToken: string | null;
+  user: MeResponse | null;
+  mfaPending: boolean;
+  setTokens: (tokens: TokenResponse) => Promise<void>;
+  setUser: (user: MeResponse) => void;
+  signOut: () => Promise<void>;
+  hydrate: () => Promise<void>;
+}
+
+export const useSession = create<SessionState>((set, get) => ({
+  hydrated: false,
+  accessToken: null,
+  refreshToken: null,
+  user: null,
+  mfaPending: false,
+
+  setTokens: async (tokens) => {
+    await SecureStore.setItemAsync(REFRESH_KEY, tokens.refreshToken);
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(tokens.user));
+    set({
+      accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: tokens.user,
+      mfaPending: tokens.mfaPending,
+    });
+  },
+
+  setUser: (user) => set({ user }),
+
+  signOut: async () => {
+    const { refreshToken } = get();
+    set({ accessToken: null, refreshToken: null, user: null, mfaPending: false });
+    await SecureStore.deleteItemAsync(REFRESH_KEY);
+    await SecureStore.deleteItemAsync(USER_KEY);
+    if (refreshToken) {
+      const { api } = await import("@/lib/api");
+      api.public("/v1/auth/sign-out", { refreshToken }).catch(() => undefined);
+    }
+  },
+
+  /** Restores the session from the stored refresh token before any route is shown. */
+  hydrate: async () => {
+    await clearSessionAfterReinstall();
+    const refreshToken = await SecureStore.getItemAsync(REFRESH_KEY);
+    if (!refreshToken) {
+      set({ hydrated: true });
+      return;
+    }
+    try {
+      const { api } = await import("@/lib/api");
+      const tokens = await api.public<TokenResponse>("/v1/auth/refresh", { refreshToken });
+      await get().setTokens(tokens);
+    } catch {
+      await SecureStore.deleteItemAsync(REFRESH_KEY);
+      await SecureStore.deleteItemAsync(USER_KEY);
+    } finally {
+      set({ hydrated: true });
+    }
+  },
+}));
+
+export const useRole = () => {
+  const user = useSession((s) => s.user);
+  const mfaPending = useSession((s) => s.mfaPending);
+  const roles = user?.roles ?? [];
+  const staff = roles.some(isStaffRole);
+  return {
+    signedIn: !!user,
+    isMember: !!user && !staff && roles.includes("MEMBER"),
+    isStaff: !!user && staff && !mfaPending,
+    mfaPending: !!user && staff && mfaPending,
+    isHubLead: roles.includes("HUB_LEAD"),
+    user,
+  };
+};
