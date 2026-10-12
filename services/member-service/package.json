@@ -39,7 +39,7 @@
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@types/node": "26.6.5",
-    "eslint": "10.9.1",
+    "eslint": "9.39.5",
     "typescript": "7.0.2",
     "tsdown": "0.23.1",
     "tsx": "4.23.15",

@@ -1,0 +1,25 @@
+# The member signs back in and sees the Member card with the issued Member ID.
+appId: id.longevityhub.app
+---
+- tapOn:
+    id: welcome-sign-in
+- extendedWaitUntil:
+    visible:
+      id: sign-in-identifier
+    timeout: 10000
+- tapOn:
+    id: sign-in-identifier
+- inputText: ${output.member.phone}
+- tapOn:
+    id: sign-in-password
+- inputText: ${output.member.password}
+- tapOn: "Nomor telepon atau email"
+- tapOn:
+    id: sign-in-submit
+- extendedWaitUntil:
+    visible:
+      id: member-card
+    timeout: 20000
+- assertVisible: ${maestro.copiedText}
+- assertVisible: ${output.member.name}
+- takeScreenshot: ../../../../.context/screenshots/e2e-03-member-card

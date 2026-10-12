@@ -1,0 +1,7 @@
+# Taps the native header back button (iOS has no system back key for Maestro's `back`).
+appId: id.longevityhub.app
+---
+- tapOn:
+    point: "9%,10%"
+- waitForAnimationToEnd:
+    timeout: 3000

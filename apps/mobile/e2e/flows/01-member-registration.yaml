@@ -1,0 +1,150 @@
+# Non-Member signs up → Calon Member fills in every required section → submits for review.
+appId: id.longevityhub.app
+---
+- runScript: ../scripts/new-member.js
+- runFlow: _open-app.yaml
+
+# Sign up
+- tapOn:
+    id: welcome-sign-up
+- extendedWaitUntil:
+    visible:
+      id: sign-up-phone
+    timeout: 10000
+- tapOn:
+    id: sign-up-phone
+- inputText: ${output.member.phone}
+- tapOn:
+    id: sign-up-password
+- inputText: ${output.member.password}
+- tapOn: "Nomor telepon"
+- tapOn:
+    id: sign-up-submit
+- extendedWaitUntil:
+    visible:
+      id: registration-home
+    timeout: 20000
+- assertVisible: "Belum lengkap"
+
+# Hub
+- tapOn:
+    id: section-hub
+- tapOn: "Pilih"
+- tapOn: "Hub Jakarta Selatan (DRAF)"
+- tapOn:
+    id: section-save
+
+# Identity
+- tapOn:
+    id: section-identity
+- tapOn:
+    id: field-fullName
+- inputText: ${output.member.name}
+- tapOn:
+    id: field-birthDate
+- inputText: ${output.member.birthDate}
+- tapOn: "Tanggal lahir"
+- tapOn:
+    text: "Pilih"
+    index: 0
+- tapOn: "Perempuan"
+- tapOn: "Pilih"
+- tapOn: "KTP"
+- tapOn:
+    id: field-identityNumber
+- inputText: ${output.member.identityNumber}
+- tapOn: "Jenis kelamin"
+- scrollUntilVisible:
+    element:
+      id: section-save
+    centerElement: true
+- tapOn:
+    id: section-save
+
+# Address
+- tapOn:
+    id: section-address
+- tapOn:
+    id: field-address
+- inputText: "Jl. Kemang Raya No. 1, RT 01/RW 02"
+- tapOn:
+    id: field-city
+- inputText: "Jakarta Selatan"
+- tapOn:
+    id: field-province
+- inputText: "DKI Jakarta"
+- tapOn: "Kota / kabupaten"
+- tapOn:
+    id: section-save
+
+# Emergency contact
+- tapOn:
+    id: section-emergency-contacts
+- tapOn:
+    id: ec-name
+- inputText: "Budi Santoso"
+- tapOn:
+    id: ec-relationship
+- inputText: "Suami"
+- tapOn:
+    id: ec-phone
+- inputText: ${output.member.emergencyPhone}
+- tapOn: "Hubungan"
+- scrollUntilVisible:
+    element:
+      id: ec-add
+    centerElement: true
+- tapOn:
+    id: ec-add
+- extendedWaitUntil:
+    visible: "Kontak tersimpan"
+    timeout: 10000
+- runFlow: _back.yaml
+
+# Identity document (bundled synthetic sample, dev builds only)
+- tapOn:
+    id: section-documents
+- tapOn:
+    id: document-sample
+- extendedWaitUntil:
+    visible:
+      id: registration-home
+    timeout: 20000
+
+# Consents (optional FOTO/KOMUNIKASI left off)
+- scrollUntilVisible:
+    element:
+      id: section-consents
+    centerElement: true
+- tapOn:
+    id: section-consents
+- tapOn:
+    id: consent-PRIVASI
+- tapOn:
+    id: consent-HAK_KEWAJIBAN
+- scrollUntilVisible:
+    element:
+      id: consents-save
+    centerElement: true
+- tapOn:
+    id: consents-save
+
+# Submit
+- scrollUntilVisible:
+    element:
+      id: registration-submit
+    centerElement: true
+- tapOn:
+    id: registration-submit
+- extendedWaitUntil:
+    visible: "Menunggu ditinjau"
+    timeout: 15000
+- takeScreenshot: ../../../../.context/screenshots/e2e-01-submitted
+
+# Sign out
+- tapOn: "Akun"
+- tapOn:
+    id: sign-out
+- extendedWaitUntil:
+    visible: "Indonesia Longevity Community Hub"
+    timeout: 10000

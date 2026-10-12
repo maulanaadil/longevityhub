@@ -1,0 +1,10 @@
+# Phase 1 demo: Non-Member → Calon Member → Admin review → Member Terverifikasi.
+# Requires the backend stack, the dev seed, the development build installed on the simulator
+# (bun run --cwd apps/mobile ios) and Metro on port 8090 (see apps/mobile/README.md).
+#   ADMIN_TOTP_SECRET=<admincrm.jkt01 secret> maestro test apps/mobile/e2e/flows/phase1-journey.yaml
+appId: id.longevityhub.app
+name: Phase 1 registration journey
+---
+- runFlow: 01-member-registration.yaml
+- runFlow: 02-admin-review.yaml
+- runFlow: 03-member-verified.yaml
