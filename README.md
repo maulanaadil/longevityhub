@@ -1,21 +1,22 @@
 # LongevityHub (Indonesia Longevity Community Hub)
 
-TypeScript microservices backend for the ILCH CRM, plus one role-based Expo React Native app (`apps/mobile`).
+TypeScript microservices backend for the ILCH CRM, one role-based Expo React Native app (`apps/mobile`) and a Next.js admin dashboard (`apps/dashboard`).
 
 - Architecture blueprint: [docs/architecture](docs/architecture/README.md)
 - Delivery phases: [docs/roadmap](docs/roadmap/README.md). **Phase 1 (simplified registration + first screening) is implemented**, see [phase-1-registration.md](docs/roadmap/phase-1-registration.md#implementation-status)
 
 ## What runs in Phase 1
 
-| Workspace                   | Port | Purpose                                                                                                                                             |
-| --------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/gateway`              | 8080 | Public BFF: token check, staff MFA enforcement, rate limits, routing, `/v1/me`, merged API docs (`/v1/docs`)                                        |
-| `services/identity-service` | 8081 | Member sign-up, sign-in, refresh-token rotation, staff invitations + TOTP MFA, roles, hubs, JWKS                                                    |
-| `services/member-service`   | 8082 | Calon Member onboarding, Admin hub verification, Member ID, first screening (skrining awal) by the Doctor                                           |
-| `apps/mobile`               | 8090 | Expo app (development build, Metro port): onboarding, member home, Verifikasi and Skrining tabs. See [apps/mobile/README.md](apps/mobile/README.md) |
-| `packages/contracts`        | –    | Zod schemas: enums, DTOs, events, error codes (shared with the app)                                                                                 |
-| `packages/service-kit`      | –    | Hono app factory, auth guards, problem+json, idempotency, outbox/audit, DB helpers, logging                                                         |
-| `packages/events`           | –    | Outbox publisher, Pub/Sub / HTTP transports, idempotent consumer (identity-service only in Phase 1)                                                 |
+| Workspace                   | Port | Purpose                                                                                                                             |
+| --------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/gateway`              | 8080 | Public BFF: token check, staff MFA enforcement, rate limits, routing, `/v1/me`, merged API docs (`/v1/docs`)                        |
+| `services/identity-service` | 8081 | Member sign-up, sign-in, refresh-token rotation, staff invitations + TOTP MFA, roles, hubs, JWKS                                    |
+| `services/member-service`   | 8082 | Calon Member onboarding, Admin hub verification, Member ID, first screening (skrining awal) by the Doctor                           |
+| `apps/mobile`               | 8090 | Expo app (development build, Metro port): onboarding, member home, Skrining tab. See [apps/mobile/README.md](apps/mobile/README.md) |
+| `apps/dashboard`            | 3000 | Next.js admin dashboard (staff sign-in with TOTP): verification queue. Server-side calls to the gateway (`GATEWAY_URL`)             |
+| `packages/contracts`        | –    | Zod schemas: enums, DTOs, events, error codes (shared with the app)                                                                 |
+| `packages/service-kit`      | –    | Hono app factory, auth guards, problem+json, idempotency, outbox/audit, DB helpers, logging                                         |
+| `packages/events`           | –    | Outbox publisher, Pub/Sub / HTTP transports, idempotent consumer (identity-service only in Phase 1)                                 |
 
 Data and content are in **Bahasa Indonesia** (tables, columns, status values, error titles); code, API keys, events and logs are in English. See [the naming convention](docs/architecture/cross-cutting.md#7-language--naming-convention) and [glossary](docs/architecture/glossary.md).
 

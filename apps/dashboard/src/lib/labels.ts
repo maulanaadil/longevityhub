@@ -1,0 +1,48 @@
+import type { Eligibility, HealthStatus, RegistrationStatus, Role, Sex } from "@repo/contracts";
+
+import type { Tone } from "@/components/ui";
+
+export const STATUS_LABEL: Record<RegistrationStatus, string> = {
+  MENUNGGU_VERIFIKASI: "Menunggu verifikasi",
+  TERVERIFIKASI: "Terverifikasi",
+  DITOLAK: "Ditolak",
+};
+
+export const STATUS_TONE: Record<RegistrationStatus, Tone> = {
+  MENUNGGU_VERIFIKASI: "primary",
+  TERVERIFIKASI: "success",
+  DITOLAK: "danger",
+};
+
+export const STATUS_FILTERS: { value: RegistrationStatus; label: string }[] = [
+  { value: "MENUNGGU_VERIFIKASI", label: "Menunggu" },
+  { value: "TERVERIFIKASI", label: "Terverifikasi" },
+  { value: "DITOLAK", label: "Ditolak" },
+];
+
+export const SEX_LABEL: Record<Sex, string> = { PEREMPUAN: "Perempuan", LAKI_LAKI: "Laki-laki" };
+
+export const HEALTH_STATUS_LABEL: Record<HealthStatus, string> = {
+  HIJAU: "Hijau — Sehat",
+  KUNING: "Kuning — Sehat dengan risiko",
+  MERAH: "Merah — Sakit",
+};
+
+export const HEALTH_STATUS_TONE: Record<HealthStatus, Tone> = { HIJAU: "success", KUNING: "warning", MERAH: "danger" };
+
+export const ELIGIBILITY_LABEL: Record<Eligibility, string> = {
+  LAYAK: "Layak",
+  LAYAK_BERSYARAT: "Layak bersyarat",
+  DITUNDA: "Ditunda sampai evaluasi",
+  DIRUJUK: "Dirujuk",
+};
+
+export const ROLE_LABEL: Record<Role, string> = {
+  SUPER_ADMIN_IT: "Super Admin IT",
+  HUB_LEAD: "Hub Lead",
+  ADMIN_CRM: "Admin CRM",
+  DOKTER: "Dokter",
+  HEALTH_COACH: "Health Coach",
+  FINANCE: "Finance",
+  MEMBER: "Member",
+};

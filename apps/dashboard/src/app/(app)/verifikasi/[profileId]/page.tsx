@@ -1,0 +1,75 @@
+import type { ProfileView } from "@repo/contracts";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { Badge, Card, Field, PageTitle } from "@/components/ui";
+import { ageFrom, formatBirthDate, formatDate, formatDateTime, formatDueDate } from "@/lib/format";
+import { GatewayError, staffApi } from "@/lib/gateway";
+import { ELIGIBILITY_LABEL, HEALTH_STATUS_LABEL, HEALTH_STATUS_TONE, SEX_LABEL, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
+
+import { DecisionPanel } from "./decision-panel";
+
+export default async function VerificationDetail({ params }: { params: Promise<{ profileId: string }> }) {
+  const { profileId } = await params;
+  const profile = await staffApi<ProfileView>(`/v1/registrations/${profileId}`).catch((error: unknown) => {
+    if (error instanceof GatewayError && error.status === 404) notFound();
+    throw error;
+  });
+  const screening = profile.screening;
+
+  return (
+    <>
+      <Link href={`/verifikasi?status=${profile.status}`} className="mb-6 inline-block text-[15px] text-muted hover:text-ink">
+        ← Kembali ke daftar
+      </Link>
+      <PageTitle subtitle={profile.memberNumber ?? "Calon Member"}>{profile.fullName}</PageTitle>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+        <div className="flex flex-col gap-6">
+          <Card title="Data pendaftar">
+            <dl>
+              <Field label="Status" value={<Badge tone={STATUS_TONE[profile.status]}>{STATUS_LABEL[profile.status]}</Badge>} />
+              <Field label="Nama lengkap" value={profile.fullName} />
+              <Field label="Tanggal lahir" value={`${formatBirthDate(profile.birthDate)} (${ageFrom(profile.birthDate)} tahun)`} />
+              <Field label="Jenis kelamin" value={SEX_LABEL[profile.sex]} />
+              <Field label="Nomor HP" value={profile.phone} />
+              <Field label="Hub" value={profile.hubName} />
+              <Field label="Tanggal daftar" value={formatDateTime(profile.createdAt)} />
+              {profile.verifiedAt && <Field label="Diverifikasi" value={formatDate(profile.verifiedAt)} />}
+            </dl>
+          </Card>
+
+          {profile.status === "DITOLAK" && (
+            <Card title="Alasan penolakan">
+              <p className="text-[15px] leading-relaxed">{profile.rejectionReason}</p>
+            </Card>
+          )}
+
+          {screening && (
+            <Card title="Skrining awal">
+              <dl>
+                <Field
+                  label="Status"
+                  value={
+                    screening.healthStatus ? (
+                      <Badge tone={HEALTH_STATUS_TONE[screening.healthStatus]}>{HEALTH_STATUS_LABEL[screening.healthStatus]}</Badge>
+                    ) : (
+                      <Badge tone={screening.overdue ? "warning" : "primary"}>
+                        {screening.overdue ? "Lewat tenggat" : "Menunggu dokter"}
+                      </Badge>
+                    )
+                  }
+                />
+                {screening.eligibility && <Field label="Kelayakan" value={ELIGIBILITY_LABEL[screening.eligibility]} />}
+                {screening.status === "MENUNGGU_SKRINING" && <Field label="Tenggat" value={formatDueDate(screening.dueAt)} />}
+                <Field label="Informasi kesehatan member" value={screening.healthInfoSubmitted ? "Sudah diisi" : "Belum diisi"} />
+              </dl>
+            </Card>
+          )}
+        </div>
+
+        {profile.status === "MENUNGGU_VERIFIKASI" && <DecisionPanel profileId={profile.profileId} fullName={profile.fullName} />}
+      </div>
+    </>
+  );
+}

@@ -269,6 +269,24 @@ describe("first screening (SOP Skrining)", () => {
     ).toBe(403);
   });
 
+  it("hides clinical notes from Admin CRM; Hub Lead sees them", async () => {
+    const m = await verifiedMember();
+    await submitHealthInfo(m.token);
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const lead = await t.staff("HUB_LEAD", [t.hubA]);
+    const asAdmin = await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, {
+      token: admin.token,
+    });
+    expect(asAdmin.body.screening).toMatchObject({
+      healthInfoSubmitted: true,
+      healthInfo: null,
+    });
+    const asLead = await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, {
+      token: lead.token,
+    });
+    expect(asLead.body.screening.healthInfo.medicalHistory).toBe("Hipertensi sejak 2020");
+  });
+
   it("has no screening to fill before verification", async () => {
     const m = await registered();
     expect((await submitHealthInfo(m.token)).body.code).toBe(

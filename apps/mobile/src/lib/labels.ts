@@ -23,12 +23,6 @@ export const STATUS_TONE: Record<RegistrationStatus, Tone> = {
   DITOLAK: "danger",
 };
 
-export const STATUS_FILTERS: { value: RegistrationStatus; label: string }[] = [
-  { value: "MENUNGGU_VERIFIKASI", label: "Menunggu" },
-  { value: "TERVERIFIKASI", label: "Terverifikasi" },
-  { value: "DITOLAK", label: "Ditolak" },
-];
-
 export const SCREENING_STATUS_LABEL: Record<ScreeningStatus, string> = {
   MENUNGGU_SKRINING: "Menunggu skrining",
   SELESAI: "Selesai",

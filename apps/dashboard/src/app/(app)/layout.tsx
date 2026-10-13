@@ -1,0 +1,51 @@
+import type { MeResponse } from "@repo/contracts";
+import Image from "next/image";
+import type { ReactNode } from "react";
+
+import { Button } from "@/components/ui";
+import { staffApi } from "@/lib/gateway";
+import { ROLE_LABEL } from "@/lib/labels";
+import { canUseDashboard } from "@/lib/session";
+
+import { signOut } from "./actions";
+import { NavLink } from "./nav-link";
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const me = await staffApi<MeResponse>("/v1/users/me");
+  const allowed = canUseDashboard(me.roles);
+
+  return (
+    <div className="flex min-h-dvh">
+      <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col border-r border-line px-4 py-6">
+        <div className="mb-8 flex items-center gap-3 px-2">
+          <Image src="/logo.png" alt="" width={36} height={36} className="rounded-lg" />
+          <div className="leading-tight">
+            <p className="text-[15px] font-semibold">LongevityHub</p>
+            <p className="text-[13px] text-muted">Dashboard admin</p>
+          </div>
+        </div>
+        {allowed && (
+          <nav className="flex flex-col gap-1">
+            <NavLink href="/verifikasi">Verifikasi member</NavLink>
+          </nav>
+        )}
+        <div className="mt-auto border-t border-line px-2 pt-4">
+          <p className="truncate text-[15px] font-medium">{me.email ?? me.phone}</p>
+          <p className="mb-3 text-[13px] text-muted">{me.roles.map((r) => ROLE_LABEL[r]).join(", ")}</p>
+          <form action={signOut}>
+            <Button type="submit" variant="secondary" className="h-10 w-full text-[14px]">
+              Keluar
+            </Button>
+          </form>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-10 py-10">
+        {allowed ? (
+          <div className="mx-auto max-w-5xl">{children}</div>
+        ) : (
+          <p className="text-[17px] text-muted">Akun ini tidak memiliki akses ke dashboard admin.</p>
+        )}
+      </main>
+    </div>
+  );
+}

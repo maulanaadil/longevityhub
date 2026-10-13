@@ -15,11 +15,13 @@ import { hubRefs, profiles, screenings } from "../db/schema";
 import { nextMemberNumber } from "../domain/member-number";
 import {
   assertSameHub,
+  canSeeClinicalNotes,
   cursorOffset,
   getHub,
   getProfile,
   profileView,
   recordAudit,
+  withoutClinicalNotes,
   type MemberDeps,
 } from "./data";
 import { findHub } from "./hubs";
@@ -128,7 +130,8 @@ export const getForStaff = async (
 ) => {
   const p = await getProfile(deps.db, profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
-  return profileView(deps.db, p);
+  const view = await profileView(deps.db, p);
+  return canSeeClinicalNotes(actor) ? view : withoutClinicalNotes(view);
 };
 
 /**
@@ -144,7 +147,8 @@ export const verify = async (
   withTransaction(deps.db, async (tx) => {
     const p = await getProfile(tx, profileId, { lock: true });
     assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
-    if (p.status === "TERVERIFIKASI") return profileView(tx, p);
+    if (p.status === "TERVERIFIKASI")
+      return withoutClinicalNotes(await profileView(tx, p));
     if (p.status !== "MENUNGGU_VERIFIKASI")
       throw new AppError("INVALID_STATUS_TRANSITION", {
         extra: { status: p.status },
