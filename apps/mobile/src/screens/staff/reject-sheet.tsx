@@ -1,3 +1,4 @@
+import type { ProfileView } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -7,15 +8,15 @@ import { ScrollView, Text } from "react-native";
 import { Button } from "@/components/button";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useReviewCache, type StaffView } from "@/hooks/use-review";
+import { useVerificationCache } from "@/hooks/use-verification";
 import { api } from "@/lib/api";
-import { colors } from "@/theme/colors";
+import { colors, type } from "@/theme/colors";
 
 export function RejectSheet({ profileId }: { profileId: string }) {
   const [reason, setReason] = useState("");
-  const cache = useReviewCache();
+  const cache = useVerificationCache();
   const reject = useMutation({
-    mutationFn: () => api.post<StaffView>(`/v1/registrations/${profileId}/reject`, { reason }),
+    mutationFn: () => api.post<ProfileView>(`/v1/registrations/${profileId}/reject`, { reason: reason.trim() }),
     onSuccess: (view) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       cache(view);
@@ -25,14 +26,37 @@ export function RejectSheet({ profileId }: { profileId: string }) {
   });
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-        Akun member akan dinonaktifkan. Gunakan hanya untuk data palsu, akun duplikat, atau pendaftaran di luar cakupan.
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={{ padding: 24, paddingTop: 32, gap: 24 }}>
+      <Text accessibilityRole="header" style={[type.title, { fontSize: 26, lineHeight: 32 }]}>
+        Tolak pendaftaran
       </Text>
-      <TextField testID="reject-reason" label="Alasan penolakan" value={reason} onChangeText={setReason} multiline />
+      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+        Gunakan hanya untuk data palsu, akun ganda, atau pendaftaran di luar cakupan Hub. Alasan akan ditampilkan kepada
+        Calon Member.
+      </Text>
+      <TextField
+        testID="reject-reason"
+        label="Alasan penolakan"
+        placeholder="Minimal 5 karakter"
+        value={reason}
+        onChangeText={setReason}
+        multiline
+        maxLength={500}
+      />
       <InlineError error={reject.error} />
-      <Button testID="reject-confirm" label="Tolak pendaftaran" variant="destructive" loading={reject.isPending} disabled={reason.trim().length < 5} onPress={() => reject.mutate()} />
+      <Button
+        testID="reject-confirm"
+        label="Tolak pendaftaran"
+        variant="destructive"
+        loading={reject.isPending}
+        disabled={reason.trim().length < 5}
+        onPress={() => reject.mutate()}
+      />
     </ScrollView>
   );
 }

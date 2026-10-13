@@ -1,5 +1,5 @@
-import { RegistrationHome } from "@/screens/member/registration-home";
+import { MemberHome } from "@/screens/member/home";
 
 export default function HomeRoute() {
-  return <RegistrationHome />;
+  return <MemberHome />;
 }

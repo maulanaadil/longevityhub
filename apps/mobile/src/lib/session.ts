@@ -87,12 +87,16 @@ export const useRole = () => {
   const mfaPending = useSession((s) => s.mfaPending);
   const roles = user?.roles ?? [];
   const staff = roles.some(isStaffRole);
+  const isHubLead = roles.includes("HUB_LEAD");
   return {
     signedIn: !!user,
     isMember: !!user && !staff && roles.includes("MEMBER"),
     isStaff: !!user && staff && !mfaPending,
     mfaPending: !!user && staff && mfaPending,
-    isHubLead: roles.includes("HUB_LEAD"),
+    isHubLead,
+    isVerifier: isHubLead || roles.includes("ADMIN_CRM"),
+    isDoctor: roles.includes("DOKTER"),
+    canViewScreenings: isHubLead || roles.includes("DOKTER"),
     user,
   };
 };

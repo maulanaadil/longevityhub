@@ -1,5 +1,5 @@
 /**
- * Development seed (P1-B08): pilot hubs + one staff user per role per hub, all with TOTP enabled.
+ * Development seed (P1-B08): pilot hubs + one staff user per Phase 1 role per hub, all with TOTP enabled.
  * Synthetic data only — refuses to run in production.
  */
 import { eq } from "drizzle-orm";
@@ -42,13 +42,7 @@ const PILOT_HUBS = [
     timezone: "Asia/Makassar",
   },
 ];
-const HUB_ROLES: Role[] = [
-  "HUB_LEAD",
-  "ADMIN_CRM",
-  "DOKTER",
-  "HEALTH_COACH",
-  "FINANCE",
-];
+const HUB_ROLES: Role[] = ["HUB_LEAD", "ADMIN_CRM", "DOKTER"];
 
 const hubIds: Record<string, string> = {};
 for (const h of PILOT_HUBS) {

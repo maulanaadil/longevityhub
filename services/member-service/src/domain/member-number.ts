@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
+import { like, max, sql } from "drizzle-orm";
 import { yymm, type DbOrTx } from "@repo/service-kit";
-import { memberNumberSequences } from "../db/schema";
+import { profiles } from "../db/schema";
 
 /** Proposed format (P1-D06): `LH-{KODEHUB}-{YYMM}-{SEQ5}`, e.g. LH-JKT01-2610-00042. */
 export const formatMemberNumber = (
@@ -9,10 +9,6 @@ export const formatMemberNumber = (
   seq: number,
 ) => `LH-${hubCode}-${period}-${String(seq).padStart(5, "0")}`;
 
-/**
- * Atomically takes the next sequence value for (hub, month) — safe under concurrent approvals
- * because the upsert row-locks the counter until the transaction ends. Numbers are never reused.
- */
 export const nextMemberNumber = async (
   tx: DbOrTx,
   hubCode: string,
@@ -20,13 +16,13 @@ export const nextMemberNumber = async (
   at = new Date(),
 ) => {
   const period = yymm(at, timezone);
+  const prefix = formatMemberNumber(hubCode, period, 0).slice(0, -5);
+  // Serialises verifications of the same hub-month until commit, so a number is never issued twice.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${prefix}))`);
   const [row] = await tx
-    .insert(memberNumberSequences)
-    .values({ hubCode, period, lastValue: 1 })
-    .onConflictDoUpdate({
-      target: [memberNumberSequences.hubCode, memberNumberSequences.period],
-      set: { lastValue: sql`${memberNumberSequences.lastValue} + 1` },
-    })
-    .returning({ lastValue: memberNumberSequences.lastValue });
-  return formatMemberNumber(hubCode, period, row!.lastValue);
+    .select({ last: max(profiles.memberNumber) })
+    .from(profiles)
+    .where(like(profiles.memberNumber, `${prefix}%`));
+  const lastSeq = row?.last ? Number(row.last.slice(prefix.length)) : 0;
+  return formatMemberNumber(hubCode, period, lastSeq + 1);
 };

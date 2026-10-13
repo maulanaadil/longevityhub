@@ -37,13 +37,11 @@ describe("PII helpers", () => {
   });
 
   it("renders problem+json with Indonesian titles", () => {
-    const p = new AppError("REQUIREMENTS_NOT_MET", {
-      extra: { gaps: [] },
-    }).toProblem("req-1");
+    const p = new AppError("REGISTRATION_ALREADY_EXISTS").toProblem("req-1");
     expect(p).toMatchObject({
-      status: 422,
-      code: "REQUIREMENTS_NOT_MET",
-      title: "Persyaratan pendaftaran belum lengkap",
+      status: 409,
+      code: "REGISTRATION_ALREADY_EXISTS",
+      title: "Data pendaftaran sudah dikirim",
       traceId: "req-1",
     });
   });

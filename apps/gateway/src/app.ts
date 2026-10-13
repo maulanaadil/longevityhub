@@ -38,14 +38,9 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/hubs", upstream: "identity" },
   { prefix: "/v1/sessions", upstream: "identity" },
   { prefix: "/v1/me/registration", upstream: "member" },
-  { prefix: "/v1/me/profile", upstream: "member" },
-  { prefix: "/v1/me/consents", upstream: "member" },
-  { prefix: "/v1/me/correction-requests", upstream: "member" },
-  { prefix: "/v1/consent-texts", upstream: "member" },
+  { prefix: "/v1/me/screening", upstream: "member" },
   { prefix: "/v1/registrations", upstream: "member" },
-  { prefix: "/v1/profiles", upstream: "member" },
-  { prefix: "/v1/duplicate-candidates", upstream: "member" },
-  { prefix: "/v1/correction-requests", upstream: "member" },
+  { prefix: "/v1/screenings", upstream: "member" },
 ];
 
 /** Endpoints reachable without an access token. */

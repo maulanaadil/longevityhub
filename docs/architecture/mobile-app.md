@@ -20,45 +20,49 @@
 
 ## 2. Route structure
 
+### Phase 1 (built)
+
+`apps/mobile` is an Expo development build (Metro on `:8090`). It is tested manually; see `apps/mobile/README.md`.
+
 ```
-apps/mobile/app/
-  _layout.tsx                 providers, auth gate, role resolver
-  (auth)/                     sign-up (member), sign-in, forgot-password, mfa-setup, mfa-verify (staff)
-  (member)/                   tabs, shown when the active role is MEMBER
-    home.tsx                  /v1/me/home: status cards + today's actions
-    registration/[section].tsx self-service registration (Calon Member): sections, consents, submit, review status/notes
-    passport/index.tsx        Paspor summary, baseline, targets
-    passport/entry/[date].tsx daily entry (draft autosave, submit)
-    program/index.tsx         "Program Saya": this week's tasks
-    program/task/[id].tsx     evidence submit
-    community/index.tsx       calendar, register/cancel, attendance history
-    billing/index.tsx         membership, invoices, upload payment proof
-    profile/…                 profile, emergency contacts, consents, notifications, settings
-  (staff)/                    tabs built from the active role
-    action-center.tsx         /v1/staff/home: queues by role
-    members/index.tsx         search (reporting member_360)
-    members/[id]/index.tsx    Member 360°
-    leads/…                   ADMIN_CRM
-    registrations/…           ADMIN_CRM: verification queue, duplicates
-    screening/…               DOKTER: queue, exam, decision, referrals
-    finance/…                 FINANCE: payment queue, invoices
-    program/…                 HEALTH_COACH: enrollments, plan editor, review queue
-    passport/…                HEALTH_COACH/ADMIN_CRM: create, baseline, targets, readiness, entry reviews
-    community/…               ADMIN_CRM/HEALTH_COACH: events, attendance
-    admin/…                   SUPER_ADMIN_IT: hubs, staff, packages
+apps/mobile/src/app/
+  _layout.tsx                         providers; Stack.Protected guards: signed out / MFA pending / member / staff
+  (auth)/index.tsx                    welcome
+  (auth)/onboarding.tsx               member sign-up onboarding (one question per screen)
+  (auth)/sign-in.tsx                  sign-in (phone or email + password)
+  mfa.tsx                             staff TOTP setup / verify
+  (member)/(home)/home.tsx            Beranda: registration status, Member ID, alasan penolakan, first screening
+  (member)/account/                   Akun
+  (staff)/(verify)/verifications.tsx  Verifikasi queue (ADMIN_CRM, HUB_LEAD)
+  (staff)/(verify)/registration/[profileId].tsx   detail → verify
+  (staff)/(verify)/reject/[profileId].tsx         reject sheet (reason)
+  (staff)/(screening)/screenings.tsx  Skrining queue (DOKTER, HUB_LEAD), overdue flag
+  (staff)/(screening)/screening/[screeningId].tsx detail → decision (DOKTER only)
+  (staff)/tasks/                      placeholder for other staff roles
+  (staff)/account/                    Akun
 ```
+
+**Onboarding** (Ro-style, one question per screen): nama lengkap → tanggal lahir → jenis kelamin → hub → nomor HP (+ email opsional) → kata sandi. The last step calls `POST /v1/auth/sign-up`, then `POST /v1/me/registration`. If a signed-in member has no registration yet (`404 REGISTRATION_NOT_FOUND`), Beranda shows the first four steps again (`complete-profile` mode).
 
 ### Tabs per role
 
-| Role               | Tabs                                                 |
-| ------------------ | ---------------------------------------------------- |
-| MEMBER (candidate) | Home · Registration · Profile                        |
-| MEMBER (active)    | Home · Paspor · Program · Komunitas · Profil         |
-| ADMIN_CRM          | Action Center · Members · Leads · Komunitas · More   |
-| DOKTER             | Action Center · Screening · Members · More           |
-| HEALTH_COACH       | Action Center · Reviews · Members · Komunitas · More |
-| FINANCE            | Action Center · Payments · Invoices · More           |
-| SUPER_ADMIN_IT     | Action Center · Members · Admin · More               |
+| Role                   | Tabs                                                 |
+| ---------------------- | ---------------------------------------------------- |
+| MEMBER (Phase 1)       | Beranda · Akun                                       |
+| ADMIN_CRM (Phase 1)    | Verifikasi · Akun                                    |
+| DOKTER (Phase 1)       | Skrining · Akun                                      |
+| HUB_LEAD (Phase 1)     | Verifikasi · Skrining · Akun                         |
+| other staff (Phase 1)  | Tugas (placeholder) · Akun                           |
+| MEMBER (active, later) | Home · Paspor · Program · Komunitas · Profil         |
+| ADMIN_CRM (later)      | Action Center · Members · Leads · Komunitas · More   |
+| DOKTER (later)         | Action Center · Screening · Members · More           |
+| HEALTH_COACH (later)   | Action Center · Reviews · Members · Komunitas · More |
+| FINANCE (later)        | Action Center · Payments · Invoices · More           |
+| SUPER_ADMIN_IT (later) | Action Center · Members · Admin · More               |
+
+### Later phases (planned)
+
+Member: Paspor (summary, daily entries), Program Saya, Komunitas, billing, profile data deferred from Phase 1 (emergency contacts, identity document, consents). Staff: Action Center, Member 360°, leads, full clinical screening (exam, H/K/M, referrals), finance, program, passport, community and admin screens.
 
 Screens are also guarded per route (`<RequireRole roles={["DOKTER"]}>`), but **the backend is the authority**. The UI only hides what the API would reject anyway.
 

@@ -4,5 +4,4 @@
 **/.turbo
 .context
 .git
-docker/gcs-data
 coverage

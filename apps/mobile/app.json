@@ -43,13 +43,6 @@
         }
       ],
       "expo-asset",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "LongevityHub memerlukan akses foto untuk mengunggah dokumen identitas Anda.",
-          "cameraPermission": "LongevityHub memerlukan kamera untuk memotret dokumen identitas Anda."
-        }
-      ],
       "expo-secure-store"
     ],
     "experiments": {

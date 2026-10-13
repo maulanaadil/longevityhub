@@ -4,7 +4,8 @@ import {
   ERROR_TITLES,
   ErrorCode,
   EventPayloads,
-  RequestFixesRequest,
+  DecideScreeningRequest,
+  eligibilityOf,
 } from "../src";
 
 /** Field names that would mean PII is leaving a service through an event. */
@@ -47,15 +48,46 @@ describe("error contracts", () => {
   });
 });
 
-describe("review DTOs", () => {
-  it("fix requests accept a subset of sections but not an empty object", () => {
+describe("screening DTOs", () => {
+  const base = {
+    examination: "TD 150/95, BMI 29",
+    clinicalAssessment: "Hipertensi grade 1, terkontrol obat",
+  };
+
+  it("accepts Kuning with monitoring and a written directive", () => {
     expect(
-      RequestFixesRequest.safeParse({ notes: { contact: "Nomor tidak aktif" } })
-        .success,
+      DecideScreeningRequest.safeParse({
+        ...base,
+        healthStatus: "KUNING",
+        directive: "LANJUT_DENGAN_MONITORING",
+        directiveNotes: "Pantau tekanan darah tiap minggu",
+      }).success,
     ).toBe(true);
-    expect(RequestFixesRequest.safeParse({ notes: {} }).success).toBe(false);
+  });
+
+  it("rejects a directive that does not match the status, and Merah without notes", () => {
     expect(
-      RequestFixesRequest.safeParse({ notes: { unknown: "x" } }).success,
+      DecideScreeningRequest.safeParse({
+        ...base,
+        healthStatus: "HIJAU",
+        directive: "RUJUK",
+      }).success,
     ).toBe(false);
+    expect(
+      DecideScreeningRequest.safeParse({
+        ...base,
+        healthStatus: "MERAH",
+        directive: "RUJUK",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("derives eligibility from status and directive", () => {
+    expect(eligibilityOf("HIJAU", "LANJUT_ASESMEN")).toBe("LAYAK");
+    expect(eligibilityOf("KUNING", "LANJUT_DENGAN_MONITORING")).toBe(
+      "LAYAK_BERSYARAT",
+    );
+    expect(eligibilityOf("MERAH", "RUJUK")).toBe("DIRUJUK");
+    expect(eligibilityOf("MERAH", "TUNDA")).toBe("DITUNDA");
   });
 });

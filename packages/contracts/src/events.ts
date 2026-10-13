@@ -1,13 +1,5 @@
 import { z } from "zod";
-import {
-  ConsentDecision,
-  ConsentType,
-  DuplicateMatchType,
-  HubStatus,
-  HubTimezone,
-  RegistrationSection,
-  Role,
-} from "./enums";
+import { HubStatus, HubTimezone, Role } from "./enums";
 
 /**
  * Integration events. Payloads carry IDs and statuses only — never PII
@@ -69,62 +61,6 @@ export const EventPayloads = {
     userId: z.uuid(),
     role: Role,
     hubId: z.uuid().nullable(),
-  }),
-  // member-service
-  "registration.created.v1": z.object({
-    profileId: z.uuid(),
-    userId: z.uuid(),
-  }),
-  "registration.submitted.v1": z.object({
-    profileId: z.uuid(),
-    hubId: z.uuid(),
-    round: z.number().int(),
-    reviewDueAt: z.iso.datetime({ offset: true }),
-  }),
-  "registration.fixes_requested.v1": z.object({
-    profileId: z.uuid(),
-    round: z.number().int(),
-    sections: z.array(RegistrationSection),
-  }),
-  "registration.rejected.v1": z.object({
-    profileId: z.uuid(),
-    userId: z.uuid().nullable(),
-    round: z.number().int(),
-    reasonCode: z.enum(["DITOLAK_REVIEW", "DUPLIKAT"]),
-  }),
-  "profile.account_linked.v1": z.object({
-    profileId: z.uuid(),
-    userId: z.uuid(),
-  }),
-  "member.verified.v1": z.object({
-    memberId: z.uuid(),
-    memberNumber: z.string(),
-    hubId: z.uuid(),
-    userId: z.uuid().nullable(),
-  }),
-  "member.reverification_required.v1": z.object({
-    memberId: z.uuid(),
-    reasonCode: z.string(),
-  }),
-  "member.profile_updated.v1": z.object({
-    memberId: z.uuid(),
-    sections: z.array(z.string()),
-  }),
-  "consent.recorded.v1": z.object({
-    profileId: z.uuid(),
-    consentType: ConsentType,
-    textVersion: z.number().int(),
-    decision: ConsentDecision,
-  }),
-  "consent.withdrawn.v1": z.object({
-    profileId: z.uuid(),
-    consentType: ConsentType,
-    textVersion: z.number().int(),
-  }),
-  "duplicate.flagged.v1": z.object({
-    profileId: z.uuid(),
-    matchedProfileId: z.uuid(),
-    matchType: DuplicateMatchType,
   }),
   // every service
   "audit.recorded.v1": z.object({

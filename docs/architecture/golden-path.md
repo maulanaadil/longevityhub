@@ -2,41 +2,37 @@
 
 This file traces one person through flows 01–07 and shows which service owns each step. Solid arrows are sync HTTP calls. Dashed arrows are async events over Pub/Sub. The gateway sits in front of every app call and is left out of the diagrams for readability.
 
-## A. Non-Member → Calon Member → Member Terverifikasi (flows 01–02, **Phase 1**)
+## A. Non-Member → Calon Member → Member Terverifikasi → skrining awal (flows 01–03, **Phase 1**)
 
-Self-service registration with an Admin review. Details are in [member-service](./services/member-service.md) and [Phase 1](../roadmap/phase-1-registration.md).
+Short onboarding, Admin hub verification and the first screening. Details are in [member-service](./services/member-service.md) and [Phase 1](../roadmap/phase-1-registration.md). member-service has no events yet, so this flow is sync only.
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor M as Non-Member / Calon Member (app)
-  actor A as Admin CRM
-  actor HL as Hub Lead
+  actor A as Admin hub (ADMIN_CRM / HUB_LEAD)
+  actor D as Doctor
   participant ID as identity
   participant MEM as member
 
-  M->>ID: POST /v1/auth/sign-up (phone + password, email optional)
+  Note over M: onboarding: name → DOB → sex → hub → phone (+ email) → password
+  M->>ID: POST /v1/auth/sign-up
   ID-->>M: session (role MEMBER)
-  M->>MEM: POST /v1/me/registration
-  MEM->>ID: link-profile
-  Note over MEM: profile BELUM_LENGKAP (Calon Member)
-  M->>MEM: PUT /me/registration/sections/* · emergency contacts · ID document
-  M->>MEM: POST /me/registration/consents (versioned) + rights & obligations
-  M->>MEM: POST /me/registration/submit (Idempotency-Key)
-  MEM->>MEM: duplicate detection → MENUNGGU_REVIEW (locked), review due +2 business days
-  A->>MEM: GET /registrations?status=MENUNGGU_REVIEW → claim
-  A->>MEM: contact log (call/WA, phone confirmed) · teach-back
-  alt possible duplicate
-    HL->>MEM: POST /duplicate-candidates/:id/resolve
+  M->>MEM: POST /v1/me/registration {fullName, birthDate, sex, hubId}
+  MEM->>ID: GET /internal/users/:id (copy phone)
+  Note over MEM: profil_member MENUNGGU_VERIFIKASI (Calon Member)
+  A->>MEM: GET /v1/registrations?status=MENUNGGU_VERIFIKASI
+  alt reject
+    A->>MEM: POST /v1/registrations/:id/reject {reason}
+    Note over MEM: DITOLAK + alasan_penolakan (account stays active)
+  else verify
+    A->>MEM: POST /v1/registrations/:id/verify
+    MEM->>MEM: tx: advisory lock → nomor_member → TERVERIFIKASI<br/>+ skrining_awal MENUNGGU_SKRINING (tenggat +2 business days)
   end
-  alt needs fixes
-    A->>MEM: POST /registrations/:id/request-fixes (notes per section)
-    MEM-->>M: PERLU_PERBAIKAN → member edits flagged sections → resubmit
-  end
-  A->>MEM: POST /registrations/:id/approve
-  MEM->>MEM: tx: issue nomor_member (new person only) → TERVERIFIKASI + outbox
-  M->>MEM: GET /me/profile (Member ID)
-  Note over MEM: member.verified.v1 → Phase 2 (screening, membership)
+  D->>MEM: GET /v1/screenings?status=MENUNGGU_SKRINING (earliest due first)
+  D->>MEM: POST /v1/screenings/:id/decision {LAYAK | LAYAK_BERSYARAT | DITUNDA | DIRUJUK}
+  Note over MEM: skrining_awal SELESAI
+  M->>MEM: GET /v1/me/registration (status, Member ID, screening)
 ```
 
 ## B. Screening → Membership → Payment → Activation (flows 03–04, W2–W4)
