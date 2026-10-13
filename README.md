@@ -22,13 +22,13 @@ Data and content are in **Bahasa Indonesia** (tables, columns, status values, er
 
 ## Prerequisites
 
-- Bun 1.3.14, Node ≥ 24, Docker (Postgres and Testcontainers)
+- Bun 1.3.14, Node ≥ 24, Docker (Postgres, fake-gcs for payment proofs, Testcontainers)
 
 ## Local development
 
 ```sh
 bun install
-bun run infra:up                                   # Postgres :54321
+bun run infra:up                                   # Postgres :54321, fake-gcs :4443
 for d in services/identity-service services/member-service apps/gateway; do cp -n $d/.env.example $d/.env; done
 bun run db:migrate                                 # services also migrate on start in development
 bun run seed                                       # identity: pilot hubs + HUB_LEAD, ADMIN_CRM, DOKTER per hub (prints TOTP secrets); member: DRAF packages

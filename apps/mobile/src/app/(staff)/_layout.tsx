@@ -11,6 +11,10 @@ export default function StaffTabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "checkmark.seal", selected: "checkmark.seal.fill" }} md="verified" />
         <NativeTabs.Trigger.Label>Verifikasi</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(payments)" hidden={!isHubAdmin} testID="tab-payments">
+        <NativeTabs.Trigger.Icon sf={{ default: "creditcard", selected: "creditcard.fill" }} md="payments" />
+        <NativeTabs.Trigger.Label>Pembayaran</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(screening)" hidden={!isDoctor} testID="tab-screening">
         <NativeTabs.Trigger.Icon sf={{ default: "stethoscope", selected: "stethoscope" }} md="medical_services" />
         <NativeTabs.Trigger.Label>Skrining</NativeTabs.Trigger.Label>

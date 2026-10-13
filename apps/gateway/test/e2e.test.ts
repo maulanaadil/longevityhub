@@ -13,6 +13,7 @@ import {
   uuidv7,
 } from "@repo/service-kit";
 import { TEST_AUDIENCE, TEST_ISSUER } from "@repo/service-kit/testing";
+import { memoryDriver } from "@repo/storage";
 import { buildApp as buildIdentity } from "identity-service/app";
 import {
   currentTotp,
@@ -62,6 +63,14 @@ beforeAll(async () => {
     logger,
     calendar: { holidays: new Set(), closingHour: 17 },
     screeningSlaDays: 2,
+    paymentVerificationSlaDays: 1,
+    paymentInstructions: {
+      bankName: "Bank Uji",
+      accountNumber: "1234567890",
+      accountHolder: "Longevity Hub",
+      note: "",
+    },
+    storage: memoryDriver().driver,
     identity: {
       baseUrl: "http://identity",
       client: async <T>(

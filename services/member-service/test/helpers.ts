@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { inject } from "vitest";
 import { createDb, createJwtVerifier, createLogger } from "@repo/service-kit";
+import { memoryDriver } from "@repo/storage";
 import {
   createTestKeys,
   jsonRequest,
@@ -15,11 +16,20 @@ import { hubRefs } from "../src/db/schema";
 export const setupMember = async () => {
   const { db, close } = createDb(inject("databaseUrl"), { max: 5 });
   const keys = await createTestKeys();
+  const storage = memoryDriver();
   const deps = {
     db,
     logger: createLogger({ service: "member-test", level: "silent" }),
     calendar: { holidays: new Set<string>(), closingHour: 17 },
     screeningSlaDays: 2,
+    paymentVerificationSlaDays: 1,
+    paymentInstructions: {
+      bankName: "Bank Uji",
+      accountNumber: "1234567890",
+      accountHolder: "Longevity Hub",
+      note: "Transfer sesuai total",
+    },
+    storage: storage.driver,
     identity: null,
     verifier: createJwtVerifier({
       issuer: TEST_ISSUER,
@@ -35,7 +45,7 @@ export const setupMember = async () => {
 
   const reset = async () => {
     await db.execute(
-      sql`truncate table persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -119,6 +129,7 @@ export const setupMember = async () => {
     member,
     staff,
     register,
+    storage,
     hubA,
     hubB,
     deps,

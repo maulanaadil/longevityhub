@@ -7,6 +7,7 @@ import {
   DEFAULT_CALENDAR,
   systemContext,
 } from "@repo/service-kit";
+import { memoryDriver } from "@repo/storage";
 import { SERVICE } from "../services/data";
 import { createPackage } from "../services/packages";
 import { DRAFT_PACKAGES } from "./seed-data";
@@ -23,6 +24,14 @@ const deps = {
   logger: createLogger({ service: SERVICE, level: "warn" }),
   calendar: DEFAULT_CALENDAR,
   screeningSlaDays: 2,
+  paymentVerificationSlaDays: 1,
+  paymentInstructions: {
+    bankName: "",
+    accountNumber: "",
+    accountHolder: "",
+    note: "",
+  },
+  storage: memoryDriver().driver,
   identity: null,
 };
 

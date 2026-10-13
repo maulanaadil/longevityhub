@@ -6,6 +6,7 @@ import {
   runMigrations,
   startServer,
 } from "@repo/service-kit";
+import { gcsDriver } from "@repo/storage";
 import { fileURLToPath } from "node:url";
 import { buildApp, createVerifier } from "./app";
 import { SERVICE } from "./services/data";
@@ -35,6 +36,18 @@ const deps = {
     closingHour: env.BUSINESS_CLOSING_HOUR,
   },
   screeningSlaDays: env.SCREENING_SLA_BUSINESS_DAYS,
+  paymentVerificationSlaDays: env.PAYMENT_VERIFICATION_SLA_BUSINESS_DAYS,
+  paymentInstructions: {
+    bankName: env.PAYMENT_BANK_NAME,
+    accountNumber: env.PAYMENT_ACCOUNT_NUMBER,
+    accountHolder: env.PAYMENT_ACCOUNT_HOLDER,
+    note: env.PAYMENT_NOTE,
+  },
+  storage: gcsDriver({
+    bucket: env.STORAGE_BUCKET,
+    emulatorEndpoint: env.STORAGE_EMULATOR_HOST,
+    publicEmulatorEndpoint: env.STORAGE_PUBLIC_EMULATOR_HOST,
+  }),
   identity: {
     client: createInternalClient({
       mode: env.INTERNAL_AUTH_MODE,

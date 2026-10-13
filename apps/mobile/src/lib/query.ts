@@ -1,4 +1,4 @@
-import type { RegistrationStatus, ScreeningStatus } from "@repo/contracts";
+import type { InvoiceStatus, RegistrationStatus, ScreeningStatus } from "@repo/contracts";
 import { QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api";
@@ -23,4 +23,7 @@ export const keys = {
   screenings: ["screenings"] as const,
   screeningQueue: (status: ScreeningStatus) => ["screenings", "queue", status] as const,
   screeningDetail: (screeningId: string) => ["screenings", "detail", screeningId] as const,
+  invoices: ["invoices"] as const,
+  invoiceQueue: (status: InvoiceStatus) => ["invoices", "queue", status] as const,
+  invoiceDetail: (invoiceId: string) => ["invoices", "detail", invoiceId] as const,
 };

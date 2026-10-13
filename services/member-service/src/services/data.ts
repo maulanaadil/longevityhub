@@ -1,8 +1,10 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import {
   agreementsComplete,
   eligibilityOf,
   type AgreementRecordView,
+  type InvoiceView,
+  type PaymentInstructions,
   type ProfileView,
   type ScreeningView,
 } from "@repo/contracts";
@@ -18,10 +20,13 @@ import {
   type Logger,
   type Principal,
 } from "@repo/service-kit";
+import type { StorageDriver } from "@repo/storage";
 import {
   agreements,
   auditLog,
   hubRefs,
+  invoices,
+  paymentProofs,
   profiles,
   screenings,
 } from "../db/schema";
@@ -32,6 +37,9 @@ export interface MemberDeps {
   db: Db;
   calendar: BusinessCalendar;
   screeningSlaDays: number;
+  paymentVerificationSlaDays: number;
+  paymentInstructions: PaymentInstructions;
+  storage: StorageDriver;
   identity: { client: InternalClient; baseUrl: string } | null;
   logger: Logger;
 }
@@ -59,7 +67,8 @@ export const getProfile = async (
 export const assertSameHub = (
   actor: Principal,
   hubId: string,
-  notFound: "REGISTRATION_NOT_FOUND" | "SCREENING_NOT_FOUND",
+  notFound:
+    "REGISTRATION_NOT_FOUND" | "SCREENING_NOT_FOUND" | "INVOICE_NOT_FOUND",
 ) => {
   const scope = hubScope(actor);
   if (scope && !scope.includes(hubId)) throw new AppError(notFound);
@@ -95,6 +104,74 @@ export const screeningView = (s: ScreeningRow): ScreeningView => ({
   decidedAt: s.decidedAt?.toISOString() ?? null,
   createdAt: s.createdAt.toISOString(),
 });
+
+export type InvoiceRow = typeof invoices.$inferSelect;
+type ProofRow = typeof paymentProofs.$inferSelect;
+
+export const invoiceView = (
+  inv: InvoiceRow,
+  proofs: ProofRow[],
+): InvoiceView => ({
+  invoiceId: inv.id,
+  invoiceNumber: inv.invoiceNumber,
+  profileId: inv.profileId,
+  status: inv.status,
+  packageId: inv.packageId,
+  packageCode: inv.packageCode,
+  packageName: inv.packageName,
+  period: inv.period,
+  price: inv.price,
+  discountPercent: inv.discountPercent,
+  total: inv.total,
+  createdAt: inv.createdAt.toISOString(),
+  paidAt: inv.paidAt?.toISOString() ?? null,
+  verificationDueAt: inv.verificationDueAt?.toISOString() ?? null,
+  overdue:
+    inv.status === "MENUNGGU_VERIFIKASI" &&
+    !!inv.verificationDueAt &&
+    inv.verificationDueAt.getTime() < Date.now(),
+  proofs: proofs
+    .filter((p) => p.invoiceId === inv.id && p.uploadedAt)
+    .sort((a, b) => b.uploadedAt!.getTime() - a.uploadedAt!.getTime())
+    .map((p) => ({
+      proofId: p.id,
+      status: p.status,
+      fileName: p.fileName,
+      contentType: p.contentType,
+      uploadedAt: p.uploadedAt!.toISOString(),
+      rejectionReason: p.rejectionReason,
+      reviewedAt: p.reviewedAt?.toISOString() ?? null,
+    })),
+  paymentInstructions: inv.paymentInstructions,
+});
+
+export const uploadedProofs = (db: DbOrTx, invoiceIds: string[]) =>
+  invoiceIds.length
+    ? db
+        .select()
+        .from(paymentProofs)
+        .where(
+          and(
+            inArray(paymentProofs.invoiceId, invoiceIds),
+            isNotNull(paymentProofs.uploadedAt),
+          ),
+        )
+    : Promise.resolve([]);
+
+export const loadInvoiceView = async (db: DbOrTx, inv: InvoiceRow) =>
+  invoiceView(inv, await uploadedProofs(db, [inv.id]));
+
+const currentInvoice = async (db: DbOrTx, profileId: string) => {
+  const [inv] = await db
+    .select()
+    .from(invoices)
+    .where(
+      and(eq(invoices.profileId, profileId), ne(invoices.status, "DIBATALKAN")),
+    )
+    .orderBy(desc(invoices.createdAt))
+    .limit(1);
+  return inv ? loadInvoiceView(db, inv) : null;
+};
 
 /** Latest decision per document type; older rows stay as history. */
 export const latestAgreements = async (
@@ -143,6 +220,7 @@ export const profileView = async (
     screening: screening ? screeningView(screening) : null,
     agreements: records,
     agreementsComplete: agreementsComplete(records),
+    invoice: await currentInvoice(db, p.id),
   };
 };
 

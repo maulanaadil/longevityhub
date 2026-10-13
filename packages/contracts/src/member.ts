@@ -11,6 +11,7 @@ import {
 } from "./enums";
 import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
+import { InvoiceView } from "./invoices";
 
 export const RegisterProfileRequest = z.object({
   fullName: z.string().trim().min(2).max(150),
@@ -71,6 +72,7 @@ export const ProfileView = z.object({
   screening: ScreeningView.nullable(),
   agreements: z.array(AgreementRecordView),
   agreementsComplete: z.boolean(),
+  invoice: InvoiceView.nullable().describe("Latest invoice that is not cancelled"),
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 
