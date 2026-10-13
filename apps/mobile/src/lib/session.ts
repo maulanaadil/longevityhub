@@ -97,6 +97,7 @@ export const useRole = () => {
     mfaPending: !!user && staff && mfaPending,
     isHubAdmin: roles.some((r) => HUB_ADMIN_ROLES.includes(r)),
     isDoctor: roles.includes("DOKTER"),
+    isCoach: roles.includes("HEALTH_COACH"),
     user,
   };
 };

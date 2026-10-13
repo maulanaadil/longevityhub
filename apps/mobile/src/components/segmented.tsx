@@ -41,6 +41,8 @@ export function Segmented<T extends string>({ value, options, onChange, testIDPr
             }}>
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={{ color: selected ? colors.label : colors.secondaryLabel, fontSize: 15, fontWeight: selected ? "600" : "500" }}>
               {o.label}
             </Text>

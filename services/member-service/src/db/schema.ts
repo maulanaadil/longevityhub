@@ -53,6 +53,18 @@ export const communicationPreferenceEnum = pgEnum("preferensi_komunikasi", [
   "TELEPON",
   "EMAIL",
 ]);
+export const scheduleTypeEnum = pgEnum("jenis_jadwal", [
+  "BASELINE",
+  "MONITORING_MINGGU_6",
+  "MONITORING_MINGGU_12",
+  "ONBOARDING",
+  "KONSULTASI",
+]);
+export const scheduleStatusEnum = pgEnum("status_jadwal", [
+  "TERJADWAL",
+  "SELESAI",
+  "DIBATALKAN",
+]);
 export const billingPeriodEnum = pgEnum("periode_tagihan", [
   "BULANAN",
   "TAHUNAN",
@@ -319,5 +331,34 @@ export const passports = pgTable(
   (t) => [
     uniqueIndex("paspor_sehat_nomor_uq").on(t.passportNumber),
     uniqueIndex("paspor_sehat_membership_uq").on(t.membershipId),
+  ],
+);
+
+/** Appointments set by Admin Hub or Health Coach (SOP Registrasi langkah 11: baseline, week 6, week 12). */
+export const schedules = pgTable(
+  "jadwal_member",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    type: scheduleTypeEnum("jenis").notNull(),
+    startsAt: tstz("mulai").notNull(),
+    durationMinutes: integer("durasi_menit").notNull(),
+    location: text("lokasi").notNull(),
+    officerUserId: uuid("petugas_user_id").notNull(),
+    officerName: text("petugas_nama").notNull(),
+    notes: text("catatan"),
+    status: scheduleStatusEnum("status").notNull().default("TERJADWAL"),
+    createdBy: uuid("dibuat_oleh"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("jadwal_member_hub_idx").on(t.hubId, t.status, t.startsAt),
+    index("jadwal_member_profil_idx").on(t.profileId),
   ],
 );

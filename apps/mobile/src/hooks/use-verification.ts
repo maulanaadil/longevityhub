@@ -19,10 +19,11 @@ export const useRegistrationQueue = (status: RegistrationStatus) =>
     select: (data) => data.pages.flatMap((p) => p.items),
   });
 
-export const useRegistrationDetail = (profileId: string) =>
+export const useRegistrationDetail = (profileId: string, enabled = true) =>
   useQuery({
     queryKey: keys.registrationDetail(profileId),
     queryFn: () => api.get<ProfileView>(`/v1/registrations/${profileId}`),
+    enabled,
   });
 
 /** Verify and reject return the fresh profile; verification also opens a screening. */

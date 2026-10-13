@@ -54,6 +54,9 @@ export const ErrorCode = z.enum([
   "MEMBERSHIP_NOT_FOUND",
   "COACH_NOT_FOUND",
   "PASSPORT_NOT_FOUND",
+  "SCHEDULE_NOT_FOUND",
+  "MEMBERSHIP_NOT_ACTIVE",
+  "OFFICER_NOT_FOUND",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -114,6 +117,9 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   MEMBERSHIP_NOT_FOUND: "Membership tidak ditemukan",
   COACH_NOT_FOUND: "Health Coach tidak ditemukan di Hub ini",
   PASSPORT_NOT_FOUND: "Paspor tidak ditemukan",
+  SCHEDULE_NOT_FOUND: "Jadwal tidak ditemukan",
+  MEMBERSHIP_NOT_ACTIVE: "Member belum memiliki membership aktif",
+  OFFICER_NOT_FOUND: "Petugas tidak ditemukan di Hub ini",
 };
 
 /** RFC 9457 problem details. */

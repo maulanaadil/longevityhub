@@ -11,6 +11,9 @@ export async function signOut() {
   const refreshToken = store.get(REFRESH_COOKIE)?.value;
   store.delete(ACCESS_COOKIE);
   store.delete(REFRESH_COOKIE);
-  if (refreshToken) await gateway("/v1/auth/sign-out", { body: { refreshToken } }).catch(() => undefined);
+  if (refreshToken)
+    await gateway("/v1/auth/sign-out", { body: { refreshToken } }).catch(
+      () => undefined,
+    );
   redirect("/login");
 }

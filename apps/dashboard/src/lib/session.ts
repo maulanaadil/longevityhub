@@ -7,7 +7,15 @@ export const DASHBOARD_ROLES: readonly Role[] = [
   "SUPER_ADMIN_IT",
   "HUB_LEAD",
   "ADMIN_CRM",
+  "HEALTH_COACH",
 ];
+
+export const homePathFor = (roles: readonly Role[]) =>
+  roles.some(
+    (r) => r === "SUPER_ADMIN_IT" || r === "HUB_LEAD" || r === "ADMIN_CRM",
+  )
+    ? "/verifications"
+    : "/schedules";
 
 export const canUseDashboard = (roles: readonly Role[]) =>
   roles.some((r) => DASHBOARD_ROLES.includes(r));

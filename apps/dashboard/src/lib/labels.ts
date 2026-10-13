@@ -107,3 +107,28 @@ export const DIRECTIVE_LABEL = {
   RUJUK: "Rujuk",
   TINDAK_LANJUT: "Tindak lanjut",
 } as const;
+
+export const SCHEDULE_TYPE_LABEL = {
+  BASELINE: "Baseline / Longevity Assessment",
+  MONITORING_MINGGU_6: "Monitoring minggu 6",
+  MONITORING_MINGGU_12: "Monitoring minggu 12",
+  ONBOARDING: "Onboarding",
+  KONSULTASI: "Konsultasi",
+} as const;
+
+export const SCHEDULE_STATUS_LABEL = {
+  TERJADWAL: "Terjadwal",
+  SELESAI: "Selesai",
+  DIBATALKAN: "Dibatalkan",
+} as const;
+export const SCHEDULE_STATUS_TONE = {
+  TERJADWAL: "primary",
+  SELESAI: "success",
+  DIBATALKAN: "neutral",
+} as const;
+
+export const SCHEDULE_FILTERS = [
+  { value: "TERJADWAL", label: "Mendatang" },
+  { value: "SELESAI", label: "Selesai" },
+  { value: "DIBATALKAN", label: "Dibatalkan" },
+] as const;

@@ -9,7 +9,10 @@ export default async function NewPackagePage() {
   await requireRole(...PACKAGE_ADMIN_ROLES);
   return (
     <>
-      <Link href="/packages" className="mb-6 inline-block text-[15px] text-muted hover:text-ink">
+      <Link
+        href="/packages"
+        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+      >
         ← Kembali ke daftar
       </Link>
       <PageTitle>Tambah paket</PageTitle>

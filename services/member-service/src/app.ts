@@ -1,5 +1,12 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  CreateScheduleRequest,
+  MyScheduleResponse,
+  PendingBaselineResponse,
+  ScheduleListQuery,
+  ScheduleListResponse,
+  ScheduleView,
+  UpdateScheduleRequest,
   AssignCoachRequest,
   CoachListResponse,
   CreateInvoiceRequest,
@@ -47,6 +54,7 @@ import { SERVICE, type MemberDeps } from "./services/data";
 import { submitAgreements } from "./services/agreements";
 import * as billing from "./services/invoices";
 import * as membership from "./services/membership";
+import * as scheduling from "./services/schedules";
 import * as catalogue from "./services/packages";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
@@ -73,6 +81,7 @@ const PackageParam = z.object({ packageId: z.uuid() });
 const InvoiceParam = z.object({ invoiceId: z.uuid() });
 const MembershipParam = z.object({ membershipId: z.uuid() });
 const PassportParam = z.object({ passportId: z.uuid() });
+const ScheduleParam = z.object({ scheduleId: z.uuid() });
 const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
@@ -89,6 +98,12 @@ export const buildApp = (deps: MemberAppDeps) => {
   const memberOnly = requireRoles("MEMBER");
   const hubAdmins = requireRoles("ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT");
   const doctors = requireRoles("DOKTER");
+  const schedulers = requireRoles(
+    "ADMIN_CRM",
+    "HUB_LEAD",
+    "SUPER_ADMIN_IT",
+    "HEALTH_COACH",
+  );
   const packageAdmins = requireRoles("SUPER_ADMIN_IT");
   const seesInactivePackages = (c: Parameters<typeof getPrincipal>[0]) =>
     hasAnyRole(getPrincipal(c), ["SUPER_ADMIN_IT"]);
@@ -708,6 +723,105 @@ export const buildApp = (deps: MemberAppDeps) => {
         ),
         200,
       ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/schedules/pending-baseline",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      summary:
+        "Active members without a baseline yet, with the 3-business-day due date",
+      responses: {
+        200: jsonContent(PendingBaselineResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(await scheduling.pendingBaselines(deps, getPrincipal(c)), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/schedules",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      request: { query: ScheduleListQuery },
+      responses: { 200: jsonContent(ScheduleListResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await scheduling.listSchedules(
+          deps,
+          getPrincipal(c),
+          c.req.valid("query"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/schedules",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      summary: "Schedule a baseline, monitoring, onboarding or consultation",
+      request: jsonBody(CreateScheduleRequest),
+      responses: { 201: jsonContent(ScheduleView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await scheduling.createSchedule(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/v1/schedules/{scheduleId}",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      summary: "Reschedule, complete or cancel (only while TERJADWAL)",
+      request: { params: ScheduleParam, ...jsonBody(UpdateScheduleRequest) },
+      responses: { 200: jsonContent(ScheduleView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await scheduling.updateSchedule(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").scheduleId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/schedules",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      responses: { 200: jsonContent(MyScheduleResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(await scheduling.mySchedules(deps, getPrincipal(c).userId), 200),
   );
 
   return app;

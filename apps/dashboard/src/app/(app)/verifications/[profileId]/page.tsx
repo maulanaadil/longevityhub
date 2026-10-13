@@ -3,6 +3,7 @@ import {
   AgreementType,
   type CoachView,
   type ProfileView,
+  type ScheduleView,
 } from "@repo/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,7 @@ import {
   formatDateTime,
   formatDueDate,
   formatRupiah,
+  formatScheduleTime,
 } from "@/lib/format";
 import { GatewayError, staffApi } from "@/lib/gateway";
 import {
@@ -25,6 +27,7 @@ import {
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_TONE,
   PERIOD_LABEL,
+  SCHEDULE_TYPE_LABEL,
   SEX_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
@@ -49,6 +52,13 @@ export default async function VerificationDetail({
     throw error;
   });
   const screening = profile.screening;
+  const schedules = profile.membership
+    ? (
+        await staffApi<{ items: ScheduleView[] }>(
+          `/v1/schedules?${new URLSearchParams({ profileId: profile.profileId, status: "TERJADWAL" })}`,
+        )
+      ).items
+    : [];
   const coaches = profile.membership
     ? (
         await staffApi<{ items: CoachView[] }>(
@@ -201,6 +211,39 @@ export default async function VerificationDetail({
                   Lihat & cetak Paspor Sehat
                 </Link>
               </div>
+            </Card>
+          )}
+
+          {profile.membership && (
+            <Card title="Jadwal">
+              {schedules.length === 0 ? (
+                <p className="text-[15px] text-muted">
+                  Belum ada jadwal mendatang.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {schedules.map((s) => (
+                    <li
+                      key={s.scheduleId}
+                      className="rounded-2xl bg-fill px-5 py-3 text-[15px]"
+                    >
+                      <p className="font-semibold">
+                        {SCHEDULE_TYPE_LABEL[s.type]}
+                      </p>
+                      <p className="text-[13px] text-muted">
+                        {formatScheduleTime(s.startsAt)} · {s.location} ·{" "}
+                        {s.officer.name}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link
+                href={`/schedules/new?${new URLSearchParams({ profileId: profile.profileId, name: profile.fullName })}`}
+                className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+              >
+                Buat jadwal
+              </Link>
             </Card>
           )}
 

@@ -22,3 +22,4 @@ export const VERIFIER_ROLES: Role[] = [
   "SUPER_ADMIN_IT",
 ];
 export const PACKAGE_ADMIN_ROLES: Role[] = ["SUPER_ADMIN_IT"];
+export const SCHEDULER_ROLES: Role[] = [...VERIFIER_ROLES, "HEALTH_COACH"];

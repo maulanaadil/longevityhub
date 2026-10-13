@@ -37,6 +37,7 @@ const deps = {
   },
   screeningSlaDays: env.SCREENING_SLA_BUSINESS_DAYS,
   paymentVerificationSlaDays: env.PAYMENT_VERIFICATION_SLA_BUSINESS_DAYS,
+  baselineSlaDays: env.BASELINE_SLA_BUSINESS_DAYS,
   paymentInstructions: {
     bankName: env.PAYMENT_BANK_NAME,
     accountNumber: env.PAYMENT_ACCOUNT_NUMBER,

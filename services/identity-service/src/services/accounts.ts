@@ -81,6 +81,7 @@ export const toMe = (
   ];
   return {
     id: user.id,
+    name: user.name,
     phone: user.phone,
     email: user.email,
     status: user.status,

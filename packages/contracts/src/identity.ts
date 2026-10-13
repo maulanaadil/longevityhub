@@ -50,6 +50,10 @@ export type RoleAssignmentView = z.infer<typeof RoleAssignmentView>;
 
 export const MeResponse = z.object({
   id: z.uuid(),
+  name: z
+    .string()
+    .nullable()
+    .describe("Staff display name; members have theirs in the member profile"),
   phone: z.string().nullable(),
   email: z.string().nullable(),
   status: AccountStatus,

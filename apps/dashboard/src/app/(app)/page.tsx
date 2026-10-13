@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
 
-export default function Home() {
-  redirect("/verifications");
+import { getMe } from "@/lib/me";
+import { homePathFor } from "@/lib/session";
+
+export default async function Home() {
+  redirect(homePathFor((await getMe()).roles));
 }
