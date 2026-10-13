@@ -17,7 +17,7 @@ export const parseLocalDate = (value: string) => {
   return new Date(y!, m! - 1, d!, 12);
 };
 
-export const formatBirthDate = (value: string | null | undefined) => (value ? date.format(parseLocalDate(value)) : "–");
+export const formatLocalDate = (value: string | null | undefined) => (value ? date.format(parseLocalDate(value)) : "–");
 
 export const ageFrom = (birthDate: string, today = new Date()) => {
   const birth = parseLocalDate(birthDate);

@@ -1,6 +1,7 @@
 import {
   AGREEMENT_DOCUMENTS,
   AgreementType,
+  type CoachView,
   type ProfileView,
 } from "@repo/contracts";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import {
 } from "@/lib/format";
 import { GatewayError, staffApi } from "@/lib/gateway";
 import {
+  COMMUNICATION_PREFERENCE_LABEL,
   ELIGIBILITY_LABEL,
   HEALTH_STATUS_LABEL,
   HEALTH_STATUS_TONE,
@@ -30,6 +32,7 @@ import {
 
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 
+import { CoachForm } from "./coach-form";
 import { DecisionPanel } from "./decision-panel";
 
 export default async function VerificationDetail({
@@ -46,6 +49,13 @@ export default async function VerificationDetail({
     throw error;
   });
   const screening = profile.screening;
+  const coaches = profile.membership
+    ? (
+        await staffApi<{ items: CoachView[] }>(
+          `/v1/coaches?hubId=${profile.hubId}`,
+        )
+      ).items
+    : [];
 
   return (
     <>
@@ -142,6 +152,82 @@ export default async function VerificationDetail({
               </dl>
             </Card>
           )}
+          {profile.membership && (
+            <Card title="Membership & Paspor Sehat">
+              <dl>
+                <Field
+                  label="Paket"
+                  value={`${profile.membership.packageName} · ${PERIOD_LABEL[profile.membership.period]}`}
+                />
+                <Field
+                  label="Berlaku"
+                  value={`${formatBirthDate(profile.membership.startDate)} – ${formatBirthDate(profile.membership.endDate)}`}
+                />
+                <Field
+                  label="Status"
+                  value={
+                    <Badge
+                      tone={
+                        profile.membership.status === "AKTIF"
+                          ? "success"
+                          : "neutral"
+                      }
+                    >
+                      {profile.membership.status === "AKTIF"
+                        ? "Aktif"
+                        : "Berakhir"}
+                    </Badge>
+                  }
+                />
+                <Field
+                  label="Nomor paspor"
+                  value={profile.membership.passportNumber}
+                />
+                <Field
+                  label="Health Coach"
+                  value={profile.membership.coach?.name ?? "Belum ditentukan"}
+                />
+              </dl>
+              <div className="mt-5 flex flex-col gap-4">
+                <CoachForm
+                  membershipId={profile.membership.membershipId}
+                  coaches={coaches}
+                  currentCoachId={profile.membership.coach?.userId ?? null}
+                />
+                <Link
+                  href={`/passports/${profile.membership.passportId}`}
+                  className="text-[15px] font-semibold text-brand hover:underline"
+                >
+                  Lihat & cetak Paspor Sehat
+                </Link>
+              </div>
+            </Card>
+          )}
+
+          {(profile.address || profile.emergencyContact) && (
+            <Card title="Data diri & kontak darurat">
+              <dl>
+                <Field label="Alamat" value={profile.address} />
+                <Field
+                  label="Preferensi komunikasi"
+                  value={
+                    profile.communicationPreference
+                      ? COMMUNICATION_PREFERENCE_LABEL[
+                          profile.communicationPreference
+                        ]
+                      : null
+                  }
+                />
+                {profile.emergencyContact && (
+                  <Field
+                    label="Kontak darurat"
+                    value={`${profile.emergencyContact.name} (${profile.emergencyContact.relationship}) · ${profile.emergencyContact.phone}`}
+                  />
+                )}
+              </dl>
+            </Card>
+          )}
+
           {profile.invoice && (
             <Card title="Tagihan">
               <dl>

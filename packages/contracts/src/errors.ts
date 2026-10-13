@@ -50,6 +50,10 @@ export const ErrorCode = z.enum([
   "PROOF_NOT_FOUND",
   "PROOF_NOT_UPLOADED",
   "PROOF_REQUIRED",
+  "PASSPORT_DATA_INCOMPLETE",
+  "MEMBERSHIP_NOT_FOUND",
+  "COACH_NOT_FOUND",
+  "PASSPORT_NOT_FOUND",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -96,7 +100,8 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   PACKAGE_NOT_FOUND: "Paket tidak ditemukan",
   PACKAGE_CODE_TAKEN: "Kode paket sudah digunakan",
   NOT_ELIGIBLE: "Hasil skrining belum menyatakan layak mengikuti program",
-  AGREEMENT_OUTDATED: "Versi dokumen sudah berubah, muat ulang lalu baca kembali",
+  AGREEMENT_OUTDATED:
+    "Versi dokumen sudah berubah, muat ulang lalu baca kembali",
   AGREEMENT_INCOMPLETE: "Semua pernyataan pada dokumen wajib harus disetujui",
   INVOICE_NOT_FOUND: "Tagihan tidak ditemukan",
   INVOICE_ALREADY_OPEN: "Masih ada tagihan yang belum selesai",
@@ -104,6 +109,11 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   PROOF_NOT_FOUND: "Bukti pembayaran tidak ditemukan",
   PROOF_NOT_UPLOADED: "File bukti pembayaran belum terunggah",
   PROOF_REQUIRED: "Status lunas hanya dapat ditetapkan dengan bukti pembayaran",
+  PASSPORT_DATA_INCOMPLETE:
+    "Lengkapi alamat, preferensi komunikasi, dan kontak darurat terlebih dahulu",
+  MEMBERSHIP_NOT_FOUND: "Membership tidak ditemukan",
+  COACH_NOT_FOUND: "Health Coach tidak ditemukan di Hub ini",
+  PASSPORT_NOT_FOUND: "Paspor tidak ditemukan",
 };
 
 /** RFC 9457 problem details. */

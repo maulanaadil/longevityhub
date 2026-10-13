@@ -147,3 +147,10 @@ export const ProofStatus = z.enum([
   "DITOLAK",
 ]);
 export type ProofStatus = z.infer<typeof ProofStatus>;
+
+export const CommunicationPreference = z.enum(["WHATSAPP", "TELEPON", "EMAIL"]);
+export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
+
+/** Derived from the membership dates in the hub's timezone. */
+export const MembershipStatus = z.enum(["AKTIF", "BERAKHIR"]);
+export type MembershipStatus = z.infer<typeof MembershipStatus>;

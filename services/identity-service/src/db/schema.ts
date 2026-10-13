@@ -43,6 +43,8 @@ export const users = pgTable(
     ...baseColumns(),
     phone: text("telepon"),
     email: text("email"),
+    /** Staff display name (printed on the Paspor Sehat for the Health Coach); members keep theirs in member-service. */
+    name: text("nama"),
     passwordHash: text("hash_kata_sandi"),
     status: accountStatusEnum("status_akun").notNull(),
     tokenVersion: integer("versi_token").notNull().default(1),

@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col border-r border-line px-4 py-6">
+      <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col border-r border-line px-4 py-6 print:hidden">
         <div className="mb-8 flex items-center gap-3 px-2">
           <Image src="/logo.png" alt="" width={36} height={36} className="rounded-lg" />
           <div className="leading-tight">
@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-10 py-10">
+      <main className="min-w-0 flex-1 px-10 py-10 print:p-0">
         {allowed ? (
           <div className="mx-auto max-w-5xl">{children}</div>
         ) : (

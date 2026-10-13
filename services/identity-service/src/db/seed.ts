@@ -1,5 +1,5 @@
 /**
- * Development seed (P1-B08): pilot hubs + one staff user per Phase 1 role per hub, all with TOTP enabled.
+ * Development seed (P1-B08): pilot hubs + one staff user per hub role (Hub Lead, Admin CRM, Dokter, Health Coach), all with TOTP enabled.
  * Synthetic data only — refuses to run in production.
  */
 import { eq } from "drizzle-orm";
@@ -42,7 +42,14 @@ const PILOT_HUBS = [
     timezone: "Asia/Makassar",
   },
 ];
-const HUB_ROLES: Role[] = ["HUB_LEAD", "ADMIN_CRM", "DOKTER"];
+const HUB_ROLES: Role[] = ["HUB_LEAD", "ADMIN_CRM", "DOKTER", "HEALTH_COACH"];
+const ROLE_TITLE: Partial<Record<Role, string>> = {
+  SUPER_ADMIN_IT: "Super Admin IT",
+  HUB_LEAD: "Hub Lead",
+  ADMIN_CRM: "Admin CRM",
+  DOKTER: "Dokter",
+  HEALTH_COACH: "Health Coach",
+};
 
 const hubIds: Record<string, string> = {};
 for (const h of PILOT_HUBS) {
@@ -68,13 +75,19 @@ const ensureStaff = async (
     .select()
     .from(users)
     .where(eq(users.email, email));
-  if (existing) return;
+  const name = `${ROLE_TITLE[role] ?? role} ${hubCode ?? "Pusat"} (DRAF)`;
+  if (existing) {
+    if (!existing.name)
+      await db.update(users).set({ name }).where(eq(users.id, existing.id));
+    return;
+  }
   const { secret } = generateTotpSecret(email);
   await withTransaction(db, async (tx) => {
     const id = uuidv7();
     await tx.insert(users).values({
       id,
       email,
+      name,
       passwordHash,
       status: "AKTIF",
       mfaEnabled: true,

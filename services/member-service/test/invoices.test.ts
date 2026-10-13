@@ -70,6 +70,18 @@ const readyMember = async (opts: { agreements?: boolean } = {}) => {
     },
     { token: doctor.token },
   );
+  await t.call(
+    "PUT",
+    "/v1/me/passport-data",
+    {
+      address: "Jl. Kemang Raya No. 1, Jakarta Selatan",
+      communicationPreference: "WHATSAPP",
+      emergencyContactName: "Budi Santoso",
+      emergencyContactRelationship: "Suami",
+      emergencyContactPhone: "0813 1111 2222",
+    },
+    { token: m.token },
+  );
   if (opts.agreements !== false) {
     await t.call(
       "POST",

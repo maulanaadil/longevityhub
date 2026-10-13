@@ -29,11 +29,13 @@ import {
   screenings,
 } from "../db/schema";
 import { nextInvoiceNumber } from "../domain/member-number";
+import { activateMembership } from "./membership";
 import {
   assertSameHub,
   cursorOffset,
   getHub,
   latestAgreements,
+  passportDataComplete,
   loadInvoiceView,
   recordAudit,
   SERVICE,
@@ -92,6 +94,8 @@ export const createInvoice = async (
       throw new AppError("NOT_ELIGIBLE");
     if (!agreementsComplete(await latestAgreements(tx, p.id)))
       throw new AppError("AGREEMENT_INCOMPLETE");
+    if (!passportDataComplete(p))
+      throw new AppError("PASSPORT_DATA_INCOMPLETE");
 
     const [open] = await tx
       .select({ id: invoices.id })
@@ -419,6 +423,7 @@ export const verifyInvoice = async (
       .set({ status: "LUNAS", paidAt: now, paidVerifiedBy: actor.userId })
       .where(eq(invoices.id, row.inv.id))
       .returning();
+    await activateMembership(tx, ctx, updated!);
     await recordAudit(tx, ctx, {
       action: "invoice.paid",
       entity: "tagihan",

@@ -548,6 +548,13 @@ export const buildApp = (deps: IdentityAppDeps) => {
     c.json({ items: await admin.listHubs(deps.db, { includeInactive: true }) }),
   );
 
+  app.get("/internal/staff", internalAuth, async (c) => {
+    const query = z
+      .object({ role: Role, hubId: z.uuid().optional() })
+      .parse(c.req.query());
+    return c.json({ items: await admin.staffWithRole(deps.db, query) });
+  });
+
   app.get("/internal/users/:id", internalAuth, async (c) => {
     const user = await getUserOrThrow(deps.db, c.req.param("id"));
     return c.json(toMe(user, await effectiveAssignments(deps.db, user.id)));

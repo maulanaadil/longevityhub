@@ -128,6 +128,7 @@ function ChoosePackage({ pkg, period }: { pkg: PackageView; period: BillingPerio
       </View>
     );
   }
+  if (!profile.passportDataComplete) return <Hint>Lengkapi data diri & kontak darurat di Beranda terlebih dahulu.</Hint>;
   if (!price) return null;
 
   const confirm = () =>

@@ -525,14 +525,12 @@ export const createPasswordResetToken = async (
   const token = randomToken(32);
   const expiresAt = new Date(Date.now() + RESET_HOURS * 3_600_000);
   await withTransaction(deps.db, async (tx) => {
-    await tx
-      .insert(passwordResets)
-      .values({
-        userId,
-        tokenHash: sha256Hex(token),
-        expiresAt,
-        createdBy: ctx.actorUserId,
-      });
+    await tx.insert(passwordResets).values({
+      userId,
+      tokenHash: sha256Hex(token),
+      expiresAt,
+      createdBy: ctx.actorUserId,
+    });
     await audit(tx, ctx, {
       action: "auth.reset_link_created",
       entity: "pengguna",

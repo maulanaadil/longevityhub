@@ -192,15 +192,13 @@ export const inviteStaff = async (
     if (hubId) await assertHubExists(tx, hubId);
     const userId = uuidv7();
     try {
-      await tx
-        .insert(users)
-        .values({
-          id: userId,
-          phone,
-          email,
-          status: "DIUNDANG",
-          createdBy: ctx.actorUserId,
-        });
+      await tx.insert(users).values({
+        id: userId,
+        phone,
+        email,
+        status: "DIUNDANG",
+        createdBy: ctx.actorUserId,
+      });
     } catch (err) {
       if (isUniqueViolation(err, "pengguna_telepon_uq"))
         throw new AppError("PHONE_ALREADY_REGISTERED");
@@ -480,4 +478,37 @@ export const listStaff = async (
       assignments: me.assignments,
     };
   });
+};
+
+/** Active staff holding a role (optionally in one hub), for other services to pick from (e.g. the Health Coach on a membership). */
+export const staffWithRole = async (
+  db: DbOrTx,
+  q: { role: Role; hubId?: string },
+) => {
+  const rows = await db
+    .select({
+      userId: users.id,
+      name: users.name,
+      email: users.email,
+      hubId: roleAssignments.hubId,
+    })
+    .from(roleAssignments)
+    .innerJoin(users, eq(users.id, roleAssignments.userId))
+    .where(
+      and(
+        eq(roleAssignments.role, q.role),
+        isNull(roleAssignments.revokedAt),
+        sql`${roleAssignments.effectiveFrom} <= now()`,
+        sql`(${roleAssignments.effectiveTo} is null or ${roleAssignments.effectiveTo} > now())`,
+        eq(users.status, "AKTIF"),
+        q.hubId ? eq(roleAssignments.hubId, q.hubId) : undefined,
+      ),
+    )
+    .orderBy(asc(users.name), asc(users.email));
+  return rows.map((r) => ({
+    userId: r.userId,
+    name: r.name ?? r.email ?? "Tanpa nama",
+    email: r.email,
+    hubId: r.hubId,
+  }));
 };

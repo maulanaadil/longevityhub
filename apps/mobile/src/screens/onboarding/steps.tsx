@@ -8,7 +8,7 @@ import { OptionRow } from "@/components/option-row";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
 import { useHubs } from "@/hooks/use-registration";
-import { formatBirthDate, parseLocalDate, toIsoDate } from "@/lib/format";
+import { formatLocalDate, parseLocalDate, toIsoDate } from "@/lib/format";
 import { SEX_OPTIONS } from "@/lib/labels";
 import type { OnboardingDraft } from "@/stores/onboarding";
 import { brand, colors } from "@/theme/colors";
@@ -73,7 +73,7 @@ export function BirthDateStep({ draft, update, errors }: StepProps) {
           justifyContent: "center",
         }}>
         <Text style={{ color: draft.birthDate ? colors.label : colors.tertiaryLabel, fontSize: 17 }}>
-          {draft.birthDate ? formatBirthDate(draft.birthDate) : "Pilih tanggal di kalender"}
+          {draft.birthDate ? formatLocalDate(draft.birthDate) : "Pilih tanggal di kalender"}
         </Text>
       </View>
       <Host matchContents={{ vertical: true }} style={{ alignSelf: "stretch" }}>
