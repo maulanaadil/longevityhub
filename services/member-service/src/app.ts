@@ -1,6 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   DecideScreeningRequest,
+  PackageInput,
+  PackageListQuery,
+  PackageListResponse,
+  PackageView,
   HealthInfoRequest,
   ProfileView,
   RegisterProfileRequest,
@@ -20,12 +24,14 @@ import {
   createService,
   errorResponses,
   getPrincipal,
+  hasAnyRole,
   jsonBody,
   jsonContent,
   requireRoles,
   type JwtVerifier,
 } from "@repo/service-kit";
 import { SERVICE, type MemberDeps } from "./services/data";
+import * as catalogue from "./services/packages";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
 
@@ -47,6 +53,7 @@ export const createVerifier = (opts: {
 
 const ProfileParam = z.object({ profileId: z.uuid() });
 const ScreeningParam = z.object({ screeningId: z.uuid() });
+const PackageParam = z.object({ packageId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
   const app = createService({
@@ -60,9 +67,12 @@ export const buildApp = (deps: MemberAppDeps) => {
   const ctx = (c: Parameters<typeof actionContext>[0]) =>
     actionContext(c, SERVICE);
   const memberOnly = requireRoles("MEMBER");
-  const verifiers = requireRoles("ADMIN_CRM", "HUB_LEAD");
+  const verifiers = requireRoles("ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT");
   const screeningViewers = requireRoles("DOKTER", "HUB_LEAD");
   const doctors = requireRoles("DOKTER");
+  const packageAdmins = requireRoles("SUPER_ADMIN_IT");
+  const seesInactivePackages = (c: Parameters<typeof getPrincipal>[0]) =>
+    hasAnyRole(getPrincipal(c), ["SUPER_ADMIN_IT"]);
 
   app.use("/v1/*", authenticate(deps.verifier));
 
@@ -285,6 +295,105 @@ export const buildApp = (deps: MemberAppDeps) => {
         ),
         200,
       ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/packages",
+      tags: ["packages"],
+      security: bearerSecurity,
+      summary:
+        "Package catalogue; inactive packages only for SUPER_ADMIN_IT with includeInactive=true",
+      request: { query: PackageListQuery },
+      responses: { 200: jsonContent(PackageListResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await catalogue.listPackages(deps, {
+          includeInactive:
+            !!c.req.valid("query").includeInactive && seesInactivePackages(c),
+        }),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/packages/{packageId}",
+      tags: ["packages"],
+      security: bearerSecurity,
+      request: { params: PackageParam },
+      responses: { 200: jsonContent(PackageView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await catalogue.getPackage(deps, c.req.valid("param").packageId, {
+          includeInactive: seesInactivePackages(c),
+        }),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/packages",
+      tags: ["packages"],
+      security: bearerSecurity,
+      middleware: [packageAdmins],
+      request: jsonBody(PackageInput),
+      responses: { 201: jsonContent(PackageView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await catalogue.createPackage(deps, ctx(c), c.req.valid("json")),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/packages/{packageId}",
+      tags: ["packages"],
+      security: bearerSecurity,
+      middleware: [packageAdmins],
+      summary: "Replace a package and its prices",
+      request: { params: PackageParam, ...jsonBody(PackageInput) },
+      responses: { 200: jsonContent(PackageView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await catalogue.updatePackage(
+          deps,
+          ctx(c),
+          c.req.valid("param").packageId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/v1/packages/{packageId}",
+      tags: ["packages"],
+      security: bearerSecurity,
+      middleware: [packageAdmins],
+      request: { params: PackageParam },
+      responses: { 204: { description: "Deleted" }, ...errorResponses },
+    }),
+    async (c) => {
+      await catalogue.deletePackage(
+        deps,
+        ctx(c),
+        c.req.valid("param").packageId,
+      );
+      return c.body(null, 204);
+    },
   );
 
   return app;

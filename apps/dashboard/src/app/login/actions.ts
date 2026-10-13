@@ -28,5 +28,5 @@ export async function signIn(_prev: SignInState, form: FormData): Promise<SignIn
     return { identifier, error: "Akun ini tidak memiliki akses ke dashboard admin." };
 
   writeSession(await cookies(), tokens);
-  redirect("/verifikasi");
+  redirect("/verifications");
 }

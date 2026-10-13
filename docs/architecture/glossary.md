@@ -17,26 +17,27 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 
 ## Statuses (stored values)
 
-| Concept                           | Code type             | DB enum / column     | Values                                                                                                       | SRS                     |
-| --------------------------------- | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------- |
-| Registration status               | `RegistrationStatus`  | `status_registrasi`  | `MENUNGGU_VERIFIKASI` (Calon Member), `TERVERIFIKASI`, `DITOLAK`                                             | A2, M2.3                |
-| First screening status            | `ScreeningStatus`     | `status_skrining`    | `MENUNGGU_SKRINING`, `SELESAI`                                                                               | PO procedure step 5     |
-| Health status (screening)         | `HealthStatus`        | `status_kesehatan`   | `HIJAU`, `KUNING`, `MERAH`                                                                                   | SOP Skrining §6         |
-| Screening directive               | `ScreeningDirective`  | `arahan_skrining`    | `LANJUT_ASESMEN`, `LANJUT_DENGAN_MONITORING`, `TUNDA`, `RUJUK`, `TINDAK_LANJUT`                              | SOP Skrining Lampiran 1 |
-| Eligibility (derived, not stored) | `Eligibility`         | –                    | `LAYAK`, `LAYAK_BERSYARAT`, `DITUNDA`, `DIRUJUK`                                                             | SOP Registrasi §7       |
-| Red flag (`tanda_bahaya`)         | `RedFlag`             | – (text[])           | `NYERI_DADA`, `SESAK_BERAT`, `PINGSAN`, `KELEMAHAN_MENDADAK`                                                 | Paspor Sehat p.5        |
-| Sex                               | `Sex`                 | `jenis_kelamin`      | `LAKI_LAKI`, `PEREMPUAN`                                                                                     | M2.2                    |
-| Account status                    | `AccountStatus`       | `status_akun`        | `DIUNDANG` (staff), `AKTIF`, `TERKUNCI`, `NONAKTIF`                                                          | X-R01                   |
-| Role                              | `Role`                | `peran`              | `SUPER_ADMIN_IT`, `HUB_LEAD`, `ADMIN_CRM`, `DOKTER`, `HEALTH_COACH`, `FINANCE`, `MEMBER`                     | A2                      |
-| Membership _(Phase 2)_            | `MembershipStatus`    | `status_membership`  | `AKTIF`, `TIDAK_AKTIF` (+ reason: `BELUM_MULAI`, `KEDALUWARSA`, `JEDA`, `SUSPEND`, `BERHENTI`, `DIHENTIKAN`) | A2, M2.3                |
-| Clinical _(Phase 2)_              | `ClinicalStatus`      | `status_klinis`      | `HIJAU`, `KUNING`, `MERAH` (+ `BELUM_DISKRINING`)                                                            | A2                      |
-| Invoice _(Phase 2)_               | `InvoiceStatus`       | `status_invoice`     | `DRAF`, `TERBIT`, `SEBAGIAN`, `LUNAS`, `BATAL` (+ overdue flag)                                              | M2.5                    |
-| Payment _(Phase 2)_               | `PaymentStatus`       | `status_pembayaran`  | `MENUNGGU_VERIFIKASI`, `VALID`, `DITOLAK`                                                                    | M2.5                    |
-| Program _(Phase 4)_               | `ProgramStatus`       | `status_program`     | `PERSIAPAN`, `BERJALAN`, `JEDA`, `SELESAI`, `BERHENTI`, `DIHENTIKAN`, `DIRUJUK`                              | A2                      |
-| Daily record _(Phase 3)_          | `EntryStatus`         | `status_catatan`     | `DRAF`, `DIKIRIM`, `DITINJAU`, `PERLU_KOREKSI`, `DIKOREKSI`                                                  | M1.6                    |
-| Participation _(Phase 5)_         | `ParticipationStatus` | `status_partisipasi` | `ADA_PARTISIPASI`, `BELUM_ADA_PARTISIPASI`, `NA`                                                             | A2, M4.4                |
-| Attendance _(Phase 5)_            | `AttendanceStatus`    | `status_kehadiran`   | `BELUM_DIVERIFIKASI`, `HADIR`, `PARSIAL`, `IZIN`, `TIDAK_HADIR`                                              | M4.2                    |
-| Task _(Phase 2)_                  | `TaskStatus`          | `status_tugas`       | `TERBUKA`, `DIKERJAKAN`, `MENUNGGU`, `SELESAI`, `DIBATALKAN`                                                 | B1                      |
+| Concept                           | Code type             | DB enum / column     | Values                                                                                                       | SRS                      |
+| --------------------------------- | --------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| Registration status               | `RegistrationStatus`  | `status_registrasi`  | `MENUNGGU_VERIFIKASI` (Calon Member), `TERVERIFIKASI`, `DITOLAK`                                             | A2, M2.3                 |
+| First screening status            | `ScreeningStatus`     | `status_skrining`    | `MENUNGGU_SKRINING`, `SELESAI`                                                                               | PO procedure step 5      |
+| Health status (screening)         | `HealthStatus`        | `status_kesehatan`   | `HIJAU`, `KUNING`, `MERAH`                                                                                   | SOP Skrining §6          |
+| Screening directive               | `ScreeningDirective`  | `arahan_skrining`    | `LANJUT_ASESMEN`, `LANJUT_DENGAN_MONITORING`, `TUNDA`, `RUJUK`, `TINDAK_LANJUT`                              | SOP Skrining Lampiran 1  |
+| Eligibility (derived, not stored) | `Eligibility`         | –                    | `LAYAK`, `LAYAK_BERSYARAT`, `DITUNDA`, `DIRUJUK`                                                             | SOP Registrasi §7        |
+| Red flag (`tanda_bahaya`)         | `RedFlag`             | – (text[])           | `NYERI_DADA`, `SESAK_BERAT`, `PINGSAN`, `KELEMAHAN_MENDADAK`                                                 | Paspor Sehat p.5         |
+| Sex                               | `Sex`                 | `jenis_kelamin`      | `LAKI_LAKI`, `PEREMPUAN`                                                                                     | M2.2                     |
+| Billing period                    | `BillingPeriod`       | `periode_tagihan`    | `BULANAN`, `TAHUNAN`                                                                                         | SOP Registrasi langkah 6 |
+| Account status                    | `AccountStatus`       | `status_akun`        | `DIUNDANG` (staff), `AKTIF`, `TERKUNCI`, `NONAKTIF`                                                          | X-R01                    |
+| Role                              | `Role`                | `peran`              | `SUPER_ADMIN_IT`, `HUB_LEAD`, `ADMIN_CRM`, `DOKTER`, `HEALTH_COACH`, `FINANCE`, `MEMBER`                     | A2                       |
+| Membership _(Phase 2)_            | `MembershipStatus`    | `status_membership`  | `AKTIF`, `TIDAK_AKTIF` (+ reason: `BELUM_MULAI`, `KEDALUWARSA`, `JEDA`, `SUSPEND`, `BERHENTI`, `DIHENTIKAN`) | A2, M2.3                 |
+| Clinical _(Phase 2)_              | `ClinicalStatus`      | `status_klinis`      | `HIJAU`, `KUNING`, `MERAH` (+ `BELUM_DISKRINING`)                                                            | A2                       |
+| Invoice _(Phase 2)_               | `InvoiceStatus`       | `status_invoice`     | `DRAF`, `TERBIT`, `SEBAGIAN`, `LUNAS`, `BATAL` (+ overdue flag)                                              | M2.5                     |
+| Payment _(Phase 2)_               | `PaymentStatus`       | `status_pembayaran`  | `MENUNGGU_VERIFIKASI`, `VALID`, `DITOLAK`                                                                    | M2.5                     |
+| Program _(Phase 4)_               | `ProgramStatus`       | `status_program`     | `PERSIAPAN`, `BERJALAN`, `JEDA`, `SELESAI`, `BERHENTI`, `DIHENTIKAN`, `DIRUJUK`                              | A2                       |
+| Daily record _(Phase 3)_          | `EntryStatus`         | `status_catatan`     | `DRAF`, `DIKIRIM`, `DITINJAU`, `PERLU_KOREKSI`, `DIKOREKSI`                                                  | M1.6                     |
+| Participation _(Phase 5)_         | `ParticipationStatus` | `status_partisipasi` | `ADA_PARTISIPASI`, `BELUM_ADA_PARTISIPASI`, `NA`                                                             | A2, M4.4                 |
+| Attendance _(Phase 5)_            | `AttendanceStatus`    | `status_kehadiran`   | `BELUM_DIVERIFIKASI`, `HADIR`, `PARSIAL`, `IZIN`, `TIDAK_HADIR`                                              | M4.2                     |
+| Task _(Phase 2)_                  | `TaskStatus`          | `status_tugas`       | `TERBUKA`, `DIKERJAKAN`, `MENUNGGU`, `SELESAI`, `DIBATALKAN`                                                 | B1                       |
 
 ## Phase 1 tables
 
@@ -48,6 +49,8 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `profiles`       | `profil_member`   | Profil member tunggal                    |
 | `screenings`     | `skrining_awal`   | Skrining awal (moves to screening later) |
 | `hubRefs`        | `hub_ref`         | Hub (copy in member-service)             |
+| `packages`       | `paket`           | Paket layanan (katalog untuk semua Hub)  |
+| `packagePrices`  | `harga_paket`     | Harga paket per periode                  |
 | `auditLog`       | `log_audit`       | Audit (X-R03)                            |
 
 ## Selected Phase 1 columns
@@ -76,6 +79,20 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `directive`                 | `arahan`                                  | `skrining_awal`                  |
 | `directiveNotes`            | `catatan_arahan`                          | `skrining_awal`                  |
 | `location`                  | `lokasi`                                  | `skrining_awal`                  |
+| `code`                      | `kode`                                    | `paket`                          |
+| `name`                      | `nama`                                    | `paket`                          |
+| `description`               | `deskripsi`                               | `paket`                          |
+| `duration`                  | `durasi`                                  | `paket`                          |
+| `schedule`                  | `jadwal`                                  | `paket`                          |
+| `benefits`                  | `manfaat`                                 | `paket`                          |
+| `included`                  | `termasuk`                                | `paket`                          |
+| `excluded`                  | `tidak_termasuk`                          | `paket`                          |
+| `active`                    | `aktif`                                   | `paket`                          |
+| `sortOrder`                 | `urutan`                                  | `paket`                          |
+| `packageId`                 | `paket_id`                                | `harga_paket`                    |
+| `period`                    | `periode`                                 | `harga_paket`                    |
+| `price`                     | `harga (rupiah)`                          | `harga_paket`                    |
+| `discountPercent`           | `diskon_persen`                           | `harga_paket`                    |
 | `doctorId`                  | `dokter_id`                               | `skrining_awal`                  |
 | `decidedAt`                 | `diputuskan_pada`                         | `skrining_awal`                  |
 | `timezone`                  | `zona_waktu`                              | `hub`, `hub_ref`                 |

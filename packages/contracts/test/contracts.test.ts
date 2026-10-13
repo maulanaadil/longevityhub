@@ -6,6 +6,8 @@ import {
   EventPayloads,
   DecideScreeningRequest,
   eligibilityOf,
+  finalPrice,
+  PackageInput,
 } from "../src";
 
 /** Field names that would mean PII is leaving a service through an event. */
@@ -89,5 +91,33 @@ describe("screening DTOs", () => {
     );
     expect(eligibilityOf("MERAH", "RUJUK")).toBe("DIRUJUK");
     expect(eligibilityOf("MERAH", "TUNDA")).toBe("DITUNDA");
+  });
+});
+
+describe("package DTOs", () => {
+  const base = {
+    code: "MEMBER-BULANAN",
+    name: "Membership Bulanan",
+    duration: "1 bulan",
+    benefits: ["Assessment awal"],
+    prices: [{ period: "BULANAN", price: 500_000 }],
+  };
+
+  it("needs at least one price and rejects a period twice", () => {
+    expect(PackageInput.safeParse(base).success).toBe(true);
+    expect(PackageInput.safeParse({ ...base, prices: [] }).success).toBe(false);
+    expect(
+      PackageInput.safeParse({
+        ...base,
+        prices: [
+          { period: "BULANAN", price: 1 },
+          { period: "BULANAN", price: 2 },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("applies the discount to the final price", () => {
+    expect(finalPrice(6_000_000, 15)).toBe(5_100_000);
   });
 });

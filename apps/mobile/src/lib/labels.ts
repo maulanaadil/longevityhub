@@ -1,4 +1,5 @@
 import type {
+  BillingPeriod,
   Eligibility,
   HealthStatus,
   RedFlag,
@@ -105,3 +106,6 @@ export const ROLE_LABEL: Record<Role, string> = {
   FINANCE: "Finance",
   MEMBER: "Member",
 };
+
+export const PERIOD_LABEL: Record<BillingPeriod, string> = { BULANAN: "Bulanan", TAHUNAN: "Tahunan" };
+export const PER_PERIOD: Record<BillingPeriod, string> = { BULANAN: "/bulan", TAHUNAN: "/tahun" };

@@ -17,7 +17,7 @@ export async function verifyMember(profileId: string): Promise<ActionState> {
   } catch (error) {
     return failure(error);
   }
-  revalidatePath("/verifikasi", "layout");
+  revalidatePath("/verifications", "layout");
   return {};
 }
 
@@ -29,6 +29,6 @@ export async function rejectMember(profileId: string, _prev: ActionState, form: 
   } catch (error) {
     return failure(error);
   }
-  revalidatePath("/verifikasi", "layout");
+  revalidatePath("/verifications", "layout");
   return {};
 }

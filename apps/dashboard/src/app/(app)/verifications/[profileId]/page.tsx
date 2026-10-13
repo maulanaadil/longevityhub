@@ -7,9 +7,12 @@ import { ageFrom, formatBirthDate, formatDate, formatDateTime, formatDueDate } f
 import { GatewayError, staffApi } from "@/lib/gateway";
 import { ELIGIBILITY_LABEL, HEALTH_STATUS_LABEL, HEALTH_STATUS_TONE, SEX_LABEL, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
 
+import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+
 import { DecisionPanel } from "./decision-panel";
 
 export default async function VerificationDetail({ params }: { params: Promise<{ profileId: string }> }) {
+  await requireRole(...VERIFIER_ROLES);
   const { profileId } = await params;
   const profile = await staffApi<ProfileView>(`/v1/registrations/${profileId}`).catch((error: unknown) => {
     if (error instanceof GatewayError && error.status === 404) notFound();
@@ -19,7 +22,7 @@ export default async function VerificationDetail({ params }: { params: Promise<{
 
   return (
     <>
-      <Link href={`/verifikasi?status=${profile.status}`} className="mb-6 inline-block text-[15px] text-muted hover:text-ink">
+      <Link href={`/verifications?status=${profile.status}`} className="mb-6 inline-block text-[15px] text-muted hover:text-ink">
         ← Kembali ke daftar
       </Link>
       <PageTitle subtitle={profile.memberNumber ?? "Calon Member"}>{profile.fullName}</PageTitle>

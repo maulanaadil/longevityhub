@@ -82,22 +82,24 @@ export const listScreenings = async (
     .limit(q.limit + 1)
     .offset(offset);
   return {
-    items: rows.slice(0, q.limit).map(({ s, fullName, memberNumber, hubName }) => {
-      const v = screeningView(s);
-      return {
-        screeningId: s.id,
-        profileId: s.profileId,
-        fullName,
-        memberNumber,
-        hubId: s.hubId,
-        hubName,
-        status: v.status,
-        dueAt: v.dueAt,
-        overdue: v.overdue,
-        healthInfoSubmitted: !!v.healthInfo,
-        healthStatus: v.healthStatus,
-      };
-    }),
+    items: rows
+      .slice(0, q.limit)
+      .map(({ s, fullName, memberNumber, hubName }) => {
+        const v = screeningView(s);
+        return {
+          screeningId: s.id,
+          profileId: s.profileId,
+          fullName,
+          memberNumber,
+          hubId: s.hubId,
+          hubName,
+          status: v.status,
+          dueAt: v.dueAt,
+          overdue: v.overdue,
+          healthInfoSubmitted: !!v.healthInfo,
+          healthStatus: v.healthStatus,
+        };
+      }),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
   };
 };

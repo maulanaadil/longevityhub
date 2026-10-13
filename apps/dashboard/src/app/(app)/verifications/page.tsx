@@ -5,10 +5,12 @@ import { Badge, PageTitle } from "@/components/ui";
 import { formatDate } from "@/lib/format";
 import { staffApi } from "@/lib/gateway";
 import { STATUS_FILTERS, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
+import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 
 type Search = Promise<{ status?: string; cursor?: string }>;
 
 export default async function VerificationQueue({ searchParams }: { searchParams: Search }) {
+  await requireRole(...VERIFIER_ROLES);
   const params = await searchParams;
   const status = RegistrationStatus.catch("MENUNGGU_VERIFIKASI").parse(params.status);
   const query = new URLSearchParams({ status, limit: "30", ...(params.cursor ? { cursor: params.cursor } : {}) });
@@ -26,7 +28,7 @@ export default async function VerificationQueue({ searchParams }: { searchParams
             key={f.value}
             role="tab"
             aria-selected={f.value === status}
-            href={`/verifikasi?status=${f.value}`}
+            href={`/verifications?status=${f.value}`}
             className={`rounded-full px-5 py-2 text-[15px] transition-colors ${
               f.value === status ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"
             }`}>
@@ -55,7 +57,7 @@ export default async function VerificationQueue({ searchParams }: { searchParams
               {page.items.map((item) => (
                 <tr key={item.profileId} className="border-t border-line transition-colors hover:bg-fill/60">
                   <td className="px-6 py-4">
-                    <Link href={`/verifikasi/${item.profileId}`} className="font-semibold text-ink hover:text-brand">
+                    <Link href={`/verifications/${item.profileId}`} className="font-semibold text-ink hover:text-brand">
                       {item.fullName}
                     </Link>
                   </td>
@@ -75,7 +77,7 @@ export default async function VerificationQueue({ searchParams }: { searchParams
       {page.nextCursor && (
         <div className="mt-6 text-center">
           <Link
-            href={`/verifikasi?status=${status}&cursor=${page.nextCursor}`}
+            href={`/verifications?status=${status}&cursor=${page.nextCursor}`}
             className="text-[15px] font-semibold text-brand hover:underline">
             Halaman berikutnya
           </Link>

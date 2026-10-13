@@ -31,7 +31,7 @@ bun install
 bun run infra:up                                   # Postgres :54321
 for d in services/identity-service services/member-service apps/gateway; do cp -n $d/.env.example $d/.env; done
 bun run db:migrate                                 # services also migrate on start in development
-bun run --cwd services/identity-service seed       # pilot hubs + HUB_LEAD, ADMIN_CRM, DOKTER per hub (prints TOTP secrets)
+bun run seed                                       # identity: pilot hubs + HUB_LEAD, ADMIN_CRM, DOKTER per hub (prints TOTP secrets); member: DRAF packages
 bun run dev                                        # gateway :8080, identity :8081, member :8082
 ```
 
