@@ -1,63 +1,106 @@
 import type {
-  ConsentType,
-  IdentityType,
-  PreferredChannel,
-  ReferralSource,
+  Eligibility,
+  HealthStatus,
+  RedFlag,
   RegistrationStatus,
   Role,
+  ScreeningDirective,
+  ScreeningStatus,
   Sex,
 } from "@repo/contracts";
 
+import type { Tone } from "@/components/status-pill";
+
 export const STATUS_LABEL: Record<RegistrationStatus, string> = {
-  BELUM_LENGKAP: "Belum lengkap",
-  MENUNGGU_REVIEW: "Menunggu ditinjau",
-  PERLU_PERBAIKAN: "Perlu perbaikan",
+  MENUNGGU_VERIFIKASI: "Menunggu verifikasi",
   TERVERIFIKASI: "Terverifikasi",
   DITOLAK: "Ditolak",
 };
 
-export const STATUS_HINT: Record<RegistrationStatus, string> = {
-  BELUM_LENGKAP: "Lengkapi semua bagian, lalu kirim pendaftaran untuk ditinjau petugas Hub.",
-  MENUNGGU_REVIEW: "Petugas Hub sedang meninjau data Anda. Data tidak dapat diubah selama peninjauan.",
-  PERLU_PERBAIKAN: "Petugas meminta beberapa perbaikan. Perbarui bagian yang ditandai, lalu kirim ulang.",
-  TERVERIFIKASI: "Selamat, Anda resmi menjadi Member ILCH.",
-  DITOLAK: "Pendaftaran tidak dapat dilanjutkan. Hubungi Hub untuk informasi lebih lanjut.",
+export const STATUS_TONE: Record<RegistrationStatus, Tone> = {
+  MENUNGGU_VERIFIKASI: "primary",
+  TERVERIFIKASI: "success",
+  DITOLAK: "danger",
+};
+
+export const STATUS_FILTERS: { value: RegistrationStatus; label: string }[] = [
+  { value: "MENUNGGU_VERIFIKASI", label: "Menunggu" },
+  { value: "TERVERIFIKASI", label: "Terverifikasi" },
+  { value: "DITOLAK", label: "Ditolak" },
+];
+
+export const SCREENING_STATUS_LABEL: Record<ScreeningStatus, string> = {
+  MENUNGGU_SKRINING: "Menunggu skrining",
+  SELESAI: "Selesai",
+};
+
+export const SCREENING_FILTERS: { value: ScreeningStatus; label: string }[] = [
+  { value: "MENUNGGU_SKRINING", label: "Menunggu" },
+  { value: "SELESAI", label: "Selesai" },
+];
+
+export const HEALTH_STATUS_LABEL: Record<HealthStatus, string> = {
+  HIJAU: "Hijau — Sehat",
+  KUNING: "Kuning — Sehat dengan risiko",
+  MERAH: "Merah — Sakit",
+};
+
+export const HEALTH_STATUS_HINT: Record<HealthStatus, string> = {
+  HIJAU: "Tidak ditemukan kondisi yang menjadi hambatan mengikuti program.",
+  KUNING: "Secara umum sehat, ada faktor risiko yang perlu dipantau.",
+  MERAH: "Ada kondisi yang memerlukan penanganan atau tindak lanjut medis.",
+};
+
+export const HEALTH_STATUS_TONE: Record<HealthStatus, Tone> = {
+  HIJAU: "success",
+  KUNING: "warning",
+  MERAH: "danger",
+};
+
+export const HEALTH_STATUS_OPTIONS = (Object.keys(HEALTH_STATUS_LABEL) as HealthStatus[]).map((value) => ({
+  value,
+  label: HEALTH_STATUS_LABEL[value],
+  description: HEALTH_STATUS_HINT[value],
+}));
+
+export const DIRECTIVE_LABEL: Record<ScreeningDirective, string> = {
+  LANJUT_ASESMEN: "Lanjut asesmen metabolik",
+  LANJUT_DENGAN_MONITORING: "Lanjut dengan monitoring/pembatasan",
+  TUNDA: "Tunda/hentikan",
+  RUJUK: "Rujuk",
+  TINDAK_LANJUT: "Tindak lanjut",
+};
+
+export const ELIGIBILITY_LABEL: Record<Eligibility, string> = {
+  LAYAK: "Layak",
+  LAYAK_BERSYARAT: "Layak bersyarat",
+  DITUNDA: "Ditunda sampai evaluasi",
+  DIRUJUK: "Dirujuk",
+};
+
+export const ELIGIBILITY_TONE: Record<Eligibility, Tone> = {
+  LAYAK: "success",
+  LAYAK_BERSYARAT: "primary",
+  DITUNDA: "warning",
+  DIRUJUK: "danger",
+};
+
+export const RED_FLAG_LABEL: Record<RedFlag, string> = {
+  NYERI_DADA: "Nyeri dada",
+  SESAK_BERAT: "Sesak napas berat",
+  PINGSAN: "Pingsan",
+  KELEMAHAN_MENDADAK: "Kelemahan mendadak",
+};
+
+export const SEX_LABEL: Record<Sex, string> = {
+  PEREMPUAN: "Perempuan",
+  LAKI_LAKI: "Laki-laki",
 };
 
 export const SEX_OPTIONS: { value: Sex; label: string }[] = [
-  { value: "PEREMPUAN", label: "Perempuan" },
-  { value: "LAKI_LAKI", label: "Laki-laki" },
+  { value: "PEREMPUAN", label: SEX_LABEL.PEREMPUAN },
+  { value: "LAKI_LAKI", label: SEX_LABEL.LAKI_LAKI },
 ];
-
-export const IDENTITY_OPTIONS: { value: IdentityType; label: string }[] = [
-  { value: "KTP", label: "KTP" },
-  { value: "PASPOR", label: "Paspor" },
-  { value: "KITAS", label: "KITAS" },
-  { value: "LAINNYA", label: "Lainnya" },
-];
-
-export const REFERRAL_OPTIONS: { value: ReferralSource; label: string }[] = [
-  { value: "KOMUNITAS", label: "Komunitas" },
-  { value: "TEMAN_KELUARGA", label: "Teman / keluarga" },
-  { value: "MEDIA_SOSIAL", label: "Media sosial" },
-  { value: "ACARA", label: "Acara" },
-  { value: "TENAGA_KESEHATAN", label: "Tenaga kesehatan" },
-  { value: "LAINNYA", label: "Lainnya" },
-];
-
-export const CHANNEL_OPTIONS: { value: PreferredChannel; label: string }[] = [
-  { value: "WHATSAPP", label: "WhatsApp" },
-  { value: "TELEPON", label: "Telepon" },
-  { value: "EMAIL", label: "Email" },
-];
-
-export const CONSENT_LABEL: Record<ConsentType, string> = {
-  PRIVASI: "Privasi data",
-  HAK_KEWAJIBAN: "Hak & kewajiban",
-  KOMUNIKASI: "Komunikasi",
-  FOTO: "Foto & dokumentasi",
-  PROGRAM: "Program",
-};
 
 export const ROLE_LABEL: Record<Role, string> = {
   SUPER_ADMIN_IT: "Super Admin IT",
@@ -67,11 +110,4 @@ export const ROLE_LABEL: Record<Role, string> = {
   HEALTH_COACH: "Health Coach",
   FINANCE: "Finance",
   MEMBER: "Member",
-};
-
-export const MATCH_LABEL: Record<string, string> = {
-  IDENTITAS: "Nomor identitas sama",
-  TELEPON: "Nomor telepon sama",
-  EMAIL: "Email sama",
-  NAMA_TANGGAL_LAHIR: "Nama & tanggal lahir mirip",
 };

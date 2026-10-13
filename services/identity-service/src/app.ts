@@ -45,7 +45,6 @@ import {
   mountEventRoutes,
   type EventTransport,
 } from "@repo/events";
-import { systemContext } from "@repo/service-kit";
 import {
   effectiveAssignments,
   getUserOrThrow,
@@ -116,43 +115,10 @@ export const buildApp = (deps: IdentityAppDeps) => {
     topic: `${SERVICE}-events`,
     logger: deps.logger,
   });
-  // member-service events (push subscription identity--member-service)
-  const sys = systemContext(SERVICE);
   const consumer = createEventConsumer({
     db: deps.db,
     logger: deps.logger,
-    handlers: {
-      "registration.created.v1": async (_tx, e) => {
-        await admin.linkProfile(
-          deps.db,
-          { ...sys, requestId: e.id },
-          e.data.userId,
-          e.data.profileId,
-        );
-      },
-      "profile.account_linked.v1": async (_tx, e) => {
-        await admin.linkProfile(
-          deps.db,
-          { ...sys, requestId: e.id },
-          e.data.userId,
-          e.data.profileId,
-        );
-      },
-      "registration.rejected.v1": async (_tx, e) => {
-        if (!e.data.userId) return;
-        const user = await getUserOrThrow(deps.db, e.data.userId);
-        if (user.status === "NONAKTIF") return;
-        await admin.setAccountStatus(
-          deps.db,
-          { ...sys, requestId: e.id },
-          e.data.userId,
-          "deactivate",
-          e.data.reasonCode === "DUPLIKAT"
-            ? "Pendaftaran duplikat; gunakan akun lama"
-            : "Pendaftaran ditolak",
-        );
-      },
-    },
+    handlers: {},
   });
   mountEventRoutes(app, { internalAuth, consumer, publisher });
 

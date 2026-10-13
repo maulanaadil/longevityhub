@@ -1,5 +1,7 @@
 # screening-service
 
+> **Phase 1 note:** this service is not built yet. The first screening (`skrining_awal`: due date, decision `LAYAK` / `LAYAK_BERSYARAT` / `DITUNDA` / `DIRUJUK`, health notes, restrictions) currently lives in [member-service](./member-service.md) to avoid a new service in Phase 1. This document describes the future home of screening, built when the full clinical flow (H/K/M, exam form, referrals, versions) arrives.
+
 |                     |                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------- |
 | **Bounded context** | Clinical screening & referral                                                          |

@@ -82,7 +82,6 @@ flowchart LR
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `postgres:16`                                               | init script creates the databases and users for the services in the current phase (Phase 1: `identity_db`, `member_db`)              |
 | `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` | Pub/Sub emulator, with topics and subscriptions created by `scripts/dev-pubsub.ts` and pushing to `localhost:<port>/internal/events` |
-| `fsouza/fake-gcs-server`                                    | Cloud Storage emulator for signed-URL flows                                                                                          |
 
 `bun run dev` → `turbo run dev` starts the gateway and all services with `tsx watch` on fixed ports (gateway 8080, services 8081–8089). Internal auth is relaxed in local mode: `service-kit` accepts a dev header instead of Google ID tokens, and this mode is impossible to enable when `NODE_ENV=production`. The Expo app points to `http://<lan-ip>:8080`.
 

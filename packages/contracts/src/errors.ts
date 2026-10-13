@@ -34,17 +34,11 @@ export const ErrorCode = z.enum([
   "HUB_CODE_TAKEN",
   // member
   "REGISTRATION_NOT_FOUND",
-  "REGISTRATION_LOCKED",
-  "SECTION_NOT_EDITABLE",
-  "REQUIREMENTS_NOT_MET",
+  "REGISTRATION_ALREADY_EXISTS",
   "INVALID_STATUS_TRANSITION",
-  "REVIEW_NOT_CLAIMED",
-  "CONSENT_TEXT_NOT_ACTIVE",
-  "CONSENT_NOT_WITHDRAWABLE",
-  "DOCUMENT_NOT_FOUND",
-  "DUPLICATE_ALREADY_RESOLVED",
-  "CORRECTION_ALREADY_DECIDED",
   "SELF_APPROVAL_FORBIDDEN",
+  "SCREENING_NOT_FOUND",
+  "HEALTH_INFO_REQUIRED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -82,19 +76,12 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   HUB_NOT_FOUND: "Hub tidak ditemukan",
   HUB_CODE_TAKEN: "Kode hub sudah digunakan",
   REGISTRATION_NOT_FOUND: "Pendaftaran tidak ditemukan",
-  REGISTRATION_LOCKED: "Pendaftaran sedang ditinjau dan tidak dapat diubah",
-  SECTION_NOT_EDITABLE: "Bagian ini tidak dapat diubah saat ini",
-  REQUIREMENTS_NOT_MET: "Persyaratan pendaftaran belum lengkap",
-  INVALID_STATUS_TRANSITION:
-    "Status pendaftaran tidak memungkinkan tindakan ini",
-  REVIEW_NOT_CLAIMED: "Pendaftaran belum diambil untuk ditinjau",
-  CONSENT_TEXT_NOT_ACTIVE: "Teks persetujuan tidak berlaku",
-  CONSENT_NOT_WITHDRAWABLE: "Persetujuan ini tidak dapat dicabut",
-  DOCUMENT_NOT_FOUND: "Dokumen tidak ditemukan",
-  DUPLICATE_ALREADY_RESOLVED: "Calon duplikat sudah diputuskan",
-  CORRECTION_ALREADY_DECIDED: "Permintaan koreksi sudah diputuskan",
+  REGISTRATION_ALREADY_EXISTS: "Data pendaftaran sudah dikirim",
+  INVALID_STATUS_TRANSITION: "Status saat ini tidak memungkinkan tindakan ini",
   SELF_APPROVAL_FORBIDDEN:
     "Persetujuan tidak boleh dilakukan oleh pengaju yang sama",
+  SCREENING_NOT_FOUND: "Skrining tidak ditemukan",
+  HEALTH_INFO_REQUIRED: "Member belum mengisi informasi kesehatan awal",
 };
 
 /** RFC 9457 problem details. */

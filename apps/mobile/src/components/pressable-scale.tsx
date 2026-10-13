@@ -7,15 +7,17 @@ const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 type Props = Omit<PressableProps, "children" | "style"> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
+  containerStyle?: StyleProp<ViewStyle>;
 };
 
 /** Press feedback on press-in: 3% scale, 120ms strong ease-out (animate-expo recipe). */
-export function PressableScale({ children, style, disabled, ...rest }: Props) {
+export function PressableScale({ children, style, containerStyle, disabled, ...rest }: Props) {
   const [pressed, setPressed] = useState(false);
   const reduced = useReducedMotion();
   return (
     <Pressable
       {...rest}
+      style={containerStyle}
       disabled={disabled}
       hitSlop={8}
       pressRetentionOffset={16}

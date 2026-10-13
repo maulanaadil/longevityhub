@@ -27,13 +27,9 @@ export class ApiError extends Error {
   get fieldErrors() {
     return this.problem?.errors ?? [];
   }
-
-  get gaps(): { code: string; side: string; description: string }[] {
-    return (this.problem?.extra?.gaps as { code: string; side: string; description: string }[] | undefined) ?? [];
-  }
 }
 
-type Init = { method?: string; body?: unknown; auth?: boolean; idempotent?: boolean; ifMatch?: number };
+type Init = { method?: string; body?: unknown; auth?: boolean; idempotent?: boolean; accessToken?: string };
 
 let refreshing: Promise<boolean> | null = null;
 
@@ -70,11 +66,10 @@ async function request<T>(path: string, init: Init = {}, retried = false): Promi
   const headers: Record<string, string> = { accept: "application/json" };
   if (init.body !== undefined) headers["content-type"] = "application/json";
   if (init.auth !== false) {
-    const token = useSession.getState().accessToken;
+    const token = init.accessToken ?? useSession.getState().accessToken;
     if (token) headers.authorization = `Bearer ${token}`;
   }
   if (init.idempotent ?? method !== "GET") headers["idempotency-key"] = Crypto.randomUUID();
-  if (init.ifMatch !== undefined) headers["if-match"] = `"${init.ifMatch}"`;
 
   let res: Response;
   try {
@@ -87,7 +82,7 @@ async function request<T>(path: string, init: Init = {}, retried = false): Promi
     throw new ApiError(0, "NETWORK_ERROR", "Tidak dapat terhubung ke server. Periksa koneksi Anda.");
   }
 
-  if (res.status === 401 && init.auth !== false && !retried && (await refreshSession())) {
+  if (res.status === 401 && init.auth !== false && !init.accessToken && !retried && (await refreshSession())) {
     return request<T>(path, init, true);
   }
 
@@ -109,10 +104,4 @@ export const api = {
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
   public: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: body === undefined ? "GET" : "POST", body, auth: false }),
-};
-
-/** Local fake-gcs URLs say `localhost`; on a physical device that host is the dev machine. */
-export const reachableUploadUrl = (url: string) => {
-  const apiHost = new URL(API_URL).hostname;
-  return url.replace("//localhost:", `//${apiHost}:`);
 };

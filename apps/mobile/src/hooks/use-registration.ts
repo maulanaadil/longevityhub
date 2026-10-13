@@ -1,20 +1,18 @@
-import type { HubView, RegistrationView } from "@repo/contracts";
+import type { HubView, ProfileView } from "@repo/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "@/lib/api";
 import { keys } from "@/lib/query";
 
-/** The member's registration; created on first load right after sign-up (idempotent on the server). */
+/** `null` means the member signed up but has not submitted the profile yet. */
 export const useRegistration = () =>
   useQuery({
     queryKey: keys.registration,
     queryFn: async () => {
       try {
-        return await api.get<RegistrationView>("/v1/me/registration");
+        return await api.get<ProfileView>("/v1/me/registration");
       } catch (error) {
-        if (error instanceof ApiError && error.code === "REGISTRATION_NOT_FOUND") {
-          return api.post<RegistrationView>("/v1/me/registration");
-        }
+        if (error instanceof ApiError && error.code === "REGISTRATION_NOT_FOUND") return null;
         throw error;
       }
     },
@@ -22,7 +20,7 @@ export const useRegistration = () =>
 
 export const useSetRegistration = () => {
   const client = useQueryClient();
-  return (view: RegistrationView) => client.setQueryData(keys.registration, view);
+  return (view: ProfileView) => client.setQueryData(keys.registration, view);
 };
 
 export const useHubs = () =>

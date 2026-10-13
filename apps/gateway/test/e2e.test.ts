@@ -1,22 +1,17 @@
 /**
- * Phase 1 end-to-end: Non-Member → Calon Member → Member Terverifikasi, entirely through the gateway,
- * with identity-service and member-service running in-process on real Postgres databases and
- * events delivered between them (P1-G01).
+ * Phase 1 end-to-end: Non-Member → Calon Member → Member Terverifikasi → skrining awal, entirely through the gateway,
+ * with identity-service and member-service running in-process on real Postgres databases (P1-G01).
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, inject } from "vitest";
-import type { EventEnvelope } from "@repo/contracts";
-import { toPushBody, type EventTransport } from "@repo/events";
 import {
   createDb,
   createFieldCipher,
   createJwtVerifier,
   createLogger,
-  createLookupHasher,
   uuidv7,
 } from "@repo/service-kit";
 import { TEST_AUDIENCE, TEST_ISSUER } from "@repo/service-kit/testing";
-import { memoryDriver } from "@repo/storage";
 import { buildApp as buildIdentity } from "identity-service/app";
 import {
   currentTotp,
@@ -38,42 +33,20 @@ type InProcessApp = {
 let identityDb: ReturnType<typeof createDb>;
 let memberDb: ReturnType<typeof createDb>;
 let gateway: ReturnType<typeof buildGateway>;
-let flush: () => Promise<void>;
-let storage: ReturnType<typeof memoryDriver>;
-
-/** Delivers events to the other service's push endpoint, like a Pub/Sub push subscription. */
-const busTo = (target: () => InProcessApp, source: string): EventTransport => ({
-  async publish(_topic, envelope: EventEnvelope) {
-    const res = await target().request("/internal/events", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-internal-caller": source,
-      },
-      body: JSON.stringify(toPushBody(envelope)),
-    });
-    if (!res.ok)
-      throw new Error(
-        `event delivery failed: ${res.status} ${await res.text()}`,
-      );
-  },
-});
 
 beforeAll(async () => {
   identityDb = createDb(inject("identityDbUrl"), { max: 5 });
   memberDb = createDb(inject("memberDbUrl"), { max: 5 });
   const keys = await loadSigningKeys({ db: identityDb.db, production: false });
-  storage = memoryDriver();
 
   let identityApp: InProcessApp;
-  let memberApp: InProcessApp;
 
   const identity = buildIdentity({
     db: identityDb.db,
     logger,
     keys,
     mfaCipher: createFieldCipher(randomBytes(32).toString("base64")),
-    transport: busTo(() => memberApp, "identity-service"),
+    transport: { publish: async () => {} },
     issuer: TEST_ISSUER,
     audience: TEST_AUDIENCE,
     accessTtlSec: 900,
@@ -86,11 +59,8 @@ beforeAll(async () => {
   const member = buildMember({
     db: memberDb.db,
     logger,
-    cipher: createFieldCipher(randomBytes(32).toString("base64")),
-    hmac: createLookupHasher(randomBytes(32).toString("base64")),
-    storage: storage.driver,
     calendar: { holidays: new Set(), closingHour: 17 },
-    reviewSlaDays: 2,
+    screeningSlaDays: 2,
     identity: {
       baseUrl: "http://identity",
       client: async <T>(
@@ -108,30 +78,18 @@ beforeAll(async () => {
         return (await res.json()) as T;
       },
     },
-    transport: busTo(() => identityApp, "member-service"),
     verifier: createJwtVerifier({
       issuer: TEST_ISSUER,
       audience: TEST_AUDIENCE,
       jwks: keys.jwks,
     }),
-    internalAuth: { mode: "dev", allowedCallers: [] },
     docs: true,
-    draftArchiveDays: 30,
   });
-  memberApp = member.app;
 
-  flush = async () => {
-    for (let i = 0; i < 5; i++) {
-      const n =
-        (await identity.publisher.publishPending()) +
-        (await member.publisher.publishPending());
-      if (n === 0) return;
-    }
-  };
 
   const apps: Record<string, InProcessApp> = {
     identity: identityApp,
-    member: memberApp,
+    member,
   };
   gateway = buildGateway({
     logger,
@@ -230,7 +188,7 @@ const staffSignIn = async (identifier: string, secret?: string) => {
 };
 
 describe("Phase 1 golden path through the gateway", () => {
-  it("Non-Member → Calon Member → Member Terverifikasi", async () => {
+  it("Non-Member → Calon Member → Member Terverifikasi → skrining awal", async () => {
     const owner = await staffSignIn("owner@test.local");
     const hub = await call(
       "POST",
@@ -239,27 +197,23 @@ describe("Phase 1 golden path through the gateway", () => {
       { token: owner.token, idem: randomUUID() },
     );
     expect(hub.status).toBe(201);
-    await flush(); // hub.created.v1 → member-service hub_ref
 
-    const invite = await call(
-      "POST",
-      "/v1/users/invitations",
-      {
-        email: "admin.jkt01@test.local",
-        role: "ADMIN_CRM",
-        hubId: hub.body.id,
-      },
-      { token: owner.token },
-    );
-    expect(invite.status).toBe(201);
-    expect(
-      (
-        await call("POST", "/v1/auth/accept-invitation", {
-          token: invite.body.token,
-          password: PASSWORD,
-        })
-      ).status,
-    ).toBe(200);
+    const invite = async (email: string, role: string) => {
+      const res = await call(
+        "POST",
+        "/v1/users/invitations",
+        { email, role, hubId: hub.body.id },
+        { token: owner.token },
+      );
+      expect(res.status).toBe(201);
+      const accepted = await call("POST", "/v1/auth/accept-invitation", {
+        token: res.body.token,
+        password: PASSWORD,
+      });
+      expect(accepted.status).toBe(200);
+    };
+    await invite("admin.jkt01@test.local", "ADMIN_CRM");
+    await invite("dokter.jkt01@test.local", "DOKTER");
 
     // MFA-pending staff are stopped at the gateway
     const pending = await call("POST", "/v1/auth/sign-in", {
@@ -284,128 +238,24 @@ describe("Phase 1 golden path through the gateway", () => {
       { idem: randomUUID() },
     );
     expect(signUp.status).toBe(201);
-    let memberToken = signUp.body.accessToken as string;
+    const memberToken = signUp.body.accessToken as string;
 
-    const created = await call("POST", "/v1/me/registration", undefined, {
+    const onboarding = {
+      fullName: "Siti Rahmawati",
+      birthDate: "1975-04-12",
+      sex: "PEREMPUAN",
+      hubId: hub.body.id,
+    };
+    const created = await call("POST", "/v1/me/registration", onboarding, {
       token: memberToken,
     });
     expect(created.status).toBe(201);
-    expect(created.body.status).toBe("BELUM_LENGKAP");
-    expect(created.body.sections.contact.phone).toBe("+6281234567000"); // prefilled from identity
-    await flush(); // registration.created.v1 → identity links the profile
-
-    const put = (section: string, body: unknown) =>
-      call("PUT", `/v1/me/registration/sections/${section}`, body, {
-        token: memberToken,
-      });
-    expect((await put("hub", { hubId: hub.body.id })).status).toBe(200);
-    expect(
-      (
-        await put("identity", {
-          fullName: "Siti Rahmawati",
-          birthDate: "1980-05-17",
-          sex: "PEREMPUAN",
-          identityType: "KTP",
-          identityNumber: "3171234567890001",
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await put("address", {
-          address: "Jl. Kenanga No. 10",
-          city: "Jakarta Selatan",
-          province: "DKI Jakarta",
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await put("preferences", {
-          preferredChannel: "WHATSAPP",
-          language: "id",
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await put("interest", {
-          referralSource: "KOMUNITAS",
-          interestedPackage: "Program Sehat Metabolisme 12 Minggu",
-        })
-      ).status,
-    ).toBe(200);
-    expect(
-      (
-        await call(
-          "POST",
-          "/v1/me/registration/emergency-contacts",
-          {
-            name: "Budi Santoso",
-            relationship: "Suami",
-            phone: "081300001111",
-          },
-          { token: memberToken },
-        )
-      ).status,
-    ).toBe(201);
-    const upload = await call(
-      "POST",
-      "/v1/me/registration/documents/upload-url",
-      {
-        type: "IDENTITAS",
-        fileName: "ktp.jpg",
-        contentType: "image/jpeg",
-        sizeBytes: 150_000,
-      },
-      { token: memberToken },
-    );
-    storage.put(upload.body.uploadUrl.replace("memory://upload/", ""), {
-      sizeBytes: 150_000,
-      contentType: "image/jpeg",
-    });
-    expect(
-      (
-        await call(
-          "POST",
-          `/v1/me/registration/documents/${upload.body.documentId}/confirm`,
-          undefined,
-          { token: memberToken },
-        )
-      ).status,
-    ).toBe(200);
-    const texts = await call("GET", "/v1/consent-texts", undefined, {
+    expect(created.body.status).toBe("MENUNGGU_VERIFIKASI");
+    expect(created.body.phone).toBe("+6281234567000"); // taken from the identity account
+    const again = await call("POST", "/v1/me/registration", onboarding, {
       token: memberToken,
     });
-    const consent = await call(
-      "POST",
-      "/v1/me/registration/consents",
-      {
-        decisions: texts.body.items.map((t: { id: string; type: string }) => ({
-          consentTextId: t.id,
-          decision: t.type === "FOTO" ? "TIDAK_SETUJU" : "SETUJU",
-        })),
-      },
-      { token: memberToken },
-    );
-    expect(consent.body.gaps).toEqual([]);
-
-    const submitKey = randomUUID();
-    const submitted = await call(
-      "POST",
-      "/v1/me/registration/submit",
-      undefined,
-      { token: memberToken, idem: submitKey },
-    );
-    expect(submitted.status).toBe(200);
-    expect(submitted.body.status).toBe("MENUNGGU_REVIEW");
-    const retried = await call(
-      "POST",
-      "/v1/me/registration/submit",
-      undefined,
-      { token: memberToken, idem: submitKey },
-    );
-    expect(retried.headers.get("idempotent-replayed")).toBe("true");
+    expect(again.body.code).toBe("REGISTRATION_ALREADY_EXISTS");
 
     const queue = await call("GET", "/v1/registrations", undefined, {
       token: admin.token,
@@ -413,53 +263,57 @@ describe("Phase 1 golden path through the gateway", () => {
     const item = queue.body.items[0];
     expect(item.fullName).toBe("Siti Rahmawati");
     const pid = item.profileId as string;
-    expect(
-      (
-        await call("POST", `/v1/registrations/${pid}/claim`, undefined, {
-          token: admin.token,
-        })
-      ).status,
-    ).toBe(200);
-    await call(
+    const verified = await call(
       "POST",
-      `/v1/registrations/${pid}/contact-logs`,
-      { channel: "WHATSAPP", outcome: "Dikonfirmasi", contactVerified: true },
-      { token: admin.token },
-    );
-    await call(
-      "POST",
-      `/v1/registrations/${pid}/identity-check`,
-      { checked: true },
-      { token: admin.token },
-    );
-    await call(
-      "POST",
-      `/v1/registrations/${pid}/teach-back`,
-      { understood: true },
-      { token: admin.token },
-    );
-    const approved = await call(
-      "POST",
-      `/v1/registrations/${pid}/approve`,
+      `/v1/registrations/${pid}/verify`,
       undefined,
       { token: admin.token, idem: randomUUID() },
     );
-    expect(approved.status).toBe(200);
-    expect(approved.body.memberNumber).toMatch(/^LH-JKT01-\d{4}-00001$/);
-    await flush();
+    expect(verified.status).toBe(200);
+    expect(verified.body.memberNumber).toMatch(/^LH-JKT01-\d{4}-00001$/);
+    expect(verified.body.screening.status).toBe("MENUNGGU_SKRINING");
 
-    const refreshed = await call("POST", "/v1/auth/refresh", {
-      refreshToken: signUp.body.refreshToken,
+    const healthInfo = await call(
+      "PUT",
+      "/v1/me/screening/health-info",
+      {
+        complaintsGoals: "Ingin lebih bugar",
+        medicalHistory: "Tidak ada",
+        medicationsAllergies: "Tidak ada",
+        activityLimitations: "Tidak ada",
+        redFlags: [],
+      },
+      { token: memberToken },
+    );
+    expect(healthInfo.status).toBe(200);
+
+    const doctor = await staffSignIn("dokter.jkt01@test.local");
+    const screenings = await call("GET", "/v1/screenings", undefined, {
+      token: doctor.token,
     });
-    expect(refreshed.body.user.memberId).toBe(pid);
-    memberToken = refreshed.body.accessToken;
+    expect(screenings.body.items[0].profileId).toBe(pid);
+    const decided = await call(
+      "POST",
+      `/v1/screenings/${screenings.body.items[0].screeningId}/decision`,
+      {
+        examination: "TD 120/80 mmHg, BMI 23",
+        clinicalAssessment: "Tidak ada hambatan mengikuti program",
+        healthStatus: "HIJAU",
+        directive: "LANJUT_ASESMEN",
+      },
+      { token: doctor.token, idem: randomUUID() },
+    );
+    expect(decided.status).toBe(200);
+    expect(decided.body.eligibility).toBe("LAYAK");
+
     const me = await call("GET", "/v1/me", undefined, { token: memberToken });
     expect(me.status).toBe(200);
     expect(me.body.user.data.roles).toEqual(["MEMBER"]);
-    expect(me.body.registration.data.status).toBe("TERVERIFIKASI");
-    expect(me.body.registration.data.memberNumber).toBe(
-      approved.body.memberNumber,
-    );
+    expect(me.body.registration.data).toMatchObject({
+      status: "TERVERIFIKASI",
+      memberNumber: verified.body.memberNumber,
+      screening: { status: "SELESAI", healthStatus: "HIJAU", eligibility: "LAYAK" },
+    });
   });
 
   it("never exposes internal endpoints and rejects unauthenticated access", async () => {
@@ -484,7 +338,8 @@ describe("Phase 1 golden path through the gateway", () => {
     expect(Object.keys(doc.body.paths)).toEqual(
       expect.arrayContaining([
         "/v1/auth/sign-up",
-        "/v1/me/registration/submit",
+        "/v1/me/registration",
+        "/v1/screenings/{screeningId}/decision",
       ]),
     );
   });

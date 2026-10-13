@@ -1,48 +1,49 @@
 # LongevityHub (Indonesia Longevity Community Hub)
 
-TypeScript microservices backend for the ILCH CRM, plus (later) one role-based Expo React Native app.
+TypeScript microservices backend for the ILCH CRM, plus one role-based Expo React Native app (`apps/mobile`).
 
 - Architecture blueprint: [docs/architecture](docs/architecture/README.md)
-- Delivery phases: [docs/roadmap](docs/roadmap/README.md). **Phase 1 (registration) is implemented**, see [phase-1-registration.md](docs/roadmap/phase-1-registration.md#implementation-status)
+- Delivery phases: [docs/roadmap](docs/roadmap/README.md). **Phase 1 (simplified registration + first screening) is implemented**, see [phase-1-registration.md](docs/roadmap/phase-1-registration.md#implementation-status)
 
 ## What runs in Phase 1
 
-| Workspace                   | Port | Purpose                                                                                                      |
-| --------------------------- | ---- | ------------------------------------------------------------------------------------------------------------ |
-| `apps/gateway`              | 8080 | Public BFF: token check, staff MFA enforcement, rate limits, routing, `/v1/me`, merged API docs (`/v1/docs`) |
-| `services/identity-service` | 8081 | Member sign-up, sign-in, refresh-token rotation, staff invitations + TOTP MFA, roles, hubs, JWKS             |
-| `services/member-service`   | 8082 | Calon Member self-service registration, Admin review, duplicates, consents, Member ID, corrections           |
-| `packages/contracts`        | –    | Zod schemas: enums, DTOs, events, error codes (shared with the app)                                          |
-| `packages/service-kit`      | –    | Hono app factory, auth guards, problem+json, idempotency, outbox/audit, DB helpers, logging                  |
-| `packages/events`           | –    | Outbox publisher, Pub/Sub / HTTP transports, idempotent consumer                                             |
-| `packages/storage`          | –    | Signed URLs for Cloud Storage (fake-gcs locally)                                                             |
+| Workspace                   | Port | Purpose                                                                                                                                             |
+| --------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/gateway`              | 8080 | Public BFF: token check, staff MFA enforcement, rate limits, routing, `/v1/me`, merged API docs (`/v1/docs`)                                        |
+| `services/identity-service` | 8081 | Member sign-up, sign-in, refresh-token rotation, staff invitations + TOTP MFA, roles, hubs, JWKS                                                    |
+| `services/member-service`   | 8082 | Calon Member onboarding, Admin hub verification, Member ID, first screening (skrining awal) by the Doctor                                           |
+| `apps/mobile`               | 8090 | Expo app (development build, Metro port): onboarding, member home, Verifikasi and Skrining tabs. See [apps/mobile/README.md](apps/mobile/README.md) |
+| `packages/contracts`        | –    | Zod schemas: enums, DTOs, events, error codes (shared with the app)                                                                                 |
+| `packages/service-kit`      | –    | Hono app factory, auth guards, problem+json, idempotency, outbox/audit, DB helpers, logging                                                         |
+| `packages/events`           | –    | Outbox publisher, Pub/Sub / HTTP transports, idempotent consumer (identity-service only in Phase 1)                                                 |
 
 Data and content are in **Bahasa Indonesia** (tables, columns, status values, error titles); code, API keys, events and logs are in English. See [the naming convention](docs/architecture/cross-cutting.md#7-language--naming-convention) and [glossary](docs/architecture/glossary.md).
 
 ## Prerequisites
 
-- Bun 1.3.14, Node ≥ 24, Docker (Postgres, fake-gcs and Testcontainers)
+- Bun 1.3.14, Node ≥ 24, Docker (Postgres and Testcontainers)
 
 ## Local development
 
 ```sh
 bun install
-bun run infra:up                                   # Postgres :54321, fake-gcs :4443
+bun run infra:up                                   # Postgres :54321
 for d in services/identity-service services/member-service apps/gateway; do cp -n $d/.env.example $d/.env; done
 bun run db:migrate                                 # services also migrate on start in development
-bun run --cwd services/identity-service seed       # pilot hubs + one staff user per role (prints TOTP secrets)
+bun run --cwd services/identity-service seed       # pilot hubs + HUB_LEAD, ADMIN_CRM, DOKTER per hub (prints TOTP secrets)
 bun run dev                                        # gateway :8080, identity :8081, member :8082
 ```
 
 - API docs: http://localhost:8080/v1/docs (each service also has `/docs`).
-- Run the full journey (sign-up → review → Member ID) against the running stack:
+- Run the full journey (sign-up → onboarding → Admin verify → Member ID → Doctor screening decision) against the running stack:
 
   ```sh
-  DEMO_ADMIN_TOTP_SECRET=<admincrm.jkt01 secret from the seed output> bun run --cwd apps/gateway demo
+  DEMO_ADMIN_TOTP_SECRET=<admincrm.jkt01 secret> DEMO_DOCTOR_TOTP_SECRET=<dokter.jkt01 secret> bun run --cwd apps/gateway demo
   ```
 
-- Events are delivered service-to-service over HTTP locally (`EVENT_TRANSPORT=http`). To use the Pub/Sub emulator instead, see `docker-compose.yml` (`--profile pubsub`).
-- Seeded staff sign in with `Rahasia-Dev-123` plus a TOTP code. Members sign up through `POST /v1/auth/sign-up`.
+- member-service has no events in Phase 1. identity-service logs its events locally (`EVENT_TRANSPORT=log`). The Pub/Sub emulator is optional (`docker compose --profile pubsub`).
+- Seeded staff sign in with `Rahasia-Dev-123` plus a TOTP code (current code: `bun run --cwd services/identity-service totp <SECRET>`). Members sign up in the app or through `POST /v1/auth/sign-up` + `POST /v1/me/registration`.
+- Mobile app: `apps/mobile` (Expo development build, Metro on `:8090`), tested manually (steps in `apps/mobile/README.md`).
 
 ## Quality gates
 

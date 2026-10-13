@@ -40,9 +40,9 @@ stateDiagram-v2
 
 ## How accounts are created (Phase 1)
 
-- **Member: public sign-up in the app.** A Non-Member signs up with **phone (required) + password**, email optional (SRS M2.2), and gets the `MEMBER` role. The app then calls member-service `POST /v1/me/registration`, which creates the Calon Member profile (`BELUM_LENGKAP`) and links it back to the account (`profil_member_id`). identity also emits `user.registered.v1` as a safety net.
+- **Member: public sign-up in the app.** A Non-Member signs up with **phone (required) + password**, email optional (SRS M2.2), and gets the `MEMBER` role. The app then sends the onboarding data to member-service `POST /v1/me/registration`, which creates the Calon Member profile (`MENUNGGU_VERIFIKASI`). In Phase 1 identity-service does not link `profil_member_id` (no member events), so the `memberId` claim stays empty.
 - **Staff: invitation only.** SUPER_ADMIN_IT (any role) or HUB_LEAD (ADMIN_CRM/HEALTH_COACH of their own hub) creates an invitation. The invitee sets a password and **must enroll TOTP** before any staff API works. Staff can never sign up publicly.
-- **No OTP in Phase 1** (SMS/WhatsApp/email delivery is outside the budget). The phone number is **not proven** at sign-up. The Admin confirms it by call/WA during the registration review (member-service `KONTAK_TERVERIFIKASI`). Abuse controls: strict per-IP and per-phone sign-up rate limits, one account per phone, and rejected registrations deactivate the account.
+- **No OTP in Phase 1** (SMS/WhatsApp/email delivery is outside the budget). The phone number is **not proven** at sign-up; the Admin hub confirms it during verification. Abuse controls: strict per-IP and per-phone sign-up rate limits and one account per phone. A rejected registration keeps the account active so the member can read the reason.
 - **Identity recovery** (X-R01): there are no automated OTP channels in Phase 1, so password reset is **staff-assisted**. ADMIN_CRM issues a one-time reset link after confirming the person's identity, and the reset is audited.
 
 ## API
@@ -60,8 +60,7 @@ stateDiagram-v2
 | POST         | `/v1/sessions/:userId/revoke-all`                                  | SUPER_ADMIN_IT                                 | NF-04 revocable sessions                                                                                                                                                                |
 | GET          | `/v1/hubs`                                                         | any (staff: own hubs)                          |                                                                                                                                                                                         |
 | POST · PATCH | `/v1/hubs`, `/v1/hubs/:id`                                         | SUPER_ADMIN_IT                                 | includes `zona_waktu`                                                                                                                                                                   |
-| POST         | `/internal/users/:id/link-profile`                                 | member-service                                 | sets `profil_member_id` (also used when a duplicate is resolved as `GUNAKAN_PROFIL_LAMA`)                                                                                               |
-| POST         | `/internal/users/:id/deactivate`                                   | member-service                                 | on `DITOLAK`, with reason                                                                                                                                                               |
+| POST         | `/internal/users/:id/link-profile`                                 | member-service                                 | sets `profil_member_id` (not called in Phase 1)                                                                                                                                         |
 | GET          | `/internal/users/:id`                                              | internal                                       |                                                                                                                                                                                         |
 
 ## Events

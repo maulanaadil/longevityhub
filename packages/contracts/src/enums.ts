@@ -58,115 +58,64 @@ export const HubTimezone = z.enum([
 export type HubTimezone = z.infer<typeof HubTimezone>;
 
 export const RegistrationStatus = z.enum([
-  "BELUM_LENGKAP",
-  "MENUNGGU_REVIEW",
-  "PERLU_PERBAIKAN",
+  "MENUNGGU_VERIFIKASI",
   "TERVERIFIKASI",
   "DITOLAK",
 ]);
 export type RegistrationStatus = z.infer<typeof RegistrationStatus>;
 
-export const RegistrationSection = z.enum([
-  "hub",
-  "identity",
-  "contact",
-  "address",
-  "community-origin",
-  "preferences",
-  "interest",
-  "emergency-contacts",
-  "documents",
-  "consents",
-]);
-export type RegistrationSection = z.infer<typeof RegistrationSection>;
-
 export const Sex = z.enum(["LAKI_LAKI", "PEREMPUAN"]);
 export type Sex = z.infer<typeof Sex>;
 
-export const IdentityType = z.enum(["KTP", "PASPOR", "KITAS", "LAINNYA"]);
-export type IdentityType = z.infer<typeof IdentityType>;
+export const ScreeningStatus = z.enum(["MENUNGGU_SKRINING", "SELESAI"]);
+export type ScreeningStatus = z.infer<typeof ScreeningStatus>;
 
-export const ContactChannel = z.enum([
-  "TELEPON",
-  "WHATSAPP",
-  "TATAP_MUKA",
-  "EMAIL",
-  "LAINNYA",
+/** SOP Skrining Kesehatan §6: ditetapkan hanya oleh Dokter. */
+export const HealthStatus = z.enum(["HIJAU", "KUNING", "MERAH"]);
+export type HealthStatus = z.infer<typeof HealthStatus>;
+
+/** Arahan pada Form Hasil Skrining (Lampiran 1). */
+export const ScreeningDirective = z.enum([
+  "LANJUT_ASESMEN",
+  "LANJUT_DENGAN_MONITORING",
+  "TUNDA",
+  "RUJUK",
+  "TINDAK_LANJUT",
 ]);
-export type ContactChannel = z.infer<typeof ContactChannel>;
+export type ScreeningDirective = z.infer<typeof ScreeningDirective>;
 
-export const PreferredChannel = z.enum(["TELEPON", "WHATSAPP", "EMAIL"]);
-export type PreferredChannel = z.infer<typeof PreferredChannel>;
+export const DIRECTIVES_BY_STATUS: Record<
+  HealthStatus,
+  readonly ScreeningDirective[]
+> = {
+  HIJAU: ["LANJUT_ASESMEN"],
+  KUNING: ["LANJUT_DENGAN_MONITORING"],
+  MERAH: ["TUNDA", "RUJUK", "TINDAK_LANJUT"],
+};
 
-export const ReferralSource = z.enum([
-  "TEMAN_KELUARGA",
-  "KOMUNITAS",
-  "MEDIA_SOSIAL",
-  "ACARA",
-  "TENAGA_KESEHATAN",
-  "LAINNYA",
+/** SOP Registrasi §7 kelayakan, derived from the doctor's status + arahan. */
+export const Eligibility = z.enum([
+  "LAYAK",
+  "LAYAK_BERSYARAT",
+  "DITUNDA",
+  "DIRUJUK",
 ]);
-export type ReferralSource = z.infer<typeof ReferralSource>;
+export type Eligibility = z.infer<typeof Eligibility>;
 
-export const ConsentType = z.enum([
-  "PRIVASI",
-  "KOMUNIKASI",
-  "FOTO",
-  "HAK_KEWAJIBAN",
-  "PROGRAM",
+export const eligibilityOf = (
+  status: HealthStatus,
+  directive: ScreeningDirective,
+): Eligibility => {
+  if (status === "HIJAU") return "LAYAK";
+  if (status === "KUNING") return "LAYAK_BERSYARAT";
+  return directive === "RUJUK" ? "DIRUJUK" : "DITUNDA";
+};
+
+/** Tanda bahaya from the Paspor Sehat safety page; any of them means stop and contact staff. */
+export const RedFlag = z.enum([
+  "NYERI_DADA",
+  "SESAK_BERAT",
+  "PINGSAN",
+  "KELEMAHAN_MENDADAK",
 ]);
-export type ConsentType = z.infer<typeof ConsentType>;
-
-export const ConsentDecision = z.enum(["SETUJU", "TIDAK_SETUJU"]);
-export type ConsentDecision = z.infer<typeof ConsentDecision>;
-
-export const ConsentSigner = z.enum(["MEMBER", "WALI"]);
-export type ConsentSigner = z.infer<typeof ConsentSigner>;
-
-export const ConsentMethod = z.enum(["DIGITAL", "KERTAS", "LISAN_TERCATAT"]);
-export type ConsentMethod = z.infer<typeof ConsentMethod>;
-
-export const DocumentType = z.enum(["IDENTITAS", "LAINNYA"]);
-export type DocumentType = z.infer<typeof DocumentType>;
-
-export const ReviewResult = z.enum(["DISETUJUI", "PERLU_PERBAIKAN", "DITOLAK"]);
-export type ReviewResult = z.infer<typeof ReviewResult>;
-
-export const DuplicateMatchType = z.enum([
-  "IDENTITAS",
-  "TELEPON",
-  "EMAIL",
-  "NAMA_TANGGAL_LAHIR",
-]);
-export type DuplicateMatchType = z.infer<typeof DuplicateMatchType>;
-
-export const DuplicateStatus = z.enum([
-  "PERLU_REVIEW",
-  "BUKAN_DUPLIKAT",
-  "GUNAKAN_PROFIL_LAMA",
-]);
-export type DuplicateStatus = z.infer<typeof DuplicateStatus>;
-
-export const GapSide = z.enum(["MEMBER", "ADMIN"]);
-export type GapSide = z.infer<typeof GapSide>;
-
-export const GapStatus = z.enum(["TERBUKA", "SELESAI", "DIBATALKAN"]);
-export type GapStatus = z.infer<typeof GapStatus>;
-
-export const CorrectionStatus = z.enum(["DIAJUKAN", "DISETUJUI", "DITOLAK"]);
-export type CorrectionStatus = z.infer<typeof CorrectionStatus>;
-
-/** Registration requirement codes (aturan_registrasi). */
-export const RequirementCode = z.enum([
-  "PROFIL_WAJIB",
-  "IDENTITAS",
-  "DOKUMEN_IDENTITAS",
-  "KONTAK_DARURAT",
-  "PERSETUJUAN_WAJIB",
-  "HAK_KEWAJIBAN_DIBACA",
-  "KONTAK_TERVERIFIKASI",
-  "IDENTITAS_DIPERIKSA",
-  "TEACH_BACK",
-  "TIDAK_ADA_DUPLIKAT_TERBUKA",
-]);
-export type RequirementCode = z.infer<typeof RequirementCode>;
+export type RedFlag = z.infer<typeof RedFlag>;

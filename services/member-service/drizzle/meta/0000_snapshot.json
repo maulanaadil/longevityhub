@@ -1,5 +1,5 @@
 {
-  "id": "3a868c7c-0198-40e3-ba6f-d8f6476773c0",
+  "id": "e6a6bf56-7ab5-4db4-8700-363935a5843c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -133,1236 +133,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.preferensi_komunikasi": {
-      "name": "preferensi_komunikasi",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kanal_utama": {
-          "name": "kanal_utama",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "waktu_dihubungi": {
-          "name": "waktu_dihubungi",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "bahasa": {
-          "name": "bahasa",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kebutuhan_aksesibilitas": {
-          "name": "kebutuhan_aksesibilitas",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "preferensi_komunikasi_profil_id_profil_member_id_fk": {
-          "name": "preferensi_komunikasi_profil_id_profil_member_id_fk",
-          "tableFrom": "preferensi_komunikasi",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "preferensi_komunikasi_profil_uq": {
-          "name": "preferensi_komunikasi_profil_uq",
-          "nullsNotDistinct": false,
-          "columns": ["profil_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.asal_komunitas": {
-      "name": "asal_komunitas",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "komunitas_instansi": {
-          "name": "komunitas_instansi",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "koordinator": {
-          "name": "koordinator",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "keanggotaan_komunitas_lain": {
-          "name": "keanggotaan_komunitas_lain",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "asal_komunitas_profil_id_profil_member_id_fk": {
-          "name": "asal_komunitas_profil_id_profil_member_id_fk",
-          "tableFrom": "asal_komunitas",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "asal_komunitas_profil_uq": {
-          "name": "asal_komunitas_profil_uq",
-          "nullsNotDistinct": false,
-          "columns": ["profil_id"]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.teks_persetujuan": {
-      "name": "teks_persetujuan",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "jenis": {
-          "name": "jenis",
-          "type": "jenis_persetujuan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "versi_teks": {
-          "name": "versi_teks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "judul": {
-          "name": "judul",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "isi": {
-          "name": "isi",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "wajib": {
-          "name": "wajib",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "berlaku_mulai": {
-          "name": "berlaku_mulai",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "berlaku_sampai": {
-          "name": "berlaku_sampai",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "draf": {
-          "name": "draf",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "disahkan_oleh": {
-          "name": "disahkan_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "teks_persetujuan_versi_uq": {
-          "name": "teks_persetujuan_versi_uq",
-          "columns": [
-            {
-              "expression": "jenis",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "versi_teks",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.persetujuan": {
-      "name": "persetujuan",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "teks_persetujuan_id": {
-          "name": "teks_persetujuan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "keputusan": {
-          "name": "keputusan",
-          "type": "keputusan_persetujuan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "penandatangan": {
-          "name": "penandatangan",
-          "type": "penandatangan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'MEMBER'"
-        },
-        "nama_penandatangan": {
-          "name": "nama_penandatangan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "metode": {
-          "name": "metode",
-          "type": "metode_persetujuan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DIGITAL'"
-        },
-        "info_perangkat": {
-          "name": "info_perangkat",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "teach_back_dikonfirmasi": {
-          "name": "teach_back_dikonfirmasi",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "teach_back_oleh": {
-          "name": "teach_back_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diputuskan_pada": {
-          "name": "diputuskan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dicabut_pada": {
-          "name": "dicabut_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alasan_pencabutan": {
-          "name": "alasan_pencabutan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "persetujuan_profil_idx": {
-          "name": "persetujuan_profil_idx",
-          "columns": [
-            {
-              "expression": "profil_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "persetujuan_profil_id_profil_member_id_fk": {
-          "name": "persetujuan_profil_id_profil_member_id_fk",
-          "tableFrom": "persetujuan",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "persetujuan_teks_persetujuan_id_teks_persetujuan_id_fk": {
-          "name": "persetujuan_teks_persetujuan_id_teks_persetujuan_id_fk",
-          "tableFrom": "persetujuan",
-          "tableTo": "teks_persetujuan",
-          "columnsFrom": ["teks_persetujuan_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.log_kontak": {
-      "name": "log_kontak",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kanal": {
-          "name": "kanal",
-          "type": "kanal_kontak",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hasil": {
-          "name": "hasil",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "catatan": {
-          "name": "catatan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kontak_terverifikasi": {
-          "name": "kontak_terverifikasi",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "dilakukan_pada": {
-          "name": "dilakukan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dilakukan_oleh": {
-          "name": "dilakukan_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "log_kontak_profil_id_profil_member_id_fk": {
-          "name": "log_kontak_profil_id_profil_member_id_fk",
-          "tableFrom": "log_kontak",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.permintaan_koreksi": {
-      "name": "permintaan_koreksi",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bagian": {
-          "name": "bagian",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nilai_lama": {
-          "name": "nilai_lama",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nilai_diusulkan": {
-          "name": "nilai_diusulkan",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "alasan": {
-          "name": "alasan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "status_koreksi",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'DIAJUKAN'"
-        },
-        "ditinjau_oleh": {
-          "name": "ditinjau_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ditinjau_pada": {
-          "name": "ditinjau_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "catatan_tinjauan": {
-          "name": "catatan_tinjauan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "permintaan_koreksi_profil_id_profil_member_id_fk": {
-          "name": "permintaan_koreksi_profil_id_profil_member_id_fk",
-          "tableFrom": "permintaan_koreksi",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.dokumen_member": {
-      "name": "dokumen_member",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jenis": {
-          "name": "jenis",
-          "type": "jenis_dokumen",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "object_key": {
-          "name": "object_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nama_file": {
-          "name": "nama_file",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tipe_mime": {
-          "name": "tipe_mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ukuran_byte": {
-          "name": "ukuran_byte",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "diunggah_pada": {
-          "name": "diunggah_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diunggah_oleh": {
-          "name": "diunggah_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dihapus_pada": {
-          "name": "dihapus_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "dokumen_member_profil_id_profil_member_id_fk": {
-          "name": "dokumen_member_profil_id_profil_member_id_fk",
-          "tableFrom": "dokumen_member",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kandidat_duplikat": {
-      "name": "kandidat_duplikat",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "profil_cocok_id": {
-          "name": "profil_cocok_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "jenis_kecocokan": {
-          "name": "jenis_kecocokan",
-          "type": "jenis_kecocokan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "skor": {
-          "name": "skor",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "status_duplikat",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'PERLU_REVIEW'"
-        },
-        "alasan": {
-          "name": "alasan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diputuskan_oleh": {
-          "name": "diputuskan_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diputuskan_pada": {
-          "name": "diputuskan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "kandidat_duplikat_pasangan_uq": {
-          "name": "kandidat_duplikat_pasangan_uq",
-          "columns": [
-            {
-              "expression": "profil_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "profil_cocok_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "jenis_kecocokan",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "kandidat_duplikat_profil_id_profil_member_id_fk": {
-          "name": "kandidat_duplikat_profil_id_profil_member_id_fk",
-          "tableFrom": "kandidat_duplikat",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "kandidat_duplikat_profil_cocok_id_profil_member_id_fk": {
-          "name": "kandidat_duplikat_profil_cocok_id_profil_member_id_fk",
-          "tableFrom": "kandidat_duplikat",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_cocok_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kontak_darurat": {
-      "name": "kontak_darurat",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nama": {
-          "name": "nama",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "hubungan": {
-          "name": "hubungan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "telepon": {
-          "name": "telepon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "alasan_kontak_bersama": {
-          "name": "alasan_kontak_bersama",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "terverifikasi_pada": {
-          "name": "terverifikasi_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diverifikasi_oleh": {
-          "name": "diverifikasi_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dihapus_pada": {
-          "name": "dihapus_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "kontak_darurat_profil_id_profil_member_id_fk": {
-          "name": "kontak_darurat_profil_id_profil_member_id_fk",
-          "tableFrom": "kontak_darurat",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.kekurangan_registrasi": {
-      "name": "kekurangan_registrasi",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "profil_id": {
-          "name": "profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "versi_aturan": {
-          "name": "versi_aturan",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kode_syarat": {
-          "name": "kode_syarat",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pihak": {
-          "name": "pihak",
-          "type": "pihak",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "deskripsi": {
-          "name": "deskripsi",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "pic_user_id": {
-          "name": "pic_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tenggat": {
-          "name": "tenggat",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "status_kekurangan",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'TERBUKA'"
-        },
-        "diselesaikan_pada": {
-          "name": "diselesaikan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "kekurangan_terbuka_uq": {
-          "name": "kekurangan_terbuka_uq",
-          "columns": [
-            {
-              "expression": "profil_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kode_syarat",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"kekurangan_registrasi\".\"status\" = 'TERBUKA'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "kekurangan_registrasi_profil_id_profil_member_id_fk": {
-          "name": "kekurangan_registrasi_profil_id_profil_member_id_fk",
-          "tableFrom": "kekurangan_registrasi",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.hub_ref": {
       "name": "hub_ref",
       "schema": "",
@@ -1413,227 +183,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.idempotency_keys": {
-      "name": "idempotency_keys",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "scope": {
-          "name": "scope",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "route": {
-          "name": "route",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "request_hash": {
-          "name": "request_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status_code": {
-          "name": "status_code",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "response_body": {
-          "name": "response_body",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "response_headers": {
-          "name": "response_headers",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "idempotency_keys_key_scope_route_pk": {
-          "name": "idempotency_keys_key_scope_route_pk",
-          "columns": ["key", "scope", "route"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.urutan_nomor_member": {
-      "name": "urutan_nomor_member",
-      "schema": "",
-      "columns": {
-        "kode_hub": {
-          "name": "kode_hub",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "periode": {
-          "name": "periode",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "nilai_terakhir": {
-          "name": "nilai_terakhir",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "urutan_nomor_member_kode_hub_periode_pk": {
-          "name": "urutan_nomor_member_kode_hub_periode_pk",
-          "columns": ["kode_hub", "periode"]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.outbox": {
-      "name": "outbox",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "seq": {
-          "name": "seq",
-          "type": "bigserial",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "aggregate_id": {
-          "name": "aggregate_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "envelope": {
-          "name": "envelope",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "published_at": {
-          "name": "published_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "outbox_unpublished_idx": {
-          "name": "outbox_unpublished_idx",
-          "columns": [
-            {
-              "expression": "seq",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"outbox\".\"published_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.processed_events": {
-      "name": "processed_events",
-      "schema": "",
-      "columns": {
-        "event_id": {
-          "name": "event_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.profil_member": {
       "name": "profil_member",
       "schema": "",
@@ -1643,6 +192,75 @@
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hub_id": {
+          "name": "hub_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "status_registrasi",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'MENUNGGU_VERIFIKASI'"
+        },
+        "nomor_member": {
+          "name": "nomor_member",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nama_lengkap": {
+          "name": "nama_lengkap",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tanggal_lahir": {
+          "name": "tanggal_lahir",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jenis_kelamin": {
+          "name": "jenis_kelamin",
+          "type": "jenis_kelamin",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "telepon": {
+          "name": "telepon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "diverifikasi_pada": {
+          "name": "diverifikasi_pada",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "diverifikasi_oleh": {
+          "name": "diverifikasi_oleh",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alasan_penolakan": {
+          "name": "alasan_penolakan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "dibuat_pada": {
           "name": "dibuat_pada",
@@ -1657,264 +275,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nomor_member": {
-          "name": "nomor_member",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status_registrasi": {
-          "name": "status_registrasi",
-          "type": "status_registrasi",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'BELUM_LENGKAP'"
-        },
-        "hub_registrasi_id": {
-          "name": "hub_registrasi_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nama_lengkap": {
-          "name": "nama_lengkap",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nama_panggilan": {
-          "name": "nama_panggilan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nama_normal": {
-          "name": "nama_normal",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tanggal_lahir": {
-          "name": "tanggal_lahir",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "jenis_kelamin": {
-          "name": "jenis_kelamin",
-          "type": "jenis_kelamin",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "telepon": {
-          "name": "telepon",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "telepon_terverifikasi_pada": {
-          "name": "telepon_terverifikasi_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "telepon_diverifikasi_oleh": {
-          "name": "telepon_diverifikasi_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alamat": {
-          "name": "alamat",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kota": {
-          "name": "kota",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "provinsi": {
-          "name": "provinsi",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "kode_pos": {
-          "name": "kode_pos",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "jenis_identitas": {
-          "name": "jenis_identitas",
-          "type": "jenis_identitas",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nomor_identitas_enc": {
-          "name": "nomor_identitas_enc",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nomor_identitas_hmac": {
-          "name": "nomor_identitas_hmac",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nomor_identitas_akhir": {
-          "name": "nomor_identitas_akhir",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "identitas_diperiksa_pada": {
-          "name": "identitas_diperiksa_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "identitas_diperiksa_oleh": {
-          "name": "identitas_diperiksa_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "teach_back_pada": {
-          "name": "teach_back_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "teach_back_oleh": {
-          "name": "teach_back_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "paket_diminati": {
-          "name": "paket_diminati",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sumber_referral": {
-          "name": "sumber_referral",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "nama_referrer": {
-          "name": "nama_referrer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diajukan_pada": {
-          "name": "diajukan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "tenggat_review": {
-          "name": "tenggat_review",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reviewer_id": {
-          "name": "reviewer_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "putaran_review": {
-          "name": "putaran_review",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "catatan_perbaikan": {
-          "name": "catatan_perbaikan",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "perbaikan_diminta_pada": {
-          "name": "perbaikan_diminta_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "terverifikasi_pada": {
-          "name": "terverifikasi_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diverifikasi_oleh": {
-          "name": "diverifikasi_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diarsipkan_pada": {
-          "name": "diarsipkan_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "alasan_arsip": {
-          "name": "alasan_arsip",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "digabung_ke_profil_id": {
-          "name": "digabung_ke_profil_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1929,7 +289,6 @@
             }
           ],
           "isUnique": true,
-          "where": "\"profil_member\".\"user_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1950,77 +309,17 @@
           "method": "btree",
           "with": {}
         },
-        "profil_member_identitas_idx": {
-          "name": "profil_member_identitas_idx",
-          "columns": [
-            {
-              "expression": "nomor_identitas_hmac",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "profil_member_telepon_idx": {
-          "name": "profil_member_telepon_idx",
-          "columns": [
-            {
-              "expression": "telepon",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "profil_member_email_idx": {
-          "name": "profil_member_email_idx",
-          "columns": [
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "profil_member_nama_tgl_idx": {
-          "name": "profil_member_nama_tgl_idx",
-          "columns": [
-            {
-              "expression": "tanggal_lahir",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "profil_member_status_idx": {
           "name": "profil_member_status_idx",
           "columns": [
             {
-              "expression": "status_registrasi",
+              "expression": "status",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "hub_registrasi_id",
+              "expression": "hub_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2039,8 +338,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.review_registrasi": {
-      "name": "review_registrasi",
+    "public.skrining_awal": {
+      "name": "skrining_awal",
       "schema": "",
       "columns": {
         "id": {
@@ -2049,61 +348,42 @@
           "primaryKey": true,
           "notNull": true
         },
-        "dibuat_pada": {
-          "name": "dibuat_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "diperbarui_pada": {
-          "name": "diperbarui_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
         "profil_id": {
           "name": "profil_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "putaran": {
-          "name": "putaran",
-          "type": "integer",
+        "hub_id": {
+          "name": "hub_id",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "hasil": {
-          "name": "hasil",
-          "type": "hasil_review",
+        "status": {
+          "name": "status",
+          "type": "status_skrining",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'MENUNGGU_SKRINING'"
+        },
+        "tenggat": {
+          "name": "tenggat",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keputusan": {
+          "name": "keputusan",
+          "type": "keputusan_skrining",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": false
         },
-        "catatan_per_bagian": {
-          "name": "catatan_per_bagian",
-          "type": "jsonb",
+        "catatan_kesehatan": {
+          "name": "catatan_kesehatan",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -2113,74 +393,23 @@
           "primaryKey": false,
           "notNull": false
         },
-        "reviewer_id": {
-          "name": "reviewer_id",
+        "pembatasan": {
+          "name": "pembatasan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dokter_id": {
+          "name": "dokter_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "mulai_review_pada": {
-          "name": "mulai_review_pada",
+        "diputuskan_pada": {
+          "name": "diputuskan_pada",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "selesai_review_pada": {
-          "name": "selesai_review_pada",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "review_registrasi_putaran_uq": {
-          "name": "review_registrasi_putaran_uq",
-          "columns": [
-            {
-              "expression": "profil_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "putaran",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "review_registrasi_profil_id_profil_member_id_fk": {
-          "name": "review_registrasi_profil_id_profil_member_id_fk",
-          "tableFrom": "review_registrasi",
-          "tableTo": "profil_member",
-          "columnsFrom": ["profil_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.aturan_registrasi": {
-      "name": "aturan_registrasi",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
         },
         "dibuat_pada": {
           "name": "dibuat_pada",
@@ -2195,154 +424,109 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "dibuat_oleh": {
-          "name": "dibuat_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "diperbarui_oleh": {
-          "name": "diperbarui_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "versi": {
-          "name": "versi",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "versi_aturan": {
-          "name": "versi_aturan",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "syarat": {
-          "name": "syarat",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "berlaku_mulai": {
-          "name": "berlaku_mulai",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "draf": {
-          "name": "draf",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "disahkan_oleh": {
-          "name": "disahkan_oleh",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "skrining_awal_profil_uq": {
+          "name": "skrining_awal_profil_uq",
+          "columns": [
+            {
+              "expression": "profil_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "skrining_awal_status_idx": {
+          "name": "skrining_awal_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "hub_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tenggat",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "skrining_awal_profil_id_profil_member_id_fk": {
+          "name": "skrining_awal_profil_id_profil_member_id_fk",
+          "tableFrom": "skrining_awal",
+          "tableTo": "profil_member",
+          "columnsFrom": [
+            "profil_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "aturan_registrasi_versi_uq": {
-          "name": "aturan_registrasi_versi_uq",
-          "nullsNotDistinct": false,
-          "columns": ["versi_aturan"]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
   "enums": {
-    "public.keputusan_persetujuan": {
-      "name": "keputusan_persetujuan",
-      "schema": "public",
-      "values": ["SETUJU", "TIDAK_SETUJU"]
-    },
-    "public.metode_persetujuan": {
-      "name": "metode_persetujuan",
-      "schema": "public",
-      "values": ["DIGITAL", "KERTAS", "LISAN_TERCATAT"]
-    },
-    "public.penandatangan": {
-      "name": "penandatangan",
-      "schema": "public",
-      "values": ["MEMBER", "WALI"]
-    },
-    "public.jenis_persetujuan": {
-      "name": "jenis_persetujuan",
-      "schema": "public",
-      "values": ["PRIVASI", "KOMUNIKASI", "FOTO", "HAK_KEWAJIBAN", "PROGRAM"]
-    },
-    "public.kanal_kontak": {
-      "name": "kanal_kontak",
-      "schema": "public",
-      "values": ["TELEPON", "WHATSAPP", "TATAP_MUKA", "EMAIL", "LAINNYA"]
-    },
-    "public.status_koreksi": {
-      "name": "status_koreksi",
-      "schema": "public",
-      "values": ["DIAJUKAN", "DISETUJUI", "DITOLAK"]
-    },
-    "public.jenis_dokumen": {
-      "name": "jenis_dokumen",
-      "schema": "public",
-      "values": ["IDENTITAS", "LAINNYA"]
-    },
-    "public.jenis_kecocokan": {
-      "name": "jenis_kecocokan",
-      "schema": "public",
-      "values": ["IDENTITAS", "TELEPON", "EMAIL", "NAMA_TANGGAL_LAHIR"]
-    },
-    "public.status_duplikat": {
-      "name": "status_duplikat",
-      "schema": "public",
-      "values": ["PERLU_REVIEW", "BUKAN_DUPLIKAT", "GUNAKAN_PROFIL_LAMA"]
-    },
-    "public.pihak": {
-      "name": "pihak",
-      "schema": "public",
-      "values": ["MEMBER", "ADMIN"]
-    },
-    "public.status_kekurangan": {
-      "name": "status_kekurangan",
-      "schema": "public",
-      "values": ["TERBUKA", "SELESAI", "DIBATALKAN"]
-    },
-    "public.jenis_identitas": {
-      "name": "jenis_identitas",
-      "schema": "public",
-      "values": ["KTP", "PASPOR", "KITAS", "LAINNYA"]
-    },
     "public.status_registrasi": {
       "name": "status_registrasi",
       "schema": "public",
       "values": [
-        "BELUM_LENGKAP",
-        "MENUNGGU_REVIEW",
-        "PERLU_PERBAIKAN",
+        "MENUNGGU_VERIFIKASI",
         "TERVERIFIKASI",
         "DITOLAK"
       ]
     },
-    "public.hasil_review": {
-      "name": "hasil_review",
+    "public.keputusan_skrining": {
+      "name": "keputusan_skrining",
       "schema": "public",
-      "values": ["DISETUJUI", "PERLU_PERBAIKAN", "DITOLAK"]
+      "values": [
+        "LAYAK",
+        "LAYAK_BERSYARAT",
+        "DITUNDA",
+        "DIRUJUK"
+      ]
+    },
+    "public.status_skrining": {
+      "name": "status_skrining",
+      "schema": "public",
+      "values": [
+        "MENUNGGU_SKRINING",
+        "SELESAI"
+      ]
     },
     "public.jenis_kelamin": {
       "name": "jenis_kelamin",
       "schema": "public",
-      "values": ["LAKI_LAKI", "PEREMPUAN"]
+      "values": [
+        "LAKI_LAKI",
+        "PEREMPUAN"
+      ]
     }
   },
   "schemas": {},

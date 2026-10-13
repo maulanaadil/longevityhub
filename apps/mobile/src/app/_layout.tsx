@@ -2,13 +2,16 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { queryClient } from "@/lib/query";
 import { useRole, useSession } from "@/lib/session";
+import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+Appearance.setColorScheme("light");
 
 export default function RootLayout() {
   const hydrated = useSession((s) => s.hydrated);
@@ -32,7 +35,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
-        <Stack screenOptions={{ headerShown: false, animation: reduced ? "fade" : "default" }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: reduced ? "fade" : "default",
+            contentStyle: { backgroundColor: colors.background },
+          }}>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="(auth)" />
           </Stack.Protected>

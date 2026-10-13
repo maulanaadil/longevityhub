@@ -49,28 +49,28 @@ A user may hold several roles (e.g. `DOKTER` + `HUB_LEAD`). Holding one account 
 
 `R` = read, `W` = write, `—` = no access. Every staff access is limited to the caller's hubs. `MEMBER` access is limited to their own record. The SRS requires that the URL, API or file of another member/hub is **rejected**; hiding menus is not enough (X-R01).
 
-| Resource                                             | SUPER_ADMIN_IT | HUB_LEAD       | ADMIN_CRM   | DOKTER              | HEALTH_COACH | FINANCE      | MEMBER                                             |
-| ---------------------------------------------------- | -------------- | -------------- | ----------- | ------------------- | ------------ | ------------ | -------------------------------------------------- |
-| Accounts, hubs, role assignment                      | W              | R              | R           | —                   | —            | —            | —                                                  |
-| Own registration (sign-up, fill in, submit)          | —              | —              | —           | —                   | —            | —            | W (own, while `BELUM_LENGKAP` / `PERLU_PERBAIKAN`) |
-| Profile (after verification)                         | R (technical)  | R              | W           | R                   | R            | R (identity) | R (own) + correction request                       |
-| Registration review (request fixes, approve, reject) | —              | W              | W           | —                   | —            | —            | —                                                  |
-| Duplicate resolution / merge                         | —              | **W**          | flag only   | —                   | —            | —            | —                                                  |
-| Screening decision (H/K/M)                           | —              | R (summary)    | R (summary) | **W**               | R (summary)  | —            | R (safe summary)                                   |
-| Referrals / restrictions                             | —              | R              | R           | **W**               | R            | —            | R (own, safe)                                      |
-| Packages / prices                                    | —              | R              | R           | —                   | —            | **W**        | R                                                  |
-| Membership period / status                           | —              | W (exceptions) | W           | R                   | R            | R            | R (own)                                            |
-| Invoice / payment verification                       | —              | R              | R           | —                   | —            | **W**        | submit proof (own)                                 |
-| Passport baseline / targets                          | —              | R              | W           | W (clinical)        | W            | —            | R (own)                                            |
-| Consent / readiness                                  | —              | R              | W           | W                   | W            | —            | W (own consent)                                    |
-| Daily entries                                        | —              | R              | R           | R                   | R + review   | —            | W (own)                                            |
-| Program plan / tasks                                 | —              | W (exceptions) | W           | R + clinical limits | **W**        | —            | R (own)                                            |
-| Evidence / weekly review                             | —              | R              | R           | R                   | **W**        | —            | W evidence (own)                                   |
-| Community events / attendance                        | —              | R              | W           | R                   | W            | —            | W own registration                                 |
-| Follow-up tasks (tindak lanjut)                      | —              | W              | W           | W (own)             | W (own)      | W (own)      | —                                                  |
-| Dashboards / Member 360°                             | —              | R              | R           | R                   | R            | R (finance)  | —                                                  |
-| Audit log                                            | R (technical)  | R (hub)        | —           | —                   | —            | —            | —                                                  |
-| Export                                               | —              | W (hub)        | W (hub)     | —                   | —            | W (finance)  | own Passport print/export                          |
+| Resource                                             | SUPER_ADMIN_IT | HUB_LEAD       | ADMIN_CRM   | DOKTER              | HEALTH_COACH | FINANCE      | MEMBER                       |
+| ---------------------------------------------------- | -------------- | -------------- | ----------- | ------------------- | ------------ | ------------ | ---------------------------- |
+| Accounts, hubs, role assignment                      | W              | R              | R           | —                   | —            | —            | —                            |
+| Own registration (onboarding)                        | —              | —              | —           | —                   | —            | —            | W (own, once)                |
+| Profile (after verification)                         | R (technical)  | R              | W           | R                   | R            | R (identity) | R (own) + correction request |
+| Registration review (request fixes, approve, reject) | —              | W              | W           | —                   | —            | —            | —                            |
+| Duplicate resolution / merge                         | —              | **W**          | flag only   | —                   | —            | —            | —                            |
+| Screening decision (H/K/M)                           | —              | R (summary)    | R (summary) | **W**               | R (summary)  | —            | R (safe summary)             |
+| Referrals / restrictions                             | —              | R              | R           | **W**               | R            | —            | R (own, safe)                |
+| Packages / prices                                    | —              | R              | R           | —                   | —            | **W**        | R                            |
+| Membership period / status                           | —              | W (exceptions) | W           | R                   | R            | R            | R (own)                      |
+| Invoice / payment verification                       | —              | R              | R           | —                   | —            | **W**        | submit proof (own)           |
+| Passport baseline / targets                          | —              | R              | W           | W (clinical)        | W            | —            | R (own)                      |
+| Consent / readiness                                  | —              | R              | W           | W                   | W            | —            | W (own consent)              |
+| Daily entries                                        | —              | R              | R           | R                   | R + review   | —            | W (own)                      |
+| Program plan / tasks                                 | —              | W (exceptions) | W           | R + clinical limits | **W**        | —            | R (own)                      |
+| Evidence / weekly review                             | —              | R              | R           | R                   | **W**        | —            | W evidence (own)             |
+| Community events / attendance                        | —              | R              | W           | R                   | W            | —            | W own registration           |
+| Follow-up tasks (tindak lanjut)                      | —              | W              | W           | W (own)             | W (own)      | W (own)      | —                            |
+| Dashboards / Member 360°                             | —              | R              | R           | R                   | R            | R (finance)  | —                            |
+| Audit log                                            | R (technical)  | R (hub)        | —           | —                   | —            | —            | —                            |
+| Export                                               | —              | W (hub)        | W (hub)     | —                   | —            | W (finance)  | own Passport print/export    |
 
 `service-kit` provides the guards:
 
@@ -135,38 +135,34 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 
 ### 2.4 Event catalog
 
-| Event                                                               | Producer   | Consumers                                                | Payload (key fields)                                                      |
-| ------------------------------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `user.registered.v1`                                                | identity   | member (create profile if missing), reporting            | userId, phone hash                                                        |
-| `user.invited.v1` / `user.activated.v1`                             | identity   | reporting                                                | userId, roles (staff)                                                     |
-| `hub.created.v1` / `hub.updated.v1`                                 | identity   | member, membership, community, task, reporting           | hubId, code, timezone, status                                             |
-| `role.assigned.v1` / `role.revoked.v1`                              | identity   | program (coach roster), task, reporting                  | userId, role, hubId, effectiveFrom/To                                     |
-| `registration.created.v1`                                           | member     | reporting                                                | profileId, userId, hubId?                                                 |
-| `registration.submitted.v1`                                         | member     | task (review queue), notification, reporting             | profileId, hubId, reviewDueAt                                             |
-| `registration.fixes_requested.v1` / `registration.rejected.v1`      | member     | notification, reporting                                  | profileId, round, reason code                                             |
-| `duplicate.flagged.v1`                                              | member     | task, reporting                                          | profileId, matchedProfileId, matchType                                    |
-| `consent.recorded.v1` / `consent.withdrawn.v1`                      | member     | passport, reporting                                      | profileId, consentType, textVersion, decision                             |
-| `member.verified.v1`                                                | member     | screening, membership, passport, notification, reporting | memberId, memberNumber, hubId, userId                                     |
-| `member.reverification_required.v1`                                 | member     | screening, membership, reporting                         | memberId, reason code                                                     |
-| `member.profile_updated.v1`                                         | member     | reporting                                                | memberId, changedFields[]                                                 |
-| `screening.decided.v1`                                              | screening  | membership, passport, program, notification, reporting   | memberId, screeningId, version, status, hasRestrictions, referralRequired |
-| `referral.created.v1`                                               | screening  | notification, reporting                                  | memberId, referralId                                                      |
-| `invoice.issued.v1`                                                 | membership | notification, reporting                                  | invoiceId, memberId, amount, dueDate                                      |
-| `payment.submitted.v1`                                              | membership | notification (Finance queue), reporting                  | paymentId, invoiceId                                                      |
-| `payment.verified.v1`                                               | membership | notification, reporting                                  | paymentId, invoiceId, result (APPROVED/REJECTED)                          |
-| `membership.activated.v1`                                           | membership | passport, program, community, notification, reporting    | memberId, periodId, hubId, startDate, endDate                             |
-| `membership.suspended.v1` / `expired.v1`                            | membership | passport, program, community, notification, reporting    | memberId, periodId, reason                                                |
-| `passport.issued.v1`                                                | passport   | program, notification, reporting                         | memberId, passportId                                                      |
-| `passport.readiness_confirmed.v1`                                   | passport   | program, reporting                                       | memberId, passportId                                                      |
-| `passport.entry_submitted.v1`                                       | passport   | notification (coach), reporting                          | memberId, entryId, entryDate, late                                        |
-| `compliance.snapshot_updated.v1`                                    | passport   | reporting                                                | memberId, period, ruleVersion, E, C, O, V                                 |
-| `program.enrolled.v1` / `started.v1` / `paused.v1` / `completed.v1` | program    | notification, reporting                                  | memberId, enrollmentId, status                                            |
-| `task.evidence_submitted.v1`                                        | program    | notification (coach), reporting                          | taskId, memberId                                                          |
-| `review.completed.v1`                                               | program    | notification, reporting                                  | reviewId, memberId, week                                                  |
-| `community.event_published.v1`                                      | community  | notification, reporting                                  | eventId, hubId, startsAt                                                  |
-| `community.registered.v1` / `cancelled.v1`                          | community  | notification, reporting                                  | eventId, memberId                                                         |
-| `community.attendance_recorded.v1`                                  | community  | reporting                                                | eventId, memberId, status (H/A)                                           |
-| `audit.recorded.v1`                                                 | **all**    | reporting                                                | see §4                                                                    |
+| Event                                                                                                                       | Producer   | Consumers                                                | Payload (key fields)                                                      |
+| --------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `user.registered.v1`                                                                                                        | identity   | reporting                                                | userId, phone hash                                                        |
+| `user.invited.v1` / `user.activated.v1`                                                                                     | identity   | reporting                                                | userId, roles (staff)                                                     |
+| `hub.created.v1` / `hub.updated.v1`                                                                                         | identity   | membership, community, task, reporting                   | hubId, code, timezone, status                                             |
+| `role.assigned.v1` / `role.revoked.v1`                                                                                      | identity   | program (coach roster), task, reporting                  | userId, role, hubId, effectiveFrom/To                                     |
+| `member.verified.v1` _(planned, not implemented)_                                                                           | member     | screening, membership, passport, notification, reporting | memberId, memberNumber, hubId, userId                                     |
+| `registration.*`, `member.reverification_required.v1`, `member.profile_updated.v1`, `consent.*`, `duplicate.*`, `profile.*` | member     | —                                                        | **removed** in the simplified Phase 1                                     |
+| `screening.decided.v1`                                                                                                      | screening  | membership, passport, program, notification, reporting   | memberId, screeningId, version, status, hasRestrictions, referralRequired |
+| `referral.created.v1`                                                                                                       | screening  | notification, reporting                                  | memberId, referralId                                                      |
+| `invoice.issued.v1`                                                                                                         | membership | notification, reporting                                  | invoiceId, memberId, amount, dueDate                                      |
+| `payment.submitted.v1`                                                                                                      | membership | notification (Finance queue), reporting                  | paymentId, invoiceId                                                      |
+| `payment.verified.v1`                                                                                                       | membership | notification, reporting                                  | paymentId, invoiceId, result (APPROVED/REJECTED)                          |
+| `membership.activated.v1`                                                                                                   | membership | passport, program, community, notification, reporting    | memberId, periodId, hubId, startDate, endDate                             |
+| `membership.suspended.v1` / `expired.v1`                                                                                    | membership | passport, program, community, notification, reporting    | memberId, periodId, reason                                                |
+| `passport.issued.v1`                                                                                                        | passport   | program, notification, reporting                         | memberId, passportId                                                      |
+| `passport.readiness_confirmed.v1`                                                                                           | passport   | program, reporting                                       | memberId, passportId                                                      |
+| `passport.entry_submitted.v1`                                                                                               | passport   | notification (coach), reporting                          | memberId, entryId, entryDate, late                                        |
+| `compliance.snapshot_updated.v1`                                                                                            | passport   | reporting                                                | memberId, period, ruleVersion, E, C, O, V                                 |
+| `program.enrolled.v1` / `started.v1` / `paused.v1` / `completed.v1`                                                         | program    | notification, reporting                                  | memberId, enrollmentId, status                                            |
+| `task.evidence_submitted.v1`                                                                                                | program    | notification (coach), reporting                          | taskId, memberId                                                          |
+| `review.completed.v1`                                                                                                       | program    | notification, reporting                                  | reviewId, memberId, week                                                  |
+| `community.event_published.v1`                                                                                              | community  | notification, reporting                                  | eventId, hubId, startsAt                                                  |
+| `community.registered.v1` / `cancelled.v1`                                                                                  | community  | notification, reporting                                  | eventId, memberId                                                         |
+| `community.attendance_recorded.v1`                                                                                          | community  | reporting                                                | eventId, memberId, status (H/A)                                           |
+| `audit.recorded.v1`                                                                                                         | **all**    | reporting                                                | see §4                                                                    |
+
+**Phase 1:** member-service publishes and consumes **no events** (no outbox, not even `audit.recorded.v1`). The member events above were removed from `@repo/contracts`, and identity-service no longer consumes them (`EVENT_TRANSPORT=log` locally). The first screening lives in member-service and is not published as `screening.decided.v1` yet. Member events come back with an outbox when a Phase 2 service needs them.
 
 ## 3. API conventions
 
@@ -225,7 +221,7 @@ LongevityHub is used in Indonesia. **Content and data are in Bahasa Indonesia; c
 | Layer                                                                       | Language                                             | Example                                                                               |
 | --------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | DB table and column names (domain tables)                                   | **Indonesian**, `snake_case`                         | `profil_member.nama_lengkap`, `kontak_darurat.hubungan`, `dibuat_pada`                |
-| Stored enum / status values                                                 | **Indonesian**, `UPPER_SNAKE` (taken from SRS terms) | `BELUM_LENGKAP`, `MENUNGGU_REVIEW`, `TERVERIFIKASI`, `HIJAU`, `AKTIF`, `TIDAK_AKTIF`  |
+| Stored enum / status values                                                 | **Indonesian**, `UPPER_SNAKE` (taken from SRS terms) | `MENUNGGU_VERIFIKASI`, `TERVERIFIKASI`, `LAYAK_BERSYARAT`, `AKTIF`, `TIDAK_AKTIF`     |
 | Master/reference data and templates                                         | **Indonesian**                                       | consent text, orientation material, referral source labels, notification templates    |
 | User-facing API text (`problem+json` `title`/`detail`, validation messages) | **Indonesian**                                       | `"Nomor telepon tidak valid"`                                                         |
 | Infra/technical tables                                                      | English (library-owned or generic)                   | `sessions`, `signing_keys`, `outbox`, `processed_events`, `idempotency_keys`          |
@@ -240,7 +236,7 @@ export const memberProfile = pgTable("profil_member", {
   id: uuid("id").primaryKey(),
   memberNumber: text("nomor_member").unique(),
   fullName: text("nama_lengkap").notNull(),
-  registrationStatus: registrationStatusEnum("status_registrasi").notNull(), // 'BELUM_LENGKAP' | 'MENUNGGU_REVIEW' | 'PERLU_PERBAIKAN' | 'TERVERIFIKASI' | 'DITOLAK'
+  status: registrationStatusEnum("status").notNull(), // 'MENUNGGU_VERIFIKASI' | 'TERVERIFIKASI' | 'DITOLAK'
   createdAt: timestamp("dibuat_pada", { withTimezone: true })
     .notNull()
     .defaultNow(),

@@ -1,26 +1,50 @@
+import { useState, type Ref } from "react";
 import { Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { brand, colors } from "@/theme/colors";
 
-type Props = TextInputProps & { label: string; error?: string; hint?: string };
+type Props = TextInputProps & {
+  label?: string;
+  error?: string;
+  hint?: string;
+  invalid?: boolean;
+  ref?: Ref<TextInput>;
+};
 
-export function TextField({ label, error, hint, style, ...input }: Props) {
+export function TextField({ label, error, hint, invalid, style, multiline, onFocus, onBlur, ref, ...input }: Props) {
+  const [focused, setFocused] = useState(false);
+  const borderColor = error || invalid ? brand.danger : focused ? brand.primary : colors.border;
   return (
-    <View style={{ gap: 6 }}>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 13, fontWeight: "500" }}>{label}</Text>
+    <View style={{ gap: 10 }}>
+      {label && <Text style={{ color: colors.secondaryLabel, fontSize: 17 }}>{label}</Text>}
       <TextInput
-        placeholderTextColor={colors.tertiaryLabel as string}
-        accessibilityLabel={label}
+        ref={ref}
+        placeholderTextColor={colors.tertiaryLabel}
+        selectionColor={brand.primary}
+        cursorColor={brand.primary}
+        accessibilityLabel={label ?? input.placeholder}
+        multiline={multiline}
+        textAlignVertical={multiline ? "top" : "center"}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         {...input}
         style={[
           {
-            minHeight: 48,
-            borderRadius: 12,
+            minHeight: multiline ? 120 : 60,
+            borderRadius: 16,
             borderCurve: "continuous",
             backgroundColor: colors.card,
             borderWidth: 1,
-            borderColor: error ? brand.danger : colors.separator,
-            paddingHorizontal: 14,
+            borderColor,
+            paddingHorizontal: 20,
+            paddingTop: multiline ? 18 : undefined,
+            paddingBottom: multiline ? 18 : undefined,
             fontSize: 17,
             color: colors.label,
           },
@@ -28,11 +52,11 @@ export function TextField({ label, error, hint, style, ...input }: Props) {
         ]}
       />
       {error ? (
-        <Text selectable style={{ color: brand.danger, fontSize: 13 }}>
+        <Text selectable style={{ color: brand.danger, fontSize: 15, lineHeight: 20 }}>
           {error}
         </Text>
       ) : hint ? (
-        <Text style={{ color: colors.tertiaryLabel, fontSize: 13 }}>{hint}</Text>
+        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 20 }}>{hint}</Text>
       ) : null}
     </View>
   );

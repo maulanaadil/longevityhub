@@ -42,8 +42,6 @@
     "identity-service": "*",
     "member-service": "*",
     "@testcontainers/postgresql": "12.2.0",
-    "@repo/events": "*",
-    "@repo/storage": "*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1",
     "@types/pg": "8.23.1",

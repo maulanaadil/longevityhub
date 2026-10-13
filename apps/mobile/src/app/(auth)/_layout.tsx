@@ -1,11 +1,13 @@
 import { Stack } from "expo-router";
 
+import { colors } from "@/theme/colors";
+
 export default function AuthLayout() {
   return (
-    <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal", headerShadowVisible: false }}>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="sign-up" options={{ title: "Daftar sebagai Member" }} />
-      <Stack.Screen name="sign-in" options={{ title: "Masuk" }} />
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="sign-in" />
     </Stack>
   );
 }
