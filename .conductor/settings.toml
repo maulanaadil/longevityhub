@@ -1,0 +1,37 @@
+"$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
+
+# Services, gateway, dashboard and Metro run as local bun processes (hot reload, no image builds).
+# Docker only provides the infrastructure: Postgres :54321 and fake-gcs :4443.
+
+[scripts]
+setup = """
+set -e
+bun install
+for d in services/identity-service services/member-service apps/gateway; do
+  [ -f "$d/.env" ] || cp "$d/.env.example" "$d/.env"
+done
+[ -f apps/dashboard/.env.local ] || cp apps/dashboard/.env.example apps/dashboard/.env.local
+"""
+# Fixed ports (gateway 8080, identity 8081, member 8082, dashboard 3000, Metro 8090) and one shared database.
+run_mode = "nonconcurrent"
+
+[scripts.run.dev]
+available_in = [ "local" ]
+command = "docker compose up -d postgres gcs && bunx turbo run dev --ui=stream"
+default = true
+icon = "play"
+
+[scripts.run.mobile]
+available_in = [ "local" ]
+command = "bun run --cwd apps/mobile start"
+icon = "smartphone"
+
+[scripts.run.seed]
+available_in = [ "local" ]
+command = "docker compose up -d postgres && bun run seed"
+icon = "database"
+
+[scripts.run.test]
+available_in = [ "local" ]
+command = "bun run lint && bun run check-types && bun run test"
+icon = "test-tube"

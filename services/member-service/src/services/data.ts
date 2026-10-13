@@ -1,0 +1,333 @@
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import {
+  agreementsComplete,
+  type ErrorCode,
+  eligibilityOf,
+  type AgreementRecordView,
+  type InvoiceView,
+  type MembershipView,
+  type PaymentInstructions,
+  type ProfileView,
+  type ScreeningView,
+} from "@repo/contracts";
+import {
+  AppError,
+  hubScope,
+  localDate,
+  uuidv7,
+  type ActionContext,
+  type BusinessCalendar,
+  type Db,
+  type DbOrTx,
+  type InternalClient,
+  type Logger,
+  type Principal,
+} from "@repo/service-kit";
+import type { StorageDriver } from "@repo/storage";
+import {
+  agreements,
+  auditLog,
+  hubRefs,
+  invoices,
+  memberships,
+  passports,
+  paymentProofs,
+  profiles,
+  screenings,
+} from "../db/schema";
+
+export const SERVICE = "member-service";
+
+export interface MemberDeps {
+  db: Db;
+  calendar: BusinessCalendar;
+  screeningSlaDays: number;
+  paymentVerificationSlaDays: number;
+  baselineSlaDays: number;
+  paymentInstructions: PaymentInstructions;
+  storage: StorageDriver;
+  identity: { client: InternalClient; baseUrl: string } | null;
+  logger: Logger;
+}
+
+export type ProfileRow = typeof profiles.$inferSelect;
+export type ScreeningRow = typeof screenings.$inferSelect;
+
+export const getHub = async (db: DbOrTx, hubId: string) => {
+  const [h] = await db.select().from(hubRefs).where(eq(hubRefs.hubId, hubId));
+  return h;
+};
+
+export const getProfile = async (
+  db: DbOrTx,
+  id: string,
+  opts: { lock?: boolean } = {},
+) => {
+  const q = db.select().from(profiles).where(eq(profiles.id, id));
+  const [p] = opts.lock ? await q.for("update") : await q;
+  if (!p) throw new AppError("REGISTRATION_NOT_FOUND");
+  return p;
+};
+
+/** Staff only see members of their own hubs (X-R01); others get 404 so existence does not leak. */
+export const assertSameHub = (
+  actor: Principal,
+  hubId: string,
+  notFound: Extract<ErrorCode, `${string}_NOT_FOUND`>,
+) => {
+  const scope = hubScope(actor);
+  if (scope && !scope.includes(hubId)) throw new AppError(notFound);
+};
+
+export const screeningView = (s: ScreeningRow): ScreeningView => ({
+  screeningId: s.id,
+  status: s.status,
+  dueAt: s.dueAt.toISOString(),
+  overdue: s.status === "MENUNGGU_SKRINING" && s.dueAt.getTime() < Date.now(),
+  healthInfoSubmitted: !!s.healthInfoSubmittedAt,
+  healthInfo: s.healthInfoSubmittedAt
+    ? {
+        complaintsGoals: s.complaintsGoals ?? "",
+        medicalHistory: s.medicalHistory ?? "",
+        medicationsAllergies: s.medicationsAllergies ?? "",
+        activityLimitations: s.activityLimitations ?? "",
+        redFlags: s.redFlags ?? [],
+        submittedAt: s.healthInfoSubmittedAt.toISOString(),
+      }
+    : null,
+  examination: s.examination,
+  clinicalAssessment: s.clinicalAssessment,
+  healthStatus: s.healthStatus,
+  directive: s.directive,
+  directiveNotes: s.directiveNotes,
+  location: s.location,
+  eligibility:
+    s.healthStatus && s.directive
+      ? eligibilityOf(s.healthStatus, s.directive)
+      : null,
+  doctorId: s.doctorId,
+  decidedAt: s.decidedAt?.toISOString() ?? null,
+  createdAt: s.createdAt.toISOString(),
+});
+
+export type InvoiceRow = typeof invoices.$inferSelect;
+type ProofRow = typeof paymentProofs.$inferSelect;
+
+export const invoiceView = (
+  inv: InvoiceRow,
+  proofs: ProofRow[],
+): InvoiceView => ({
+  invoiceId: inv.id,
+  invoiceNumber: inv.invoiceNumber,
+  profileId: inv.profileId,
+  status: inv.status,
+  packageId: inv.packageId,
+  packageCode: inv.packageCode,
+  packageName: inv.packageName,
+  period: inv.period,
+  price: inv.price,
+  discountPercent: inv.discountPercent,
+  total: inv.total,
+  createdAt: inv.createdAt.toISOString(),
+  paidAt: inv.paidAt?.toISOString() ?? null,
+  verificationDueAt: inv.verificationDueAt?.toISOString() ?? null,
+  overdue:
+    inv.status === "MENUNGGU_VERIFIKASI" &&
+    !!inv.verificationDueAt &&
+    inv.verificationDueAt.getTime() < Date.now(),
+  proofs: proofs
+    .filter((p) => p.invoiceId === inv.id && p.uploadedAt)
+    .sort((a, b) => b.uploadedAt!.getTime() - a.uploadedAt!.getTime())
+    .map((p) => ({
+      proofId: p.id,
+      status: p.status,
+      fileName: p.fileName,
+      contentType: p.contentType,
+      uploadedAt: p.uploadedAt!.toISOString(),
+      rejectionReason: p.rejectionReason,
+      reviewedAt: p.reviewedAt?.toISOString() ?? null,
+    })),
+  paymentInstructions: inv.paymentInstructions,
+});
+
+export const uploadedProofs = (db: DbOrTx, invoiceIds: string[]) =>
+  invoiceIds.length
+    ? db
+        .select()
+        .from(paymentProofs)
+        .where(
+          and(
+            inArray(paymentProofs.invoiceId, invoiceIds),
+            isNotNull(paymentProofs.uploadedAt),
+          ),
+        )
+    : Promise.resolve([]);
+
+export const loadInvoiceView = async (db: DbOrTx, inv: InvoiceRow) =>
+  invoiceView(inv, await uploadedProofs(db, [inv.id]));
+
+const currentInvoice = async (db: DbOrTx, profileId: string) => {
+  const [inv] = await db
+    .select()
+    .from(invoices)
+    .where(
+      and(eq(invoices.profileId, profileId), ne(invoices.status, "DIBATALKAN")),
+    )
+    .orderBy(desc(invoices.createdAt))
+    .limit(1);
+  return inv ? loadInvoiceView(db, inv) : null;
+};
+
+export const membershipView = (
+  m: typeof memberships.$inferSelect,
+  passport: typeof passports.$inferSelect,
+  timezone: string,
+): MembershipView => ({
+  membershipId: m.id,
+  status: localDate(new Date(), timezone) <= m.endDate ? "AKTIF" : "BERAKHIR",
+  packageName: m.packageName,
+  period: m.period,
+  startDate: m.startDate,
+  endDate: m.endDate,
+  coach:
+    m.coachUserId && m.coachName
+      ? { userId: m.coachUserId, name: m.coachName }
+      : null,
+  passportId: passport.id,
+  passportNumber: passport.passportNumber,
+  issuedAt: passport.issuedAt.toISOString(),
+  onboardingCompletedAt: m.onboardingCompletedAt?.toISOString() ?? null,
+});
+
+const currentMembership = async (
+  db: DbOrTx,
+  profileId: string,
+  timezone: string,
+) => {
+  const [row] = await db
+    .select({ m: memberships, passport: passports })
+    .from(memberships)
+    .innerJoin(passports, eq(passports.membershipId, memberships.id))
+    .where(eq(memberships.profileId, profileId))
+    .orderBy(desc(memberships.startDate), desc(memberships.createdAt))
+    .limit(1);
+  return row ? membershipView(row.m, row.passport, timezone) : null;
+};
+
+/** Latest decision per document type; older rows stay as history. */
+export const latestAgreements = async (
+  db: DbOrTx,
+  profileId: string,
+): Promise<AgreementRecordView[]> => {
+  const rows = await db
+    .selectDistinctOn([agreements.type])
+    .from(agreements)
+    .where(eq(agreements.profileId, profileId))
+    .orderBy(asc(agreements.type), desc(agreements.decidedAt));
+  return rows.map((r) => ({
+    type: r.type,
+    version: r.version,
+    accepted: r.accepted,
+    items: r.items,
+    notes: r.notes,
+    decidedAt: r.decidedAt.toISOString(),
+  }));
+};
+
+export const passportDataComplete = (p: ProfileRow) =>
+  !!(
+    p.address &&
+    p.communicationPreference &&
+    p.emergencyContactName &&
+    p.emergencyContactRelationship &&
+    p.emergencyContactPhone
+  );
+
+export const profileView = async (
+  db: DbOrTx,
+  p: ProfileRow,
+): Promise<ProfileView> => {
+  const hub = await getHub(db, p.hubId);
+  const [screening] = await db
+    .select()
+    .from(screenings)
+    .where(eq(screenings.profileId, p.id));
+  const records = await latestAgreements(db, p.id);
+  return {
+    profileId: p.id,
+    userId: p.userId,
+    status: p.status,
+    memberNumber: p.memberNumber,
+    hubId: p.hubId,
+    hubName: hub?.name ?? null,
+    fullName: p.fullName,
+    birthDate: p.birthDate,
+    sex: p.sex,
+    phone: p.phone,
+    createdAt: p.createdAt.toISOString(),
+    verifiedAt: p.verifiedAt?.toISOString() ?? null,
+    rejectionReason: p.rejectionReason,
+    screening: screening ? screeningView(screening) : null,
+    agreements: records,
+    agreementsComplete: agreementsComplete(records),
+    invoice: await currentInvoice(db, p.id),
+    address: p.address,
+    communicationPreference: p.communicationPreference,
+    emergencyContact:
+      p.emergencyContactName &&
+      p.emergencyContactRelationship &&
+      p.emergencyContactPhone
+        ? {
+            name: p.emergencyContactName,
+            relationship: p.emergencyContactRelationship,
+            phone: p.emergencyContactPhone,
+          }
+        : null,
+    passportDataComplete: passportDataComplete(p),
+    membership: await currentMembership(
+      db,
+      p.id,
+      hub?.timezone ?? "Asia/Jakarta",
+    ),
+  };
+};
+
+/** Clinical details stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); Admin Hub sees status only. */
+export const withoutClinicalNotes = (view: ProfileView): ProfileView =>
+  view.screening
+    ? {
+        ...view,
+        screening: {
+          ...view.screening,
+          healthInfo: null,
+          examination: null,
+          clinicalAssessment: null,
+          directiveNotes: null,
+        },
+      }
+    : view;
+
+export const cursorOffset = (cursor: string | undefined) =>
+  cursor ? Number.parseInt(cursor, 10) || 0 : 0;
+
+export const recordAudit = (
+  tx: DbOrTx,
+  ctx: ActionContext,
+  entry: {
+    action: string;
+    entity: string;
+    entityId: string;
+    hubId?: string;
+    before?: unknown;
+    after?: unknown;
+    reason?: string;
+  },
+) =>
+  tx.insert(auditLog).values({
+    id: uuidv7(),
+    source: ctx.source,
+    actorUserId: ctx.actorUserId,
+    actorRole: ctx.actorRole,
+    requestId: ctx.requestId ?? null,
+    ...entry,
+  });

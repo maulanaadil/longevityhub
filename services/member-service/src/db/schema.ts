@@ -1,0 +1,365 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type { PaymentInstructions, RedFlag } from "@repo/contracts";
+import { tstz, uuidv7 } from "@repo/service-kit";
+
+export { auditLog } from "@repo/service-kit";
+
+export const registrationStatusEnum = pgEnum("status_registrasi", [
+  "MENUNGGU_VERIFIKASI",
+  "TERVERIFIKASI",
+  "DITOLAK",
+]);
+export const sexEnum = pgEnum("jenis_kelamin", ["LAKI_LAKI", "PEREMPUAN"]);
+export const screeningStatusEnum = pgEnum("status_skrining", [
+  "MENUNGGU_SKRINING",
+  "SELESAI",
+]);
+export const healthStatusEnum = pgEnum("status_kesehatan", [
+  "HIJAU",
+  "KUNING",
+  "MERAH",
+]);
+export const agreementTypeEnum = pgEnum("jenis_persetujuan", [
+  "HAK_KEWAJIBAN",
+  "PRIVASI_DATA",
+  "KEIKUTSERTAAN_PROGRAM",
+  "KANAL_KOMUNITAS",
+]);
+export const invoiceStatusEnum = pgEnum("status_tagihan", [
+  "MENUNGGU_PEMBAYARAN",
+  "MENUNGGU_VERIFIKASI",
+  "LUNAS",
+  "DIBATALKAN",
+]);
+export const proofStatusEnum = pgEnum("status_bukti", [
+  "MENUNGGU_VERIFIKASI",
+  "DITERIMA",
+  "DITOLAK",
+]);
+export const communicationPreferenceEnum = pgEnum("preferensi_komunikasi", [
+  "WHATSAPP",
+  "TELEPON",
+  "EMAIL",
+]);
+export const scheduleTypeEnum = pgEnum("jenis_jadwal", [
+  "BASELINE",
+  "MONITORING_MINGGU_6",
+  "MONITORING_MINGGU_12",
+  "ONBOARDING",
+  "KONSULTASI",
+]);
+export const scheduleStatusEnum = pgEnum("status_jadwal", [
+  "TERJADWAL",
+  "SELESAI",
+  "DIBATALKAN",
+]);
+export const billingPeriodEnum = pgEnum("periode_tagihan", [
+  "BULANAN",
+  "TAHUNAN",
+]);
+export const screeningDirectiveEnum = pgEnum("arahan_skrining", [
+  "LANJUT_ASESMEN",
+  "LANJUT_DENGAN_MONITORING",
+  "TUNDA",
+  "RUJUK",
+  "TINDAK_LANJUT",
+]);
+
+/** Copy of identity-service hubs, loaded at startup and refreshed when an unknown hub is requested. */
+export const hubRefs = pgTable("hub_ref", {
+  hubId: uuid("hub_id").primaryKey(),
+  code: text("kode").notNull(),
+  name: text("nama").notNull(),
+  timezone: text("zona_waktu").notNull(),
+  status: text("status").notNull(),
+  updatedAt: tstz("diperbarui_pada").notNull().defaultNow(),
+});
+
+const id = () =>
+  uuid("id")
+    .primaryKey()
+    .$defaultFn(() => uuidv7());
+const timestamps = () => ({
+  createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+  updatedAt: tstz("diperbarui_pada")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const profiles = pgTable(
+  "profil_member",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull(),
+    hubId: uuid("hub_id").notNull(),
+    status: registrationStatusEnum("status")
+      .notNull()
+      .default("MENUNGGU_VERIFIKASI"),
+    memberNumber: text("nomor_member"),
+    fullName: text("nama_lengkap").notNull(),
+    birthDate: date("tanggal_lahir", { mode: "string" }).notNull(),
+    sex: sexEnum("jenis_kelamin").notNull(),
+    phone: text("telepon"),
+    verifiedAt: tstz("diverifikasi_pada"),
+    verifiedBy: uuid("diverifikasi_oleh"),
+    rejectionReason: text("alasan_penolakan"),
+    address: text("alamat"),
+    communicationPreference: communicationPreferenceEnum(
+      "preferensi_komunikasi",
+    ),
+    emergencyContactName: text("kontak_darurat_nama"),
+    emergencyContactRelationship: text("kontak_darurat_hubungan"),
+    emergencyContactPhone: text("kontak_darurat_telepon"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("profil_member_user_uq").on(t.userId),
+    uniqueIndex("profil_member_nomor_uq")
+      .on(t.memberNumber)
+      .where(sql`${t.memberNumber} is not null`),
+    index("profil_member_status_idx").on(t.status, t.hubId),
+  ],
+);
+
+/** First screening, opened when the member is verified (SLA ≤ 2 hari kerja): member health info + Form Hasil Skrining. */
+export const screenings = pgTable(
+  "skrining_awal",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    status: screeningStatusEnum("status")
+      .notNull()
+      .default("MENUNGGU_SKRINING"),
+    dueAt: tstz("tenggat").notNull(),
+    complaintsGoals: text("keluhan_tujuan"),
+    medicalHistory: text("riwayat_kesehatan"),
+    medicationsAllergies: text("obat_suplemen_alergi"),
+    activityLimitations: text("keterbatasan_aktivitas"),
+    redFlags: text("tanda_bahaya").array().$type<RedFlag[]>(),
+    healthInfoSubmittedAt: tstz("diisi_member_pada"),
+    examination: text("pemeriksaan_hasil"),
+    clinicalAssessment: text("pertimbangan_klinis"),
+    healthStatus: healthStatusEnum("status_kesehatan"),
+    directive: screeningDirectiveEnum("arahan"),
+    directiveNotes: text("catatan_arahan"),
+    location: text("lokasi"),
+    doctorId: uuid("dokter_id"),
+    decidedAt: tstz("diputuskan_pada"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("skrining_awal_profil_uq").on(t.profileId),
+    index("skrining_awal_status_idx").on(t.status, t.hubId, t.dueAt),
+  ],
+);
+
+/** Package catalogue for every hub (SOP Registrasi langkah 6); managed by SUPER_ADMIN_IT only. */
+export const packages = pgTable(
+  "paket",
+  {
+    id: id(),
+    code: text("kode").notNull(),
+    name: text("nama").notNull(),
+    description: text("deskripsi").notNull().default(""),
+    duration: text("durasi").notNull(),
+    schedule: text("jadwal").notNull().default(""),
+    benefits: text("manfaat").array().notNull(),
+    included: text("termasuk").array().notNull(),
+    excluded: text("tidak_termasuk").array().notNull(),
+    active: boolean("aktif").notNull().default(true),
+    sortOrder: integer("urutan").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("paket_kode_uq").on(t.code)],
+);
+
+/** One price per billing period; amounts in whole rupiah. */
+export const packagePrices = pgTable(
+  "harga_paket",
+  {
+    id: id(),
+    packageId: uuid("paket_id")
+      .notNull()
+      .references(() => packages.id, { onDelete: "cascade" }),
+    period: billingPeriodEnum("periode").notNull(),
+    price: integer("harga").notNull(),
+    discountPercent: integer("diskon_persen").notNull().default(0),
+    ...timestamps(),
+  },
+  (t) => [uniqueIndex("harga_paket_periode_uq").on(t.packageId, t.period)],
+);
+
+/** Every acknowledgement/consent decision (SOP Registrasi langkah 7–8); append-only, the latest row per type counts. */
+export const agreements = pgTable(
+  "persetujuan_member",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    type: agreementTypeEnum("jenis").notNull(),
+    version: text("versi_dokumen").notNull(),
+    accepted: boolean("disetujui").notNull(),
+    items: text("butir_disetujui").array().notNull(),
+    notes: text("catatan"),
+    decidedAt: tstz("diputuskan_pada").notNull().defaultNow(),
+  },
+  (t) => [index("persetujuan_member_profil_idx").on(t.profileId, t.type)],
+);
+
+/** Invoice with a snapshot of package, price and payment account at the time it was issued (SOP langkah 9). */
+export const invoices = pgTable(
+  "tagihan",
+  {
+    id: id(),
+    invoiceNumber: text("nomor_tagihan").notNull(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    packageId: uuid("paket_id")
+      .notNull()
+      .references(() => packages.id),
+    packageCode: text("kode_paket").notNull(),
+    packageName: text("nama_paket").notNull(),
+    period: billingPeriodEnum("periode").notNull(),
+    price: integer("harga").notNull(),
+    discountPercent: integer("diskon_persen").notNull(),
+    total: integer("total").notNull(),
+    status: invoiceStatusEnum("status")
+      .notNull()
+      .default("MENUNGGU_PEMBAYARAN"),
+    paymentInstructions: jsonb("instruksi_pembayaran")
+      .$type<PaymentInstructions>()
+      .notNull(),
+    verificationDueAt: tstz("tenggat_verifikasi"),
+    paidAt: tstz("lunas_pada"),
+    paidVerifiedBy: uuid("lunas_diverifikasi_oleh"),
+    cancelledAt: tstz("dibatalkan_pada"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("tagihan_nomor_uq").on(t.invoiceNumber),
+    uniqueIndex("tagihan_terbuka_uq")
+      .on(t.profileId)
+      .where(
+        sql`${t.status} in ('MENUNGGU_PEMBAYARAN', 'MENUNGGU_VERIFIKASI')`,
+      ),
+    index("tagihan_status_idx").on(t.status, t.hubId),
+  ],
+);
+
+/** Proof of transfer; a row is created with the upload URL and counts only once the upload is confirmed. */
+export const paymentProofs = pgTable(
+  "bukti_pembayaran",
+  {
+    id: id(),
+    invoiceId: uuid("tagihan_id")
+      .notNull()
+      .references(() => invoices.id),
+    objectKey: text("object_key").notNull(),
+    fileName: text("nama_file").notNull(),
+    contentType: text("tipe_mime").notNull(),
+    sizeBytes: integer("ukuran_byte").notNull(),
+    status: proofStatusEnum("status").notNull().default("MENUNGGU_VERIFIKASI"),
+    uploadedAt: tstz("diunggah_pada"),
+    rejectionReason: text("alasan_penolakan"),
+    reviewedBy: uuid("diperiksa_oleh"),
+    reviewedAt: tstz("diperiksa_pada"),
+    createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+  },
+  (t) => [index("bukti_pembayaran_tagihan_idx").on(t.invoiceId)],
+);
+
+/** Membership period opened automatically when the invoice is paid (SOP Registrasi langkah 10). */
+export const memberships = pgTable(
+  "periode_membership",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    invoiceId: uuid("tagihan_id")
+      .notNull()
+      .references(() => invoices.id),
+    packageId: uuid("paket_id").notNull(),
+    packageName: text("nama_paket").notNull(),
+    period: billingPeriodEnum("periode").notNull(),
+    startDate: date("mulai", { mode: "string" }).notNull(),
+    endDate: date("berakhir", { mode: "string" }).notNull(),
+    coachUserId: uuid("coach_user_id"),
+    coachName: text("coach_nama"),
+    onboardingCompletedAt: tstz("onboarding_selesai_pada"),
+    onboardingVersion: text("versi_onboarding"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("periode_membership_tagihan_uq").on(t.invoiceId),
+    index("periode_membership_profil_idx").on(t.profileId, t.startDate),
+  ],
+);
+
+export const passports = pgTable(
+  "paspor_sehat",
+  {
+    id: id(),
+    passportNumber: text("nomor_paspor").notNull(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    issuedAt: tstz("diterbitkan_pada").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("paspor_sehat_nomor_uq").on(t.passportNumber),
+    uniqueIndex("paspor_sehat_membership_uq").on(t.membershipId),
+  ],
+);
+
+/** Appointments set by Admin Hub or Health Coach (SOP Registrasi langkah 11: baseline, week 6, week 12). */
+export const schedules = pgTable(
+  "jadwal_member",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    type: scheduleTypeEnum("jenis").notNull(),
+    startsAt: tstz("mulai").notNull(),
+    durationMinutes: integer("durasi_menit").notNull(),
+    location: text("lokasi").notNull(),
+    officerUserId: uuid("petugas_user_id").notNull(),
+    officerName: text("petugas_nama").notNull(),
+    notes: text("catatan"),
+    status: scheduleStatusEnum("status").notNull().default("TERJADWAL"),
+    createdBy: uuid("dibuat_oleh"),
+    ...timestamps(),
+  },
+  (t) => [
+    index("jadwal_member_hub_idx").on(t.hubId, t.status, t.startsAt),
+    index("jadwal_member_profil_idx").on(t.profileId),
+  ],
+);

@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.env
+**/.turbo
+.context
+.git
+coverage
+docker/gcs-data

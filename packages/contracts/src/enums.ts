@@ -1,0 +1,169 @@
+import { z } from "zod";
+
+/**
+ * Stored enum values are Bahasa Indonesia (see docs/architecture/glossary.md).
+ * Type names stay in English.
+ */
+
+export const Role = z.enum([
+  "SUPER_ADMIN_IT",
+  "HUB_LEAD",
+  "ADMIN_CRM",
+  "DOKTER",
+  "HEALTH_COACH",
+  "FINANCE",
+  "MEMBER",
+]);
+export type Role = z.infer<typeof Role>;
+
+/** Roles that must have MFA and that act on behalf of a hub. */
+export const STAFF_ROLES = [
+  "SUPER_ADMIN_IT",
+  "HUB_LEAD",
+  "ADMIN_CRM",
+  "DOKTER",
+  "HEALTH_COACH",
+  "FINANCE",
+] as const satisfies readonly Role[];
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+/** Roles whose assignment is scoped to a hub (SUPER_ADMIN_IT and MEMBER are not). */
+export const HUB_SCOPED_ROLES = [
+  "HUB_LEAD",
+  "ADMIN_CRM",
+  "DOKTER",
+  "HEALTH_COACH",
+  "FINANCE",
+] as const satisfies readonly Role[];
+
+export const isStaffRole = (role: Role): role is StaffRole =>
+  (STAFF_ROLES as readonly Role[]).includes(role);
+
+export const AccountStatus = z.enum([
+  "DIUNDANG",
+  "AKTIF",
+  "TERKUNCI",
+  "NONAKTIF",
+]);
+export type AccountStatus = z.infer<typeof AccountStatus>;
+
+export const HubStatus = z.enum(["AKTIF", "NONAKTIF"]);
+export type HubStatus = z.infer<typeof HubStatus>;
+
+export const HubTimezone = z.enum([
+  "Asia/Jakarta",
+  "Asia/Makassar",
+  "Asia/Jayapura",
+]);
+export type HubTimezone = z.infer<typeof HubTimezone>;
+
+export const RegistrationStatus = z.enum([
+  "MENUNGGU_VERIFIKASI",
+  "TERVERIFIKASI",
+  "DITOLAK",
+]);
+export type RegistrationStatus = z.infer<typeof RegistrationStatus>;
+
+export const Sex = z.enum(["LAKI_LAKI", "PEREMPUAN"]);
+export type Sex = z.infer<typeof Sex>;
+
+export const ScreeningStatus = z.enum(["MENUNGGU_SKRINING", "SELESAI"]);
+export type ScreeningStatus = z.infer<typeof ScreeningStatus>;
+
+/** SOP Skrining Kesehatan §6: ditetapkan hanya oleh Dokter. */
+export const HealthStatus = z.enum(["HIJAU", "KUNING", "MERAH"]);
+export type HealthStatus = z.infer<typeof HealthStatus>;
+
+/** Arahan pada Form Hasil Skrining (Lampiran 1). */
+export const ScreeningDirective = z.enum([
+  "LANJUT_ASESMEN",
+  "LANJUT_DENGAN_MONITORING",
+  "TUNDA",
+  "RUJUK",
+  "TINDAK_LANJUT",
+]);
+export type ScreeningDirective = z.infer<typeof ScreeningDirective>;
+
+export const DIRECTIVES_BY_STATUS: Record<
+  HealthStatus,
+  readonly ScreeningDirective[]
+> = {
+  HIJAU: ["LANJUT_ASESMEN"],
+  KUNING: ["LANJUT_DENGAN_MONITORING"],
+  MERAH: ["TUNDA", "RUJUK", "TINDAK_LANJUT"],
+};
+
+/** SOP Registrasi §7 kelayakan, derived from the doctor's status + arahan. */
+export const Eligibility = z.enum([
+  "LAYAK",
+  "LAYAK_BERSYARAT",
+  "DITUNDA",
+  "DIRUJUK",
+]);
+export type Eligibility = z.infer<typeof Eligibility>;
+
+export const eligibilityOf = (
+  status: HealthStatus,
+  directive: ScreeningDirective,
+): Eligibility => {
+  if (status === "HIJAU") return "LAYAK";
+  if (status === "KUNING") return "LAYAK_BERSYARAT";
+  return directive === "RUJUK" ? "DIRUJUK" : "DITUNDA";
+};
+
+/** Tanda bahaya from the Paspor Sehat safety page; any of them means stop and contact staff. */
+export const RedFlag = z.enum([
+  "NYERI_DADA",
+  "SESAK_BERAT",
+  "PINGSAN",
+  "KELEMAHAN_MENDADAK",
+]);
+export type RedFlag = z.infer<typeof RedFlag>;
+
+export const BillingPeriod = z.enum(["BULANAN", "TAHUNAN"]);
+export type BillingPeriod = z.infer<typeof BillingPeriod>;
+
+/** SOP Registrasi langkah 7–8 and §5: documents the member accepts before payment. */
+export const AgreementType = z.enum([
+  "HAK_KEWAJIBAN",
+  "PRIVASI_DATA",
+  "KEIKUTSERTAAN_PROGRAM",
+  "KANAL_KOMUNITAS",
+]);
+export type AgreementType = z.infer<typeof AgreementType>;
+
+/** SOP Registrasi langkah 9: paid status never without a verified proof. */
+export const InvoiceStatus = z.enum([
+  "MENUNGGU_PEMBAYARAN",
+  "MENUNGGU_VERIFIKASI",
+  "LUNAS",
+  "DIBATALKAN",
+]);
+export type InvoiceStatus = z.infer<typeof InvoiceStatus>;
+
+export const ProofStatus = z.enum([
+  "MENUNGGU_VERIFIKASI",
+  "DITERIMA",
+  "DITOLAK",
+]);
+export type ProofStatus = z.infer<typeof ProofStatus>;
+
+export const CommunicationPreference = z.enum(["WHATSAPP", "TELEPON", "EMAIL"]);
+export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
+
+/** Derived from the membership dates in the hub's timezone. */
+export const MembershipStatus = z.enum(["AKTIF", "BERAKHIR"]);
+export type MembershipStatus = z.infer<typeof MembershipStatus>;
+
+/** SOP Registrasi langkah 11: baseline, and for the 12-week program monitoring in week 6 and week 12. */
+export const ScheduleType = z.enum([
+  "BASELINE",
+  "MONITORING_MINGGU_6",
+  "MONITORING_MINGGU_12",
+  "ONBOARDING",
+  "KONSULTASI",
+]);
+export type ScheduleType = z.infer<typeof ScheduleType>;
+
+export const ScheduleStatus = z.enum(["TERJADWAL", "SELESAI", "DIBATALKAN"]);
+export type ScheduleStatus = z.infer<typeof ScheduleStatus>;

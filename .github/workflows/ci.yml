@@ -1,0 +1,55 @@
+# P1-A10: lint, typecheck, tests (Testcontainers needs Docker, available on ubuntu runners) and image build.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - name: Lint & typecheck
+        run: bunx turbo run lint check-types
+      - name: Migrations in sync with schema
+        run: |
+          for s in identity-service member-service; do
+            (cd services/$s && ./node_modules/.bin/drizzle-kit generate --name ci-check)
+          done
+          git diff --exit-code -- services/*/drizzle || (echo "::error::Schema changed without a migration (run bun run db:generate)" && exit 1)
+      - name: Tests (unit, integration, end-to-end)
+        run: bunx turbo run test
+      - name: Build bundles
+        run: bunx turbo run build
+
+  images:
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { service: gateway, dir: apps/gateway }
+          - { service: identity-service, dir: services/identity-service }
+          - { service: member-service, dir: services/member-service }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build --build-arg SERVICE=${{ matrix.service }} --build-arg SERVICE_DIR=${{ matrix.dir }} -t ${{ matrix.service }}:${{ github.sha }} .
+      # Deploy (P1-G05) is added once the GCP staging project exists (P1-D11):
+      # push to Artifact Registry via Workload Identity Federation → Cloud Run job (migrate) → gcloud run deploy.

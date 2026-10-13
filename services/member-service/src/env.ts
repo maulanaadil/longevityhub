@@ -1,0 +1,37 @@
+import { BaseEnv, loadEnv } from "@repo/service-kit";
+import { z } from "zod";
+
+export const MemberEnv = BaseEnv.extend({
+  SERVICE_NAME: z.literal("member-service").default("member-service"),
+  PORT: z.coerce.number().int().default(8082),
+  DATABASE_URL: z.string().min(1),
+  /** identity-service base URL (JWKS + internal API). */
+  IDENTITY_URL: z.string().url().default("http://localhost:8081"),
+  /** First screening SLA in business days (prosedur langkah 5: ≤ 2 hari kerja). */
+  SCREENING_SLA_BUSINESS_DAYS: z.coerce.number().int().default(2),
+  /** Payment verification SLA in business days (SOP Registrasi langkah 9: ≤ 1 hari kerja). */
+  PAYMENT_VERIFICATION_SLA_BUSINESS_DAYS: z.coerce.number().int().default(1),
+  /** DRAF transfer account shown on invoices until Finance confirms the real one. */
+  PAYMENT_BANK_NAME: z.string().default("Bank (DRAF)"),
+  PAYMENT_ACCOUNT_NUMBER: z.string().default("0000000000"),
+  PAYMENT_ACCOUNT_HOLDER: z.string().default("Longevity Hub (DRAF)"),
+  PAYMENT_NOTE: z
+    .string()
+    .default(
+      "Transfer sesuai total tagihan, lalu unggah bukti transfer di aplikasi.",
+    ),
+  STORAGE_BUCKET: z.string().default("lh-dev-documents"),
+  /** fake-gcs-server endpoint for local development. */
+  STORAGE_EMULATOR_HOST: z.string().optional(),
+  STORAGE_PUBLIC_EMULATOR_HOST: z.string().optional(),
+  /** Baseline must be scheduled within N business days of activation (SOP Registrasi langkah 11: ≤ 3 hari kerja). */
+  BASELINE_SLA_BUSINESS_DAYS: z.coerce.number().int().default(3),
+  BUSINESS_CLOSING_HOUR: z.coerce.number().int().min(0).max(23).default(17),
+  /** National holidays `YYYY-MM-DD`, comma-separated (P1-D09). */
+  HOLIDAYS: z.string().optional(),
+});
+export type MemberEnv = z.infer<typeof MemberEnv>;
+
+export const loadMemberEnv = (
+  source: Record<string, string | undefined> = process.env,
+) => loadEnv(MemberEnv, source);
