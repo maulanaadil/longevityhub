@@ -6,10 +6,15 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
 });
 const date = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
 const dueDate = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" });
+const scheduleDay = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short" });
+const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
 
 export const formatDateTime = (iso: string | null | undefined) => (iso ? dateTime.format(new Date(iso)) : "–");
 export const formatDate = (iso: string | null | undefined) => (iso ? date.format(new Date(iso)) : "–");
 export const formatDueDate = (iso: string | null | undefined) => (iso ? dueDate.format(new Date(iso)) : "–");
+export const formatTime = (value: string | Date) => time.format(new Date(value));
+export const formatScheduleShort = (value: string | Date) => `${scheduleDay.format(new Date(value))} · ${formatTime(value)}`;
+export const formatScheduleLong = (value: string | Date) => `${dueDate.format(new Date(value))} · ${formatTime(value)}`;
 
 /** `YYYY-MM-DD` is a calendar date; parse it as local noon so no timezone shifts the day. */
 export const parseLocalDate = (value: string) => {

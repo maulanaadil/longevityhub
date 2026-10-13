@@ -64,6 +64,13 @@
       "when": 1791907031227,
       "tag": "0008_membership_passport",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791908787817,
+      "tag": "0009_schedules",
+      "breakpoints": true
     }
   ]
 }

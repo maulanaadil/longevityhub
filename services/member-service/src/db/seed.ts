@@ -25,6 +25,7 @@ const deps = {
   calendar: DEFAULT_CALENDAR,
   screeningSlaDays: 2,
   paymentVerificationSlaDays: 1,
+  baselineSlaDays: 3,
   paymentInstructions: {
     bankName: "",
     accountNumber: "",

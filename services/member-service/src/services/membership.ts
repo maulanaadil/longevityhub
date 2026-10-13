@@ -138,7 +138,7 @@ export const activateMembership = async (
 
 type IdentityStaff = { userId: string; name: string; email: string | null };
 
-const coachesOfHub = async (deps: MemberDeps, hubId: string) => {
+export const coachesOfHub = async (deps: MemberDeps, hubId: string) => {
   if (!deps.identity) return [];
   const { items } = await deps.identity.client<{ items: IdentityStaff[] }>(
     `${deps.identity.baseUrl}/internal/staff?role=HEALTH_COACH&hubId=${hubId}`,

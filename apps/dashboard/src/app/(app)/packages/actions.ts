@@ -7,7 +7,10 @@ import { redirect } from "next/navigation";
 import { GatewayError, staffApi } from "@/lib/gateway";
 import { PACKAGE_ADMIN_ROLES, requireRole } from "@/lib/me";
 
-export type PackageFormState = { error?: string; fieldErrors?: Record<string, string> };
+export type PackageFormState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+};
 
 const lines = (value: FormDataEntryValue | null) =>
   String(value ?? "")
@@ -15,10 +18,13 @@ const lines = (value: FormDataEntryValue | null) =>
     .map((l) => l.trim())
     .filter(Boolean);
 
-const rupiahNumber = (value: FormDataEntryValue | null) => Number(String(value ?? "").replace(/\D/g, ""));
+const rupiahNumber = (value: FormDataEntryValue | null) =>
+  Number(String(value ?? "").replace(/\D/g, ""));
 
 const readForm = (form: FormData) => ({
-  code: String(form.get("code") ?? "").trim().toUpperCase(),
+  code: String(form.get("code") ?? "")
+    .trim()
+    .toUpperCase(),
   name: String(form.get("name") ?? ""),
   description: String(form.get("description") ?? ""),
   duration: String(form.get("duration") ?? ""),
@@ -46,18 +52,23 @@ export async function savePackage(
   const parsed = PackageInput.safeParse(readForm(form));
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0] ?? "form")] ??= issue.message;
+    for (const issue of parsed.error.issues)
+      fieldErrors[String(issue.path[0] ?? "form")] ??= issue.message;
     return { error: "Periksa kembali isian yang ditandai.", fieldErrors };
   }
   try {
-    await staffApi<PackageView>(packageId ? `/v1/packages/${packageId}` : "/v1/packages", {
-      method: packageId ? "PUT" : "POST",
-      body: parsed.data,
-    });
+    await staffApi<PackageView>(
+      packageId ? `/v1/packages/${packageId}` : "/v1/packages",
+      {
+        method: packageId ? "PUT" : "POST",
+        body: parsed.data,
+      },
+    );
   } catch (error) {
     if (error instanceof GatewayError) {
       const fieldErrors: Record<string, string> = {};
-      for (const e of error.problem?.errors ?? []) fieldErrors[e.path.split(".").at(1) ?? "form"] ??= e.message;
+      for (const e of error.problem?.errors ?? [])
+        fieldErrors[e.path.split(".").at(1) ?? "form"] ??= e.message;
       if (error.code === "PACKAGE_CODE_TAKEN") fieldErrors.code = error.message;
       return { error: error.message, fieldErrors };
     }
@@ -67,12 +78,19 @@ export async function savePackage(
   redirect("/packages");
 }
 
-export async function deletePackage(packageId: string): Promise<PackageFormState> {
+export async function deletePackage(
+  packageId: string,
+): Promise<PackageFormState> {
   await requireRole(...PACKAGE_ADMIN_ROLES);
   try {
     await staffApi(`/v1/packages/${packageId}`, { method: "DELETE" });
   } catch (error) {
-    return { error: error instanceof GatewayError ? error.message : "Terjadi kesalahan, coba lagi." };
+    return {
+      error:
+        error instanceof GatewayError
+          ? error.message
+          : "Terjadi kesalahan, coba lagi.",
+    };
   }
   revalidatePath("/packages", "layout");
   redirect("/packages");

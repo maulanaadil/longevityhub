@@ -16,9 +16,11 @@ import {
   RegistrationStatusPill,
   ScreeningCard,
 } from "@/components/profile";
+import { ScheduleLines } from "@/components/schedule";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
+import { useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
 import { useRegistrationDetail, useVerificationCache } from "@/hooks/use-verification";
 import { api } from "@/lib/api";
 import { formatDateTime, formatLocalDate } from "@/lib/format";
@@ -91,6 +93,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
                 <>
                   <MembershipSummary membership={profile.membership} />
                   <CoachCard profileId={profileId} membership={profile.membership} canAssign={isHubAdmin} />
+                  <SchedulesCard profileId={profileId} fullName={profile.fullName} canSchedule={isHubAdmin} />
                 </>
               )}
               {profile.screening && <ScreeningCard screening={profile.screening} audience="staff" />}
@@ -167,6 +170,39 @@ function CoachCard({
           label={membership.coach ? "Ganti Health Coach" : "Pilih Health Coach"}
           variant={membership.coach ? "secondary" : "primary"}
           onPress={() => router.push({ pathname: "/coach/[profileId]", params: { profileId } })}
+        />
+      )}
+    </Card>
+  );
+}
+
+function SchedulesCard({ profileId, fullName, canSchedule }: { profileId: string; fullName: string; canSchedule: boolean }) {
+  const schedules = useScheduleQueue("TERJADWAL", profileId);
+  const cache = useScheduleCache();
+  const items = schedules.data;
+  return (
+    <Card title="Jadwal" testID="schedules-card">
+      {items?.length ? (
+        <ScheduleLines
+          schedules={items}
+          onPress={(schedule) => {
+            cache.seed(schedule);
+            router.push({ pathname: "/member-schedule/[scheduleId]", params: { scheduleId: schedule.scheduleId } });
+          }}
+        />
+      ) : schedules.error ? (
+        <InlineError error={schedules.error} />
+      ) : items ? (
+        <Text testID="schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Belum ada jadwal mendatang. Baseline maks. 3 hari kerja setelah membership aktif.
+        </Text>
+      ) : null}
+      {canSchedule && (
+        <Button
+          testID="schedule-create"
+          label="Buat jadwal"
+          variant={items?.length ? "secondary" : "primary"}
+          onPress={() => router.push({ pathname: "/member-new-schedule", params: { profileId, fullName } })}
         />
       )}
     </Card>

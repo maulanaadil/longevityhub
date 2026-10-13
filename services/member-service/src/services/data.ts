@@ -43,6 +43,7 @@ export interface MemberDeps {
   calendar: BusinessCalendar;
   screeningSlaDays: number;
   paymentVerificationSlaDays: number;
+  baselineSlaDays: number;
   paymentInstructions: PaymentInstructions;
   storage: StorageDriver;
   identity: { client: InternalClient; baseUrl: string } | null;

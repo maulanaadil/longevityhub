@@ -9,6 +9,8 @@ import type {
   RedFlag,
   RegistrationStatus,
   Role,
+  ScheduleStatus,
+  ScheduleType,
   ScreeningDirective,
   ScreeningStatus,
   Sex,
@@ -170,4 +172,29 @@ export const MEMBERSHIP_STATUS_LABEL: Record<MembershipStatus, string> = {
 export const MEMBERSHIP_STATUS_TONE: Record<MembershipStatus, Tone> = {
   AKTIF: "success",
   BERAKHIR: "neutral",
+};
+
+export const SCHEDULE_TYPE_LABEL: Record<ScheduleType, string> = {
+  BASELINE: "Baseline / Longevity Assessment",
+  MONITORING_MINGGU_6: "Monitoring minggu 6",
+  MONITORING_MINGGU_12: "Monitoring minggu 12",
+  ONBOARDING: "Onboarding",
+  KONSULTASI: "Konsultasi",
+};
+
+export const SCHEDULE_TYPE_OPTIONS = (Object.keys(SCHEDULE_TYPE_LABEL) as ScheduleType[]).map((value) => ({
+  value,
+  label: SCHEDULE_TYPE_LABEL[value],
+}));
+
+export const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
+  TERJADWAL: "Terjadwal",
+  SELESAI: "Selesai",
+  DIBATALKAN: "Dibatalkan",
+};
+
+export const SCHEDULE_STATUS_TONE: Record<ScheduleStatus, Tone> = {
+  TERJADWAL: "primary",
+  SELESAI: "success",
+  DIBATALKAN: "neutral",
 };

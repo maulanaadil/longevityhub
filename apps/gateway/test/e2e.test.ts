@@ -64,6 +64,7 @@ beforeAll(async () => {
     calendar: { holidays: new Set(), closingHour: 17 },
     screeningSlaDays: 2,
     paymentVerificationSlaDays: 1,
+    baselineSlaDays: 3,
     paymentInstructions: {
       bankName: "Bank Uji",
       accountNumber: "1234567890",

@@ -10,18 +10,40 @@ const TONES: Record<Tone, string> = {
   danger: "bg-danger-tint text-danger",
 };
 
-export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+export function Badge({
+  tone = "neutral",
+  children,
+}: {
+  tone?: Tone;
+  children: ReactNode;
+}) {
   return (
-    <span className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold ${TONES[tone]}`}>
+    <span
+      className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold ${TONES[tone]}`}
+    >
       {children}
     </span>
   );
 }
 
-export function Card({ title, children, className = "" }: { title?: string; children: ReactNode; className?: string }) {
+export function Card({
+  title,
+  children,
+  className = "",
+}: {
+  title?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section className={`rounded-[20px] border border-line bg-white p-6 ${className}`}>
-      {title && <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-muted">{title}</h2>}
+    <section
+      className={`rounded-[20px] border border-line bg-white p-6 ${className}`}
+    >
+      {title && (
+        <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-muted">
+          {title}
+        </h2>
+      )}
       {children}
     </section>
   );
@@ -58,10 +80,18 @@ export function Button({
 export const inputClass =
   "h-14 w-full rounded-2xl border border-field bg-white px-5 text-[17px] text-ink outline-none transition-colors placeholder:text-[#9b9ba1] focus:border-brand";
 
-export function PageTitle({ children, subtitle }: { children: ReactNode; subtitle?: ReactNode }) {
+export function PageTitle({
+  children,
+  subtitle,
+}: {
+  children: ReactNode;
+  subtitle?: ReactNode;
+}) {
   return (
     <header className="mb-8">
-      <h1 className="text-[30px] font-medium tracking-[-0.5px] text-ink">{children}</h1>
+      <h1 className="text-[30px] font-medium tracking-[-0.5px] text-ink">
+        {children}
+      </h1>
       {subtitle && <p className="mt-1 text-[17px] text-muted">{subtitle}</p>}
     </header>
   );

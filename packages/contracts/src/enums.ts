@@ -154,3 +154,16 @@ export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
 /** Derived from the membership dates in the hub's timezone. */
 export const MembershipStatus = z.enum(["AKTIF", "BERAKHIR"]);
 export type MembershipStatus = z.infer<typeof MembershipStatus>;
+
+/** SOP Registrasi langkah 11: baseline, and for the 12-week program monitoring in week 6 and week 12. */
+export const ScheduleType = z.enum([
+  "BASELINE",
+  "MONITORING_MINGGU_6",
+  "MONITORING_MINGGU_12",
+  "ONBOARDING",
+  "KONSULTASI",
+]);
+export type ScheduleType = z.infer<typeof ScheduleType>;
+
+export const ScheduleStatus = z.enum(["TERJADWAL", "SELESAI", "DIBATALKAN"]);
+export type ScheduleStatus = z.infer<typeof ScheduleStatus>;

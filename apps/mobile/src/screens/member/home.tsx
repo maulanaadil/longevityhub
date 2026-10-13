@@ -1,4 +1,5 @@
 import type { MembershipView, ProfileView } from "@repo/contracts";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 
@@ -7,10 +8,12 @@ import { Card, Row } from "@/components/card";
 import { Title } from "@/components/header";
 import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
+import { ScheduleLines } from "@/components/schedule";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
+import { useMySchedules } from "@/hooks/use-my-schedules";
 import { useRegistration } from "@/hooks/use-registration";
 import { firstName, formatDate, formatDueDate, formatLocalDate, formatRupiah } from "@/lib/format";
 import {
@@ -20,11 +23,13 @@ import {
   MEMBERSHIP_STATUS_TONE,
   PERIOD_LABEL,
 } from "@/lib/labels";
+import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
 
 export function MemberHome() {
   const registration = useRegistration();
+  const client = useQueryClient();
   const profile = registration.data;
 
   if (profile === undefined) {
@@ -36,12 +41,25 @@ export function MemberHome() {
   return (
     <ScreenScroll
       testID="member-home"
-      refreshControl={<Refresh refreshing={registration.isRefetching} onRefresh={() => registration.refetch()} />}>
+      refreshControl={
+        <Refresh
+          refreshing={registration.isRefetching}
+          onRefresh={() => {
+            registration.refetch();
+            client.invalidateQueries({ queryKey: keys.mySchedules });
+          }}
+        />
+      }>
       <Title subtitle={profile.status === "TERVERIFIKASI" ? "Member ILCH" : "Calon Member ILCH"}>
         {`Halo, ${firstName(profile.fullName)}`}
       </Title>
       <StatusSection profile={profile} />
-      {profile.membership && <MembershipCard membership={profile.membership} />}
+      {profile.membership && (
+        <>
+          <MembershipCard membership={profile.membership} />
+          <MySchedulesCard />
+        </>
+      )}
       {profile.screening && (
         <ScreeningCard
           screening={profile.screening}
@@ -129,6 +147,23 @@ function MembershipCard({ membership }: { membership: MembershipView }) {
         </Text>
       )}
       <Row label="Nomor Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
+    </Card>
+  );
+}
+
+function MySchedulesCard() {
+  const schedules = useMySchedules();
+  const upcoming = schedules.data?.filter((s) => s.status === "TERJADWAL").slice(0, 3);
+  if (!upcoming) return null;
+  return (
+    <Card title="Jadwal Anda" testID="my-schedules-card">
+      {upcoming.length ? (
+        <ScheduleLines schedules={upcoming} />
+      ) : (
+        <Text testID="my-schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Admin Hub atau Health Coach akan menghubungi Anda untuk menjadwalkan baseline.
+        </Text>
+      )}
     </Card>
   );
 }
