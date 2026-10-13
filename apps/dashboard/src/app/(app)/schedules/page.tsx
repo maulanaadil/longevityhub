@@ -20,6 +20,8 @@ import { setScheduleStatus } from "./actions";
 
 type Search = Promise<{ status?: string; cursor?: string }>;
 
+const PENDING_TAB = "PERLU";
+
 const newScheduleHref = (
   profileId: string,
   fullName: string,
@@ -34,7 +36,11 @@ export default async function SchedulesPage({
 }) {
   await requireRole(...SCHEDULER_ROLES);
   const params = await searchParams;
-  const status = ScheduleStatus.catch("TERJADWAL").parse(params.status);
+  const tab =
+    !params.status || params.status === PENDING_TAB
+      ? PENDING_TAB
+      : ScheduleStatus.catch("TERJADWAL").parse(params.status);
+  const status = tab === PENDING_TAB ? "TERJADWAL" : tab;
   const query = new URLSearchParams({
     status,
     limit: "30",
@@ -55,48 +61,21 @@ export default async function SchedulesPage({
         Jadwal
       </PageTitle>
 
-      {pending.items.length > 0 && (
-        <Card title="Perlu dijadwalkan baseline" className="mb-8">
-          <ul className="flex flex-col divide-y divide-line">
-            {pending.items.map((item) => (
-              <li
-                key={item.profileId}
-                className="flex flex-wrap items-center justify-between gap-4 py-3"
-              >
-                <div>
-                  <p className="text-[15px] font-semibold">{item.fullName}</p>
-                  <p className="text-[13px] text-muted">
-                    {item.memberNumber} · {item.packageName} · Coach:{" "}
-                    {item.coach?.name ?? "belum ditentukan"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[13px] text-muted">
-                    Tenggat {formatDueDate(item.dueAt)}
-                  </span>
-                  {item.overdue && <Badge tone="warning">Lewat tenggat</Badge>}
-                  <Link
-                    href={newScheduleHref(item.profileId, item.fullName)}
-                    className="inline-flex h-10 items-center rounded-full bg-brand px-5 text-[14px] font-semibold text-white hover:bg-brand-dark"
-                  >
-                    Jadwalkan
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
       <div role="tablist" className="mb-6 inline-flex rounded-full bg-fill p-1">
-        {SCHEDULE_FILTERS.map((f) => (
+        {[
+          {
+            value: PENDING_TAB,
+            label: `Perlu dijadwalkan (${pending.items.length})`,
+          },
+          ...SCHEDULE_FILTERS,
+        ].map((f) => (
           <Link
             key={f.value}
             role="tab"
-            aria-selected={f.value === status}
+            aria-selected={f.value === tab}
             href={`/schedules?status=${f.value}`}
             className={`rounded-full px-5 py-2 text-[15px] transition-colors ${
-              f.value === status
+              f.value === tab
                 ? "bg-white font-semibold text-ink shadow-sm"
                 : "text-muted hover:text-ink"
             }`}
@@ -106,7 +85,59 @@ export default async function SchedulesPage({
         ))}
       </div>
 
-      {page.items.length === 0 ? (
+      {tab === PENDING_TAB ? (
+        pending.items.length === 0 ? (
+          <div className="rounded-[20px] border border-line px-6 py-12 text-center">
+            <p className="text-[17px] text-muted">
+              Belum ada member yang perlu dijadwalkan baseline.
+            </p>
+            <p className="mx-auto mt-2 max-w-xl text-[15px] text-muted">
+              Member muncul di sini setelah pembayarannya diverifikasi lunas dan
+              membership aktif. Untuk jadwal lain, buka member di{" "}
+              <Link
+                href="/verifications?status=TERVERIFIKASI"
+                className="font-semibold text-brand hover:underline"
+              >
+                Verifikasi member → Terverifikasi
+              </Link>{" "}
+              lalu pilih Buat jadwal.
+            </p>
+          </div>
+        ) : (
+          <Card title="Perlu dijadwalkan baseline">
+            <ul className="flex flex-col divide-y divide-line">
+              {pending.items.map((item) => (
+                <li
+                  key={item.profileId}
+                  className="flex flex-wrap items-center justify-between gap-4 py-3"
+                >
+                  <div>
+                    <p className="text-[15px] font-semibold">{item.fullName}</p>
+                    <p className="text-[13px] text-muted">
+                      {item.memberNumber} · {item.packageName} · Coach:{" "}
+                      {item.coach?.name ?? "belum ditentukan"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[13px] text-muted">
+                      Tenggat {formatDueDate(item.dueAt)}
+                    </span>
+                    {item.overdue && (
+                      <Badge tone="warning">Lewat tenggat</Badge>
+                    )}
+                    <Link
+                      href={newScheduleHref(item.profileId, item.fullName)}
+                      className="inline-flex h-10 items-center rounded-full bg-brand px-5 text-[14px] font-semibold text-white hover:bg-brand-dark"
+                    >
+                      Jadwalkan
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )
+      ) : page.items.length === 0 ? (
         <p className="rounded-[20px] border border-line px-6 py-12 text-center text-[17px] text-muted">
           Tidak ada jadwal {SCHEDULE_STATUS_LABEL[status].toLowerCase()}.
         </p>

@@ -26,7 +26,7 @@ export const tstz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 
 /**
- * Standard columns on every domain table (docs/architecture/glossary.md):
+ * Standard columns for domain tables (docs/architecture/glossary.md):
  * code names in English, column names in Bahasa Indonesia.
  */
 export const baseColumns = () => ({

@@ -56,7 +56,6 @@ export const startPostgres = async (): Promise<{
   return { url: container.getConnectionUri(), container };
 };
 
-/** Builds JSON request init for `app.request()`. */
 export const jsonRequest = (
   method: string,
   body?: unknown,

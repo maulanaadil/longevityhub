@@ -85,7 +85,7 @@ export const getMine = async (deps: MemberDeps, userId: string) => {
 export const listQueue = async (
   deps: MemberDeps,
   actor: Principal,
-  q: { status: RegistrationStatus; cursor?: string; limit: number },
+  q: { status?: RegistrationStatus; cursor?: string; limit: number },
 ) => {
   const scope = hubScope(actor);
   if (scope && !scope.length) return { items: [], nextCursor: null };
@@ -96,14 +96,16 @@ export const listQueue = async (
     .leftJoin(hubRefs, eq(hubRefs.hubId, profiles.hubId))
     .where(
       and(
-        eq(profiles.status, q.status),
+        q.status ? eq(profiles.status, q.status) : undefined,
         scope ? inArray(profiles.hubId, scope) : undefined,
       ),
     )
     .orderBy(
       q.status === "MENUNGGU_VERIFIKASI"
         ? asc(profiles.createdAt)
-        : desc(profiles.updatedAt),
+        : q.status
+          ? desc(profiles.updatedAt)
+          : desc(profiles.createdAt),
       asc(profiles.id),
     )
     .limit(q.limit + 1)

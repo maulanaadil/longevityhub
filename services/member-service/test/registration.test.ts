@@ -133,6 +133,32 @@ describe("verification by admin hub", () => {
     ).toMatch(/-00002$/);
   });
 
+  it("lists every status when no filter is given, newest first", async () => {
+    const waiting = await registered();
+    const verified = await registered();
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    await verify(admin.token, verified.profileId);
+    const all = await t.call("GET", "/v1/registrations", undefined, {
+      token: admin.token,
+    });
+    expect(
+      all.body.items.map((i: { profileId: string; status: string }) => [
+        i.profileId,
+        i.status,
+      ]),
+    ).toEqual([
+      [verified.profileId, "TERVERIFIKASI"],
+      [waiting.profileId, "MENUNGGU_VERIFIKASI"],
+    ]);
+    const onlyWaiting = await t.call(
+      "GET",
+      "/v1/registrations?status=MENUNGGU_VERIFIKASI",
+      undefined,
+      { token: admin.token },
+    );
+    expect(onlyWaiting.body.items).toHaveLength(1);
+  });
+
   it("rejects with a reason and keeps the decision in the audit log", async () => {
     const m = await registered();
     const lead = await t.staff("HUB_LEAD", [t.hubA]);

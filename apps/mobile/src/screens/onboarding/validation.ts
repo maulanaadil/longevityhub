@@ -86,7 +86,6 @@ const CODE_FIELD: Partial<Record<string, Field>> = {
 
 const isField = (value: string): value is Field => value in FIELD_STEP;
 
-/** Maps an API error onto the onboarding fields it concerns; empty when it is not field-specific. */
 export const fieldErrorsFrom = (error: unknown): FieldErrors => {
   if (!(error instanceof ApiError)) return {};
   const byCode = CODE_FIELD[error.code];

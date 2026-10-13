@@ -316,7 +316,6 @@ export const memberships = pgTable(
   ],
 );
 
-/** Paspor Sehat issued with each membership period. */
 export const passports = pgTable(
   "paspor_sehat",
   {

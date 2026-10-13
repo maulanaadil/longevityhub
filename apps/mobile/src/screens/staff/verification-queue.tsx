@@ -11,7 +11,12 @@ import { STATUS_FILTERS } from "@/lib/labels";
 
 import { QueueList, QueueRow } from "./queue-list";
 
-const EMPTY: Record<RegistrationStatus, { title: string; message: string }> = {
+type Filter = RegistrationStatus | "SEMUA";
+
+const FILTERS: { value: Filter; label: string }[] = [{ value: "SEMUA", label: "Semua" }, ...STATUS_FILTERS];
+
+const EMPTY: Record<Filter, { title: string; message: string }> = {
+  SEMUA: { title: "Belum ada pendaftar", message: "Calon Member yang mendaftar di Hub Anda akan muncul di sini." },
   MENUNGGU_VERIFIKASI: {
     title: "Tidak ada antrean",
     message: "Calon Member yang baru mendaftar di Hub Anda akan muncul di sini.",
@@ -21,8 +26,8 @@ const EMPTY: Record<RegistrationStatus, { title: string; message: string }> = {
 };
 
 export function VerificationQueue() {
-  const [status, setStatus] = useState<RegistrationStatus>("MENUNGGU_VERIFIKASI");
-  const queue = useRegistrationQueue(status);
+  const [status, setStatus] = useState<Filter>("SEMUA");
+  const queue = useRegistrationQueue(status === "SEMUA" ? undefined : status);
 
   return (
     <QueueList
@@ -30,7 +35,7 @@ export function VerificationQueue() {
       header={
         <>
           <Title subtitle="Periksa data Calon Member, lalu verifikasi untuk menerbitkan Member ID.">Verifikasi</Title>
-          <Segmented value={status} options={STATUS_FILTERS} onChange={setStatus} testIDPrefix="registration-filter" />
+          <Segmented value={status} options={FILTERS} onChange={setStatus} testIDPrefix="registration-filter" />
         </>
       }
       items={queue.data}

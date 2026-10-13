@@ -4,7 +4,6 @@ const booleanish = z
   .enum(["true", "false", "1", "0"])
   .transform((v) => v === "true" || v === "1");
 
-/** Environment variables shared by every service. */
 export const BaseEnv = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])

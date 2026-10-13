@@ -121,7 +121,6 @@ beforeAll(async () => {
     },
   });
 
-  // Seed the platform owner directly (as the seed script does).
   const { secret } = generateTotpSecret("owner@test.local");
   const ownerId = uuidv7();
   await identityDb.db.insert(schema.users).values({

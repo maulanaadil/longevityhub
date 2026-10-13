@@ -10,6 +10,8 @@ import { staffApi } from "@/lib/gateway";
 import { STATUS_FILTERS, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 
+const ALL = "SEMUA";
+
 type Search = Promise<{ status?: string; cursor?: string }>;
 
 export default async function VerificationQueue({
@@ -19,11 +21,12 @@ export default async function VerificationQueue({
 }) {
   await requireRole(...VERIFIER_ROLES);
   const params = await searchParams;
-  const status = RegistrationStatus.catch("MENUNGGU_VERIFIKASI").parse(
-    params.status,
-  );
+  const status = RegistrationStatus.optional()
+    .catch(undefined)
+    .parse(params.status);
+  const tab = status ?? ALL;
   const query = new URLSearchParams({
-    status,
+    ...(status ? { status } : {}),
     limit: "30",
     ...(params.cursor ? { cursor: params.cursor } : {}),
   });
@@ -39,14 +42,18 @@ export default async function VerificationQueue({
       </PageTitle>
 
       <div role="tablist" className="mb-6 inline-flex rounded-full bg-fill p-1">
-        {STATUS_FILTERS.map((f) => (
+        {[{ value: ALL, label: "Semua" }, ...STATUS_FILTERS].map((f) => (
           <Link
             key={f.value}
             role="tab"
-            aria-selected={f.value === status}
-            href={`/verifications?status=${f.value}`}
+            aria-selected={f.value === tab}
+            href={
+              f.value === ALL
+                ? "/verifications"
+                : `/verifications?status=${f.value}`
+            }
             className={`rounded-full px-5 py-2 text-[15px] transition-colors ${
-              f.value === status
+              f.value === tab
                 ? "bg-white font-semibold text-ink shadow-sm"
                 : "text-muted hover:text-ink"
             }`}
@@ -58,7 +65,9 @@ export default async function VerificationQueue({
 
       {page.items.length === 0 ? (
         <p className="rounded-[20px] border border-line px-6 py-12 text-center text-[17px] text-muted">
-          Tidak ada data {STATUS_LABEL[status].toLowerCase()}.
+          {status
+            ? `Tidak ada data ${STATUS_LABEL[status].toLowerCase()}.`
+            : "Belum ada pendaftar."}
         </p>
       ) : (
         <div className="overflow-hidden rounded-[20px] border border-line">
@@ -110,7 +119,7 @@ export default async function VerificationQueue({
       {page.nextCursor && (
         <div className="mt-6 text-center">
           <Link
-            href={`/verifications?status=${status}&cursor=${page.nextCursor}`}
+            href={`/verifications?${new URLSearchParams({ ...(status ? { status } : {}), cursor: page.nextCursor })}`}
             className="text-[15px] font-semibold text-brand hover:underline"
           >
             Halaman berikutnya

@@ -76,7 +76,6 @@ export const httpTransport = (opts: {
   },
 });
 
-/** Test transport: keeps published envelopes in memory. */
 export const memoryTransport = () => {
   const published: { topic: string; envelope: EventEnvelope }[] = [];
   const transport: EventTransport = {
@@ -87,7 +86,6 @@ export const memoryTransport = () => {
   return { transport, published };
 };
 
-/** Drops events (logs only). */
 export const logTransport = (logger: Logger): EventTransport => ({
   async publish(topic, envelope) {
     logger.debug(
