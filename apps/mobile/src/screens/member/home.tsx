@@ -1,6 +1,7 @@
 import type { MembershipView, ProfileView } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -8,12 +9,11 @@ import { Card, Row } from "@/components/card";
 import { Title } from "@/components/header";
 import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
-import { ScheduleLines } from "@/components/schedule";
+import { MySchedulesCard } from "@/components/schedule";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
-import { useMySchedules } from "@/hooks/use-my-schedules";
 import { useRegistration } from "@/hooks/use-registration";
 import { firstName, formatDate, formatDueDate, formatLocalDate, formatRupiah } from "@/lib/format";
 import {
@@ -57,7 +57,11 @@ export function MemberHome() {
       {profile.membership && (
         <>
           <MembershipCard membership={profile.membership} />
+          {!profile.membership.onboardingCompletedAt && <OnboardingCard />}
           <MySchedulesCard />
+          {profile.membership.onboardingCompletedAt && (
+            <OnboardingDoneCard completedAt={profile.membership.onboardingCompletedAt} />
+          )}
         </>
       )}
       {profile.screening && (
@@ -151,19 +155,39 @@ function MembershipCard({ membership }: { membership: MembershipView }) {
   );
 }
 
-function MySchedulesCard() {
-  const schedules = useMySchedules();
-  const upcoming = schedules.data?.filter((s) => s.status === "TERJADWAL").slice(0, 3);
-  if (!upcoming) return null;
+function OnboardingCard() {
   return (
-    <Card title="Jadwal Anda" testID="my-schedules-card">
-      {upcoming.length ? (
-        <ScheduleLines schedules={upcoming} />
-      ) : (
-        <Text testID="my-schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Admin Hub atau Health Coach akan menghubungi Anda untuk menjadwalkan baseline.
+    <Card testID="onboarding-card">
+      <StatusPill label="Langkah berikutnya" tone="primary" />
+      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Mulai onboarding</Text>
+      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+        Kenali Health Coach, jalur bantuan, tata tertib komunitas, cara mencatat di Paspor Sehat, dan jadwal Anda. ±3 menit.
+      </Text>
+      <Button testID="onboarding-open" label="Mulai" onPress={() => router.push("/member-onboarding")} />
+    </Card>
+  );
+}
+
+function OnboardingDoneCard({ completedAt }: { completedAt: string }) {
+  return (
+    <Card testID="onboarding-card">
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <SymbolView
+          name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}
+          tintColor={brand.success}
+          size={20}
+        />
+        <Text testID="onboarding-status" style={{ flex: 1, color: colors.label, fontSize: 15, fontWeight: "500" }}>
+          {`Onboarding selesai · ${formatDate(completedAt)}`}
         </Text>
-      )}
+        <PressableScale
+          testID="onboarding-review"
+          accessibilityRole="button"
+          accessibilityLabel="Baca lagi panduan onboarding"
+          onPress={() => router.push("/member-onboarding")}>
+          <Text style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>Baca lagi</Text>
+        </PressableScale>
+      </View>
     </Card>
   );
 }

@@ -42,4 +42,6 @@ Each step below is one small, shippable change: backend + app/dashboard + tests,
 
 - **G — done (13 Oct 2026).** `jadwal_member` (baseline, monitoring minggu 6/12, onboarding, konsultasi). Admin Hub and **Health Coach** schedule from the app (**Jadwal** tab) or the dashboard (`/schedules`; Health Coach may enter the dashboard with the Jadwal menu only). "Perlu dijadwalkan" lists active members without a baseline with the 3-business-day due date (SOP langkah 11) and a late flag. The officer is the caller or a Health Coach of the hub. Members see "Jadwal Anda" in the app. Identity now returns the staff `name` in the user profile.
 
+- **H — done (13 Oct 2026).** After activation the member goes through a short onboarding in the app (one topic per screen: Health Coach, jalur bantuan, tata tertib komunitas, cara mencatat di Paspor Sehat, jadwal, kanal pengaduan; DRAF texts in `ONBOARDING_GUIDE`). "Saya sudah memahami" records `onboarding_selesai_pada` + `versi_onboarding` on the membership (the SOP "Checklist onboarding"); Admin Hub sees the status in the dashboard and the app.
+
 Dashboard URLs, like API paths, are English (`/verifications`, `/packages`, `/packages/new`); only on-screen text is Indonesian.
