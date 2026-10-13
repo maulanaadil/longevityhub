@@ -15,7 +15,6 @@ import { hubRefs, profiles, screenings } from "../db/schema";
 import { nextMemberNumber } from "../domain/member-number";
 import {
   assertSameHub,
-  canSeeClinicalNotes,
   cursorOffset,
   getHub,
   getProfile,
@@ -131,7 +130,7 @@ export const getForStaff = async (
   const p = await getProfile(deps.db, profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
   const view = await profileView(deps.db, p);
-  return canSeeClinicalNotes(actor) ? view : withoutClinicalNotes(view);
+  return withoutClinicalNotes(view);
 };
 
 /**
@@ -197,7 +196,7 @@ export const verify = async (
         screeningDueAt: dueAt.toISOString(),
       },
     });
-    return profileView(tx, verified!);
+    return withoutClinicalNotes(await profileView(tx, verified!));
   });
 
 export const reject = async (

@@ -1,4 +1,4 @@
-import type { ProfileView, ScreeningView } from "@repo/contracts";
+import { AGREEMENT_DOCUMENTS, AgreementType, type ProfileView, type ScreeningView } from "@repo/contracts";
 import { Text, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
@@ -104,13 +104,17 @@ export function ScreeningCard({
   onFillHealthInfo?: () => void;
 }) {
   if (screening.status === "SELESAI") return <ScreeningResult screening={screening} />;
-  const needsHealthInfo = !screening.healthInfo;
+  const needsHealthInfo = !screening.healthInfoSubmitted;
   return (
     <Card testID="screening-card">
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <StatusPill label={SCREENING_STATUS_LABEL[screening.status]} tone="primary" testID="screening-status" />
         {screening.overdue && <StatusPill label="Lewat tenggat" tone="warning" />}
-        {!needsHealthInfo && <StatusPill label="Informasi kesehatan terkirim" tone="success" />}
+        {needsHealthInfo ? (
+          audience === "staff" && <StatusPill label="Menunggu data member" tone="neutral" />
+        ) : (
+          <StatusPill label="Informasi kesehatan terkirim" tone="success" />
+        )}
       </View>
       <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Skrining awal oleh dokter</Text>
       <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
@@ -187,5 +191,35 @@ export function Detail({ label, value }: { label: string; value: string }) {
         {value}
       </Text>
     </View>
+  );
+}
+
+/** Same view as the dashboard: status of each document plus the member's question for staff. */
+export function AgreementsSummary({ profile }: { profile: Pick<ProfileView, "agreements"> }) {
+  const question = profile.agreements.find((a) => a.notes)?.notes;
+  return (
+    <Card title="Ketentuan & persetujuan" testID="agreements-summary">
+      {AgreementType.options.map((type) => {
+        const doc = AGREEMENT_DOCUMENTS[type];
+        const record = profile.agreements.find((a) => a.type === type);
+        const current = record?.version === doc.version;
+        return (
+          <View key={type} style={{ gap: 6 }}>
+            <Text style={{ color: colors.label, fontSize: 15 }}>{doc.required ? doc.title : `${doc.title} (opsional)`}</Text>
+            <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              {!record ? (
+                <StatusPill label="Belum" />
+              ) : record.accepted ? (
+                <StatusPill label={current ? "Disetujui" : "Versi lama"} tone={current ? "success" : "warning"} />
+              ) : (
+                <StatusPill label="Tidak disetujui" tone={doc.required ? "danger" : "neutral"} />
+              )}
+              {record && <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>{formatDateTime(record.decidedAt)}</Text>}
+            </View>
+          </View>
+        );
+      })}
+      {question && <Detail label="Pertanyaan dari member" value={question} />}
+    </Card>
   );
 }

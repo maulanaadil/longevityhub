@@ -52,8 +52,8 @@ A rejected member (`DITOLAK`) keeps their account so they can read `alasan_penol
 | GET    | `/v1/registrations/{profileId}`         | ADMIN_CRM, HUB_LEAD | ProfileView                                                                                           |
 | POST   | `/v1/registrations/{profileId}/verify`  | ADMIN_CRM, HUB_LEAD | `TERVERIFIKASI` + Member ID + screening. Idempotent. Own registration → `403 SELF_APPROVAL_FORBIDDEN` |
 | POST   | `/v1/registrations/{profileId}/reject`  | ADMIN_CRM, HUB_LEAD | `{reason}` → `DITOLAK`                                                                                |
-| GET    | `/v1/screenings?status=`                | DOKTER, HUB_LEAD    | `MENUNGGU_SKRINING` (earliest `tenggat` first, `overdue`) or `SELESAI`                                |
-| GET    | `/v1/screenings/{screeningId}`          | DOKTER, HUB_LEAD    | screening + profile                                                                                   |
+| GET    | `/v1/screenings?status=`                | DOKTER              | `MENUNGGU_SKRINING` (earliest `tenggat` first, `overdue`) or `SELESAI`                                |
+| GET    | `/v1/screenings/{screeningId}`          | DOKTER              | screening + profile                                                                                   |
 | POST   | `/v1/screenings/{screeningId}/decision` | DOKTER              | `{decision, healthNotes, reason, restrictions?}` → `SELESAI`. A second decision → `409`               |
 
 Other hubs' data returns `404` (`REGISTRATION_NOT_FOUND` / `SCREENING_NOT_FOUND`) so existence does not leak.

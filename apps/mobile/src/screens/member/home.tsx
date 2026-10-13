@@ -2,11 +2,13 @@ import type { ProfileView } from "@repo/contracts";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 
+import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { Title } from "@/components/header";
 import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
+import { StatusPill } from "@/components/status-pill";
 import { useRegistration } from "@/hooks/use-registration";
 import { firstName, formatDate } from "@/lib/format";
 import { Onboarding } from "@/screens/onboarding/onboarding";
@@ -36,6 +38,9 @@ export function MemberHome() {
           audience="member"
           onFillHealthInfo={() => router.push("/health-info")}
         />
+      )}
+      {(profile.screening?.eligibility === "LAYAK" || profile.screening?.eligibility === "LAYAK_BERSYARAT") && (
+        <AgreementsCard profile={profile} />
       )}
     </ScreenScroll>
   );
@@ -80,6 +85,35 @@ function StatusSection({ profile }: { profile: ProfileView }) {
         </Card>
       );
   }
+}
+
+function AgreementsCard({ profile }: { profile: ProfileView }) {
+  if (profile.agreementsComplete) {
+    const latest = profile.agreements.map((a) => a.decidedAt).sort().at(-1);
+    return (
+      <Card testID="agreements-card">
+        <StatusPill label="Persetujuan lengkap" tone="success" testID="agreements-status" />
+        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
+          Ketentuan sudah Anda setujui
+        </Text>
+        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Disetujui {formatDate(latest)}. Langkah berikutnya: memilih paket dan pembayaran.
+        </Text>
+      </Card>
+    );
+  }
+  return (
+    <Card testID="agreements-card">
+      <StatusPill label="Langkah berikutnya" tone="primary" />
+      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
+        Ketentuan & persetujuan
+      </Text>
+      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+        Baca hak dan kewajiban member, lalu setujui privasi data dan keikutsertaan program sebelum memilih paket.
+      </Text>
+      <Button testID="agreements-open" label="Baca dan setujui" onPress={() => router.push("/agreements")} />
+    </Card>
+  );
 }
 
 function NextStep({ index, title, active }: { index: number; title: string; active?: boolean }) {

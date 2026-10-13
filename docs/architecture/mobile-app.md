@@ -33,7 +33,10 @@ apps/mobile/src/app/
   mfa.tsx                             staff TOTP setup / verify
   (member)/(home)/home.tsx            Beranda: registration status, Member ID, alasan penolakan, first screening
   (member)/account/                   Akun
-  (staff)/(screening)/screenings.tsx  Skrining queue (DOKTER, HUB_LEAD), overdue flag
+  (staff)/(verify)/verifications.tsx  Verifikasi queue (Admin Hub: ADMIN_CRM, HUB_LEAD)
+  (staff)/(verify)/registration/[profileId].tsx   detail → verify
+  (staff)/(verify)/reject/[profileId].tsx         reject sheet (reason)
+  (staff)/(screening)/screenings.tsx  Skrining queue (DOKTER), overdue flag
   (staff)/(screening)/screening/[screeningId].tsx detail → decision (DOKTER only)
   (staff)/tasks/                      placeholder for other staff roles
   (staff)/account/                    Akun
@@ -43,19 +46,19 @@ apps/mobile/src/app/
 
 ### Tabs per role
 
-| Role                   | Tabs                                                 |
-| ---------------------- | ---------------------------------------------------- |
-| MEMBER (Phase 1)       | Beranda · Akun                                       |
-| ADMIN_CRM (Phase 1)    | Tugas (empty; works in the dashboard) · Akun         |
-| DOKTER (Phase 1)       | Skrining · Akun                                      |
-| HUB_LEAD (Phase 1)     | Skrining · Akun                                      |
-| other staff (Phase 1)  | Tugas (placeholder) · Akun                           |
-| MEMBER (active, later) | Home · Paspor · Program · Komunitas · Profil         |
-| ADMIN_CRM (later)      | Action Center · Members · Leads · Komunitas · More   |
-| DOKTER (later)         | Action Center · Screening · Members · More           |
-| HEALTH_COACH (later)   | Action Center · Reviews · Members · Komunitas · More |
-| FINANCE (later)        | Action Center · Payments · Invoices · More           |
-| SUPER_ADMIN_IT (later) | Action Center · Members · Admin · More               |
+| Role                   | Tabs                                                   |
+| ---------------------- | ------------------------------------------------------ |
+| MEMBER (Phase 1)       | Beranda · Akun                                         |
+| ADMIN_CRM (Phase 1)    | Verifikasi · Akun (same as HUB_LEAD and the dashboard) |
+| DOKTER (Phase 1)       | Skrining · Akun                                        |
+| HUB_LEAD (Phase 1)     | Verifikasi · Akun                                      |
+| other staff (Phase 1)  | Tugas (placeholder) · Akun                             |
+| MEMBER (active, later) | Home · Paspor · Program · Komunitas · Profil           |
+| ADMIN_CRM (later)      | Action Center · Members · Leads · Komunitas · More     |
+| DOKTER (later)         | Action Center · Screening · Members · More             |
+| HEALTH_COACH (later)   | Action Center · Reviews · Members · Komunitas · More   |
+| FINANCE (later)        | Action Center · Payments · Invoices · More             |
+| SUPER_ADMIN_IT (later) | Action Center · Members · Admin · More                 |
 
 ### Later phases (planned)
 

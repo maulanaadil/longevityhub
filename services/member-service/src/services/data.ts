@@ -1,12 +1,13 @@
-import { eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import {
+  agreementsComplete,
   eligibilityOf,
+  type AgreementRecordView,
   type ProfileView,
   type ScreeningView,
 } from "@repo/contracts";
 import {
   AppError,
-  hasAnyRole,
   hubScope,
   uuidv7,
   type ActionContext,
@@ -17,7 +18,13 @@ import {
   type Logger,
   type Principal,
 } from "@repo/service-kit";
-import { auditLog, hubRefs, profiles, screenings } from "../db/schema";
+import {
+  agreements,
+  auditLog,
+  hubRefs,
+  profiles,
+  screenings,
+} from "../db/schema";
 
 export const SERVICE = "member-service";
 
@@ -89,6 +96,26 @@ export const screeningView = (s: ScreeningRow): ScreeningView => ({
   createdAt: s.createdAt.toISOString(),
 });
 
+/** Latest decision per document type; older rows stay as history. */
+export const latestAgreements = async (
+  db: DbOrTx,
+  profileId: string,
+): Promise<AgreementRecordView[]> => {
+  const rows = await db
+    .selectDistinctOn([agreements.type])
+    .from(agreements)
+    .where(eq(agreements.profileId, profileId))
+    .orderBy(asc(agreements.type), desc(agreements.decidedAt));
+  return rows.map((r) => ({
+    type: r.type,
+    version: r.version,
+    accepted: r.accepted,
+    items: r.items,
+    notes: r.notes,
+    decidedAt: r.decidedAt.toISOString(),
+  }));
+};
+
 export const profileView = async (
   db: DbOrTx,
   p: ProfileRow,
@@ -98,6 +125,7 @@ export const profileView = async (
     .select()
     .from(screenings)
     .where(eq(screenings.profileId, p.id));
+  const records = await latestAgreements(db, p.id);
   return {
     profileId: p.id,
     userId: p.userId,
@@ -113,13 +141,12 @@ export const profileView = async (
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
     rejectionReason: p.rejectionReason,
     screening: screening ? screeningView(screening) : null,
+    agreements: records,
+    agreementsComplete: agreementsComplete(records),
   };
 };
 
-/** Clinical details stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); admins see status only. */
-export const canSeeClinicalNotes = (actor: Principal) =>
-  hasAnyRole(actor, ["DOKTER", "HUB_LEAD"]);
-
+/** Clinical details stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); Admin Hub sees status only. */
 export const withoutClinicalNotes = (view: ProfileView): ProfileView =>
   view.screening
     ? {

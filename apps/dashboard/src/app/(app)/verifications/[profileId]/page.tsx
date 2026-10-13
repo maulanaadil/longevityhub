@@ -1,20 +1,43 @@
-import type { ProfileView } from "@repo/contracts";
+import {
+  AGREEMENT_DOCUMENTS,
+  AgreementType,
+  type ProfileView,
+} from "@repo/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge, Card, Field, PageTitle } from "@/components/ui";
-import { ageFrom, formatBirthDate, formatDate, formatDateTime, formatDueDate } from "@/lib/format";
+import {
+  ageFrom,
+  formatBirthDate,
+  formatDate,
+  formatDateTime,
+  formatDueDate,
+} from "@/lib/format";
 import { GatewayError, staffApi } from "@/lib/gateway";
-import { ELIGIBILITY_LABEL, HEALTH_STATUS_LABEL, HEALTH_STATUS_TONE, SEX_LABEL, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
+import {
+  ELIGIBILITY_LABEL,
+  HEALTH_STATUS_LABEL,
+  HEALTH_STATUS_TONE,
+  SEX_LABEL,
+  STATUS_LABEL,
+  STATUS_TONE,
+} from "@/lib/labels";
 
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 
 import { DecisionPanel } from "./decision-panel";
 
-export default async function VerificationDetail({ params }: { params: Promise<{ profileId: string }> }) {
+export default async function VerificationDetail({
+  params,
+}: {
+  params: Promise<{ profileId: string }>;
+}) {
   await requireRole(...VERIFIER_ROLES);
   const { profileId } = await params;
-  const profile = await staffApi<ProfileView>(`/v1/registrations/${profileId}`).catch((error: unknown) => {
+  const profile = await staffApi<ProfileView>(
+    `/v1/registrations/${profileId}`,
+  ).catch((error: unknown) => {
     if (error instanceof GatewayError && error.status === 404) notFound();
     throw error;
   });
@@ -22,29 +45,54 @@ export default async function VerificationDetail({ params }: { params: Promise<{
 
   return (
     <>
-      <Link href={`/verifications?status=${profile.status}`} className="mb-6 inline-block text-[15px] text-muted hover:text-ink">
+      <Link
+        href={`/verifications?status=${profile.status}`}
+        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+      >
         ← Kembali ke daftar
       </Link>
-      <PageTitle subtitle={profile.memberNumber ?? "Calon Member"}>{profile.fullName}</PageTitle>
+      <PageTitle subtitle={profile.memberNumber ?? "Calon Member"}>
+        {profile.fullName}
+      </PageTitle>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-6">
           <Card title="Data pendaftar">
             <dl>
-              <Field label="Status" value={<Badge tone={STATUS_TONE[profile.status]}>{STATUS_LABEL[profile.status]}</Badge>} />
+              <Field
+                label="Status"
+                value={
+                  <Badge tone={STATUS_TONE[profile.status]}>
+                    {STATUS_LABEL[profile.status]}
+                  </Badge>
+                }
+              />
               <Field label="Nama lengkap" value={profile.fullName} />
-              <Field label="Tanggal lahir" value={`${formatBirthDate(profile.birthDate)} (${ageFrom(profile.birthDate)} tahun)`} />
+              <Field
+                label="Tanggal lahir"
+                value={`${formatBirthDate(profile.birthDate)} (${ageFrom(profile.birthDate)} tahun)`}
+              />
               <Field label="Jenis kelamin" value={SEX_LABEL[profile.sex]} />
               <Field label="Nomor HP" value={profile.phone} />
               <Field label="Hub" value={profile.hubName} />
-              <Field label="Tanggal daftar" value={formatDateTime(profile.createdAt)} />
-              {profile.verifiedAt && <Field label="Diverifikasi" value={formatDate(profile.verifiedAt)} />}
+              <Field
+                label="Tanggal daftar"
+                value={formatDateTime(profile.createdAt)}
+              />
+              {profile.verifiedAt && (
+                <Field
+                  label="Diverifikasi"
+                  value={formatDate(profile.verifiedAt)}
+                />
+              )}
             </dl>
           </Card>
 
           {profile.status === "DITOLAK" && (
             <Card title="Alasan penolakan">
-              <p className="text-[15px] leading-relaxed">{profile.rejectionReason}</p>
+              <p className="text-[15px] leading-relaxed">
+                {profile.rejectionReason}
+              </p>
             </Card>
           )}
 
@@ -55,23 +103,96 @@ export default async function VerificationDetail({ params }: { params: Promise<{
                   label="Status"
                   value={
                     screening.healthStatus ? (
-                      <Badge tone={HEALTH_STATUS_TONE[screening.healthStatus]}>{HEALTH_STATUS_LABEL[screening.healthStatus]}</Badge>
+                      <Badge tone={HEALTH_STATUS_TONE[screening.healthStatus]}>
+                        {HEALTH_STATUS_LABEL[screening.healthStatus]}
+                      </Badge>
                     ) : (
                       <Badge tone={screening.overdue ? "warning" : "primary"}>
-                        {screening.overdue ? "Lewat tenggat" : "Menunggu dokter"}
+                        {screening.overdue
+                          ? "Lewat tenggat"
+                          : "Menunggu dokter"}
                       </Badge>
                     )
                   }
                 />
-                {screening.eligibility && <Field label="Kelayakan" value={ELIGIBILITY_LABEL[screening.eligibility]} />}
-                {screening.status === "MENUNGGU_SKRINING" && <Field label="Tenggat" value={formatDueDate(screening.dueAt)} />}
-                <Field label="Informasi kesehatan member" value={screening.healthInfoSubmitted ? "Sudah diisi" : "Belum diisi"} />
+                {screening.eligibility && (
+                  <Field
+                    label="Kelayakan"
+                    value={ELIGIBILITY_LABEL[screening.eligibility]}
+                  />
+                )}
+                {screening.status === "MENUNGGU_SKRINING" && (
+                  <Field
+                    label="Tenggat"
+                    value={formatDueDate(screening.dueAt)}
+                  />
+                )}
+                <Field
+                  label="Informasi kesehatan member"
+                  value={
+                    screening.healthInfoSubmitted
+                      ? "Sudah diisi"
+                      : "Belum diisi"
+                  }
+                />
               </dl>
+            </Card>
+          )}
+          {screening?.eligibility && (
+            <Card title="Ketentuan & persetujuan">
+              <dl>
+                {AgreementType.options.map((type) => {
+                  const doc = AGREEMENT_DOCUMENTS[type];
+                  const record = profile.agreements.find(
+                    (a) => a.type === type,
+                  );
+                  const current = record?.version === doc.version;
+                  return (
+                    <Field
+                      key={type}
+                      label={
+                        doc.required ? doc.title : `${doc.title} (opsional)`
+                      }
+                      value={
+                        !record ? (
+                          <Badge>Belum</Badge>
+                        ) : record.accepted ? (
+                          <span className="inline-flex items-center gap-2">
+                            <Badge tone={current ? "success" : "warning"}>
+                              {current ? "Disetujui" : "Versi lama"}
+                            </Badge>
+                            <span className="text-[13px] text-muted">
+                              {formatDateTime(record.decidedAt)}
+                            </span>
+                          </span>
+                        ) : (
+                          <Badge tone={doc.required ? "danger" : "neutral"}>
+                            Tidak disetujui
+                          </Badge>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </dl>
+              {profile.agreements.find((a) => a.notes)?.notes && (
+                <p className="mt-4 rounded-2xl bg-fill px-5 py-4 text-[15px] leading-relaxed">
+                  <span className="mb-1 block text-[13px] font-semibold text-muted">
+                    Pertanyaan dari member
+                  </span>
+                  {profile.agreements.find((a) => a.notes)?.notes}
+                </p>
+              )}
             </Card>
           )}
         </div>
 
-        {profile.status === "MENUNGGU_VERIFIKASI" && <DecisionPanel profileId={profile.profileId} fullName={profile.fullName} />}
+        {profile.status === "MENUNGGU_VERIFIKASI" && (
+          <DecisionPanel
+            profileId={profile.profileId}
+            fullName={profile.fullName}
+          />
+        )}
       </div>
     </>
   );

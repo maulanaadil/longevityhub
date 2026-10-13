@@ -8,7 +8,7 @@ export function NoTasks() {
       <Title>Tugas</Title>
       <EmptyState
         title="Belum ada tugas di aplikasi untuk peran Anda"
-        message="Verifikasi member dilakukan di dashboard admin. Skrining awal tersedia di aplikasi untuk Dokter dan Hub Lead."
+        message="Verifikasi member untuk Admin Hub (Admin CRM dan Hub Lead) dan skrining awal untuk Dokter."
       />
     </ScreenScroll>
   );

@@ -1,4 +1,4 @@
-import type { ScreeningStatus } from "@repo/contracts";
+import type { RegistrationStatus, ScreeningStatus } from "@repo/contracts";
 import { QueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api";
@@ -15,6 +15,9 @@ export const queryClient = new QueryClient({
 export const keys = {
   registration: ["registration"] as const,
   hubs: ["hubs"] as const,
+  registrations: ["registrations"] as const,
+  registrationQueue: (status: RegistrationStatus) => ["registrations", "queue", status] as const,
+  registrationDetail: (profileId: string) => ["registrations", "detail", profileId] as const,
   packages: ["packages"] as const,
   package: (packageId: string) => ["packages", packageId] as const,
   screenings: ["screenings"] as const,
