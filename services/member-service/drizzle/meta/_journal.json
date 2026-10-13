@@ -36,6 +36,20 @@
       "when": 1791903525874,
       "tag": "0004_packages",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1791904253479,
+      "tag": "0005_agreements",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791904253837,
+      "tag": "0006_agreements_append_only",
+      "breakpoints": true
     }
   ]
 }

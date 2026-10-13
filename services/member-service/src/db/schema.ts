@@ -30,6 +30,12 @@ export const healthStatusEnum = pgEnum("status_kesehatan", [
   "KUNING",
   "MERAH",
 ]);
+export const agreementTypeEnum = pgEnum("jenis_persetujuan", [
+  "HAK_KEWAJIBAN",
+  "PRIVASI_DATA",
+  "KEIKUTSERTAAN_PROGRAM",
+  "KANAL_KOMUNITAS",
+]);
 export const billingPeriodEnum = pgEnum("periode_tagihan", [
   "BULANAN",
   "TAHUNAN",
@@ -161,4 +167,22 @@ export const packagePrices = pgTable(
     ...timestamps(),
   },
   (t) => [uniqueIndex("harga_paket_periode_uq").on(t.packageId, t.period)],
+);
+
+/** Every acknowledgement/consent decision (SOP Registrasi langkah 7–8); append-only, the latest row per type counts. */
+export const agreements = pgTable(
+  "persetujuan_member",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    type: agreementTypeEnum("jenis").notNull(),
+    version: text("versi_dokumen").notNull(),
+    accepted: boolean("disetujui").notNull(),
+    items: text("butir_disetujui").array().notNull(),
+    notes: text("catatan"),
+    decidedAt: tstz("diputuskan_pada").notNull().defaultNow(),
+  },
+  (t) => [index("persetujuan_member_profil_idx").on(t.profileId, t.type)],
 );

@@ -4,6 +4,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, inject } from "vitest";
+import { AGREEMENT_DOCUMENTS, AgreementType } from "@repo/contracts";
 import {
   createDb,
   createFieldCipher,
@@ -85,7 +86,6 @@ beforeAll(async () => {
     }),
     docs: true,
   });
-
 
   const apps: Record<string, InProcessApp> = {
     identity: identityApp,
@@ -306,13 +306,33 @@ describe("Phase 1 golden path through the gateway", () => {
     expect(decided.status).toBe(200);
     expect(decided.body.eligibility).toBe("LAYAK");
 
+    const agreed = await call(
+      "POST",
+      "/v1/me/agreements",
+      {
+        decisions: AgreementType.options.map((type) => ({
+          type,
+          version: AGREEMENT_DOCUMENTS[type].version,
+          accepted: true,
+          items: AGREEMENT_DOCUMENTS[type].items.map((i) => i.code),
+        })),
+      },
+      { token: memberToken },
+    );
+    expect(agreed.status).toBe(201);
+
     const me = await call("GET", "/v1/me", undefined, { token: memberToken });
     expect(me.status).toBe(200);
     expect(me.body.user.data.roles).toEqual(["MEMBER"]);
     expect(me.body.registration.data).toMatchObject({
       status: "TERVERIFIKASI",
       memberNumber: verified.body.memberNumber,
-      screening: { status: "SELESAI", healthStatus: "HIJAU", eligibility: "LAYAK" },
+      screening: {
+        status: "SELESAI",
+        healthStatus: "HIJAU",
+        eligibility: "LAYAK",
+      },
+      agreementsComplete: true,
     });
   });
 

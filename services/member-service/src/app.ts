@@ -1,6 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
   DecideScreeningRequest,
+  SubmitAgreementsRequest,
   PackageInput,
   PackageListQuery,
   PackageListResponse,
@@ -31,6 +32,7 @@ import {
   type JwtVerifier,
 } from "@repo/service-kit";
 import { SERVICE, type MemberDeps } from "./services/data";
+import { submitAgreements } from "./services/agreements";
 import * as catalogue from "./services/packages";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
@@ -67,8 +69,7 @@ export const buildApp = (deps: MemberAppDeps) => {
   const ctx = (c: Parameters<typeof actionContext>[0]) =>
     actionContext(c, SERVICE);
   const memberOnly = requireRoles("MEMBER");
-  const verifiers = requireRoles("ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT");
-  const screeningViewers = requireRoles("DOKTER", "HUB_LEAD");
+  const hubAdmins = requireRoles("ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT");
   const doctors = requireRoles("DOKTER");
   const packageAdmins = requireRoles("SUPER_ADMIN_IT");
   const seesInactivePackages = (c: Parameters<typeof getPrincipal>[0]) =>
@@ -137,11 +138,35 @@ export const buildApp = (deps: MemberAppDeps) => {
 
   app.openapi(
     createRoute({
+      method: "post",
+      path: "/v1/me/agreements",
+      tags: ["agreements"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Accept hak & kewajiban and consents (after an eligible screening); appends a new decision per document",
+      request: jsonBody(SubmitAgreementsRequest),
+      responses: { 201: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await submitAgreements(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
       method: "get",
       path: "/v1/registrations",
       tags: ["verification"],
       security: bearerSecurity,
-      middleware: [verifiers],
+      middleware: [hubAdmins],
       summary: "Verification queue of the actor's hubs (oldest first)",
       request: { query: RegistrationQueueQuery },
       responses: {
@@ -166,7 +191,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/registrations/{profileId}",
       tags: ["verification"],
       security: bearerSecurity,
-      middleware: [verifiers],
+      middleware: [hubAdmins],
       request: { params: ProfileParam },
       responses: { 200: jsonContent(ProfileView), ...errorResponses },
     }),
@@ -187,7 +212,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/registrations/{profileId}/verify",
       tags: ["verification"],
       security: bearerSecurity,
-      middleware: [verifiers],
+      middleware: [hubAdmins],
       summary:
         "Verify the Calon Member: issues the Member ID and opens the first screening",
       request: { params: ProfileParam },
@@ -211,7 +236,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/registrations/{profileId}/reject",
       tags: ["verification"],
       security: bearerSecurity,
-      middleware: [verifiers],
+      middleware: [hubAdmins],
       request: { params: ProfileParam, ...jsonBody(RejectRequest) },
       responses: { 200: jsonContent(ProfileView), ...errorResponses },
     }),
@@ -234,7 +259,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/screenings",
       tags: ["screening"],
       security: bearerSecurity,
-      middleware: [screeningViewers],
+      middleware: [doctors],
       summary: "First-screening queue (earliest due date first)",
       request: { query: ScreeningQueueQuery },
       responses: {
@@ -259,7 +284,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/screenings/{screeningId}",
       tags: ["screening"],
       security: bearerSecurity,
-      middleware: [screeningViewers],
+      middleware: [doctors],
       request: { params: ScreeningParam },
       responses: { 200: jsonContent(ScreeningDetailView), ...errorResponses },
     }),

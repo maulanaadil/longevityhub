@@ -259,53 +259,54 @@ describe("first screening (SOP Skrining)", () => {
     expect(merah.body.eligibility).toBe("DIRUJUK");
   });
 
-  it("only doctors decide; HUB_LEAD may view", async () => {
+  it("only doctors see and decide screenings; Admin Hub (CRM and Hub Lead) cannot", async () => {
     const m = await verifiedMember();
     await submitHealthInfo(m.token);
-    const lead = await t.staff("HUB_LEAD", [t.hubA]);
-    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
-    expect(
-      (
-        await t.call("GET", `/v1/screenings/${m.screeningId}`, undefined, {
-          token: lead.token,
-        })
-      ).status,
-    ).toBe(200);
-    expect((await decide(lead.token, m.screeningId)).status).toBe(403);
-    expect(
-      (await t.call("GET", "/v1/screenings", undefined, { token: admin.token }))
-        .status,
-    ).toBe(403);
+    for (const role of ["HUB_LEAD", "ADMIN_CRM"] as const) {
+      const admin = await t.staff(role, [t.hubA]);
+      expect(
+        (
+          await t.call("GET", `/v1/screenings/${m.screeningId}`, undefined, {
+            token: admin.token,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await t.call("GET", "/v1/screenings", undefined, {
+            token: admin.token,
+          })
+        ).status,
+      ).toBe(403);
+      expect((await decide(admin.token, m.screeningId)).status).toBe(403);
+    }
   });
 
-  it("hides clinical notes from Admin CRM; Hub Lead sees them", async () => {
+  it("shows Admin Hub (CRM and Hub Lead) the screening status but never the clinical notes", async () => {
     const m = await verifiedMember();
     await submitHealthInfo(m.token);
-    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
-    const lead = await t.staff("HUB_LEAD", [t.hubA]);
-    const asAdmin = await t.call(
-      "GET",
-      `/v1/registrations/${m.profileId}`,
-      undefined,
-      {
-        token: admin.token,
-      },
-    );
-    expect(asAdmin.body.screening).toMatchObject({
-      healthInfoSubmitted: true,
-      healthInfo: null,
-    });
-    const asLead = await t.call(
-      "GET",
-      `/v1/registrations/${m.profileId}`,
-      undefined,
-      {
-        token: lead.token,
-      },
-    );
-    expect(asLead.body.screening.healthInfo.medicalHistory).toBe(
-      "Hipertensi sejak 2020",
-    );
+    const doctor = await t.staff("DOKTER", [t.hubA]);
+    await decide(doctor.token, m.screeningId);
+    for (const role of ["ADMIN_CRM", "HUB_LEAD"] as const) {
+      const admin = await t.staff(role, [t.hubA]);
+      const view = await t.call(
+        "GET",
+        `/v1/registrations/${m.profileId}`,
+        undefined,
+        {
+          token: admin.token,
+        },
+      );
+      expect(view.body.screening).toMatchObject({
+        healthInfoSubmitted: true,
+        healthInfo: null,
+        examination: null,
+        clinicalAssessment: null,
+        directiveNotes: null,
+        healthStatus: "KUNING",
+        eligibility: "LAYAK_BERSYARAT",
+      });
+    }
   });
 
   it("has no screening to fill before verification", async () => {

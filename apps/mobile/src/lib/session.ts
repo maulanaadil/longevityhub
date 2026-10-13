@@ -1,4 +1,4 @@
-import { isStaffRole, type MeResponse, type TokenResponse } from "@repo/contracts";
+import { isStaffRole, type MeResponse, type Role, type TokenResponse } from "@repo/contracts";
 import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
@@ -82,20 +82,21 @@ export const useSession = create<SessionState>((set, get) => ({
   },
 }));
 
+/** Admin CRM and Hub Lead are one stakeholder (Admin Hub); SUPER_ADMIN_IT may do the same work. */
+const HUB_ADMIN_ROLES: Role[] = ["ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT"];
+
 export const useRole = () => {
   const user = useSession((s) => s.user);
   const mfaPending = useSession((s) => s.mfaPending);
   const roles = user?.roles ?? [];
   const staff = roles.some(isStaffRole);
-  const isHubLead = roles.includes("HUB_LEAD");
   return {
     signedIn: !!user,
     isMember: !!user && !staff && roles.includes("MEMBER"),
     isStaff: !!user && staff && !mfaPending,
     mfaPending: !!user && staff && mfaPending,
-    isHubLead,
+    isHubAdmin: roles.some((r) => HUB_ADMIN_ROLES.includes(r)),
     isDoctor: roles.includes("DOKTER"),
-    canViewScreenings: isHubLead || roles.includes("DOKTER"),
     user,
   };
 };

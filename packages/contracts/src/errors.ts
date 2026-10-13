@@ -41,6 +41,9 @@ export const ErrorCode = z.enum([
   "HEALTH_INFO_REQUIRED",
   "PACKAGE_NOT_FOUND",
   "PACKAGE_CODE_TAKEN",
+  "NOT_ELIGIBLE",
+  "AGREEMENT_OUTDATED",
+  "AGREEMENT_INCOMPLETE",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -86,6 +89,9 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   HEALTH_INFO_REQUIRED: "Member belum mengisi informasi kesehatan awal",
   PACKAGE_NOT_FOUND: "Paket tidak ditemukan",
   PACKAGE_CODE_TAKEN: "Kode paket sudah digunakan",
+  NOT_ELIGIBLE: "Hasil skrining belum menyatakan layak mengikuti program",
+  AGREEMENT_OUTDATED: "Versi dokumen sudah berubah, muat ulang lalu baca kembali",
+  AGREEMENT_INCOMPLETE: "Semua pernyataan pada dokumen wajib harus disetujui",
 };
 
 /** RFC 9457 problem details. */

@@ -9,6 +9,7 @@ import {
   ScreeningStatus,
   Sex,
 } from "./enums";
+import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
 
 export const RegisterProfileRequest = z.object({
@@ -68,6 +69,8 @@ export const ProfileView = z.object({
   verifiedAt: z.string().nullable(),
   rejectionReason: z.string().nullable(),
   screening: ScreeningView.nullable(),
+  agreements: z.array(AgreementRecordView),
+  agreementsComplete: z.boolean(),
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 

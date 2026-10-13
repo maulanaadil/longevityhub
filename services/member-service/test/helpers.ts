@@ -35,7 +35,7 @@ export const setupMember = async () => {
 
   const reset = async () => {
     await db.execute(
-      sql`truncate table skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {

@@ -122,3 +122,12 @@ export type RedFlag = z.infer<typeof RedFlag>;
 
 export const BillingPeriod = z.enum(["BULANAN", "TAHUNAN"]);
 export type BillingPeriod = z.infer<typeof BillingPeriod>;
+
+/** SOP Registrasi langkah 7–8 and §5: documents the member accepts before payment. */
+export const AgreementType = z.enum([
+  "HAK_KEWAJIBAN",
+  "PRIVASI_DATA",
+  "KEIKUTSERTAAN_PROGRAM",
+  "KANAL_KOMUNITAS",
+]);
+export type AgreementType = z.infer<typeof AgreementType>;
