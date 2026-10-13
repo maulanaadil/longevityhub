@@ -57,6 +57,13 @@
       "when": 1791906313879,
       "tag": "0007_invoices",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791907031227,
+      "tag": "0008_membership_passport",
+      "breakpoints": true
     }
   ]
 }

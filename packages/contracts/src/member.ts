@@ -6,12 +6,14 @@ import {
   RedFlag,
   RegistrationStatus,
   ScreeningDirective,
+  CommunicationPreference,
   ScreeningStatus,
   Sex,
 } from "./enums";
 import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
 import { InvoiceView } from "./invoices";
+import { MembershipView } from "./membership";
 
 export const RegisterProfileRequest = z.object({
   fullName: z.string().trim().min(2).max(150),
@@ -72,7 +74,16 @@ export const ProfileView = z.object({
   screening: ScreeningView.nullable(),
   agreements: z.array(AgreementRecordView),
   agreementsComplete: z.boolean(),
-  invoice: InvoiceView.nullable().describe("Latest invoice that is not cancelled"),
+  invoice: InvoiceView.nullable().describe(
+    "Latest invoice that is not cancelled",
+  ),
+  address: z.string().nullable(),
+  communicationPreference: CommunicationPreference.nullable(),
+  emergencyContact: z
+    .object({ name: z.string(), relationship: z.string(), phone: z.string() })
+    .nullable(),
+  passportDataComplete: z.boolean(),
+  membership: MembershipView.nullable().describe("Latest membership period"),
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 

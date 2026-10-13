@@ -1,18 +1,25 @@
-import type { ProfileView } from "@repo/contracts";
+import type { MembershipView, ProfileView } from "@repo/contracts";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Card } from "@/components/card";
+import { Card, Row } from "@/components/card";
 import { Title } from "@/components/header";
 import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
+import { PressableScale } from "@/components/pressable-scale";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { firstName, formatDate, formatDueDate, formatRupiah } from "@/lib/format";
-import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
+import { firstName, formatDate, formatDueDate, formatLocalDate, formatRupiah } from "@/lib/format";
+import {
+  INVOICE_STATUS_LABEL,
+  INVOICE_STATUS_TONE,
+  MEMBERSHIP_STATUS_LABEL,
+  MEMBERSHIP_STATUS_TONE,
+  PERIOD_LABEL,
+} from "@/lib/labels";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
 
@@ -34,6 +41,7 @@ export function MemberHome() {
         {`Halo, ${firstName(profile.fullName)}`}
       </Title>
       <StatusSection profile={profile} />
+      {profile.membership && <MembershipCard membership={profile.membership} />}
       {profile.screening && (
         <ScreeningCard
           screening={profile.screening}
@@ -41,8 +49,17 @@ export function MemberHome() {
           onFillHealthInfo={() => router.push("/health-info")}
         />
       )}
-      {isEligible(profile) && <AgreementsCard profile={profile} />}
-      {isEligible(profile) && profile.agreementsComplete && <PaymentCard profile={profile} />}
+      {!profile.membership && isEligible(profile) && (
+        <>
+          <AgreementsCard profile={profile} />
+          {profile.agreementsComplete && (
+            <>
+              <PassportDataCard profile={profile} />
+              <PaymentCard profile={profile} />
+            </>
+          )}
+        </>
+      )}
     </ScreenScroll>
   );
 }
@@ -88,6 +105,34 @@ function StatusSection({ profile }: { profile: ProfileView }) {
   }
 }
 
+function MembershipCard({ membership }: { membership: MembershipView }) {
+  return (
+    <Card testID="membership-card">
+      <StatusPill
+        label={MEMBERSHIP_STATUS_LABEL[membership.status]}
+        tone={MEMBERSHIP_STATUS_TONE[membership.status]}
+        testID="membership-status"
+      />
+      <View style={{ gap: 4 }}>
+        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
+          {`${membership.packageName} · ${PERIOD_LABEL[membership.period]}`}
+        </Text>
+        <Text testID="membership-validity" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          {`Berlaku ${formatLocalDate(membership.startDate)} – ${formatLocalDate(membership.endDate)}`}
+        </Text>
+      </View>
+      {membership.coach ? (
+        <Row label="Health Coach" value={membership.coach.name} testID="membership-coach" />
+      ) : (
+        <Text testID="membership-coach" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Health Coach akan ditentukan Admin Hub.
+        </Text>
+      )}
+      <Row label="Nomor Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
+    </Card>
+  );
+}
+
 function AgreementsCard({ profile }: { profile: ProfileView }) {
   if (profile.agreementsComplete) {
     const latest = profile.agreements.map((a) => a.decidedAt).sort().at(-1);
@@ -117,9 +162,57 @@ function AgreementsCard({ profile }: { profile: ProfileView }) {
   );
 }
 
+function PassportDataCard({ profile }: { profile: ProfileView }) {
+  if (profile.passportDataComplete) {
+    return (
+      <Card testID="passport-data-card">
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <StatusPill label="Data diri lengkap" tone="success" testID="passport-data-status" />
+          <PressableScale
+            testID="passport-data-edit"
+            accessibilityRole="button"
+            accessibilityLabel="Ubah data diri dan kontak darurat"
+            onPress={() => router.push("/passport-data")}>
+            <Text style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>Ubah</Text>
+          </PressableScale>
+        </View>
+        <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>Data diri & kontak darurat</Text>
+        {profile.emergencyContact && (
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+            {`Kontak darurat: ${profile.emergencyContact.name} (${profile.emergencyContact.relationship})`}
+          </Text>
+        )}
+      </Card>
+    );
+  }
+  return (
+    <Card testID="passport-data-card">
+      <StatusPill label="Langkah berikutnya" tone="primary" />
+      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
+        Data diri & kontak darurat
+      </Text>
+      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+        Lengkapi alamat, preferensi komunikasi, dan kontak darurat untuk Paspor Sehat Anda.
+      </Text>
+      <Button testID="passport-data-open" label="Lengkapi data" onPress={() => router.push("/passport-data")} />
+    </Card>
+  );
+}
+
 function PaymentCard({ profile }: { profile: ProfileView }) {
   const invoice = profile.invoice;
   if (!invoice || invoice.status === "DIBATALKAN") {
+    if (!profile.passportDataComplete) {
+      return (
+        <Card testID="payment-card">
+          <StatusPill label="Belum dapat dilanjutkan" />
+          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Pilih paket & bayar</Text>
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+            Lengkapi data diri terlebih dahulu.
+          </Text>
+        </Card>
+      );
+    }
     return (
       <Card testID="payment-card">
         <StatusPill label="Langkah berikutnya" tone="primary" />
@@ -175,7 +268,7 @@ function PaymentCard({ profile }: { profile: ProfileView }) {
           <StatusPill label="Pembayaran lunas" tone="success" testID="payment-status" />
           <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>{heading}</Text>
           <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            Admin Hub akan mengaktifkan membership Anda.
+            Pembayaran diterima. Membership Anda sudah aktif.
           </Text>
           <Button testID="payment-open-invoice" label="Lihat tagihan" variant="secondary" onPress={() => router.push("/invoice")} />
         </Card>

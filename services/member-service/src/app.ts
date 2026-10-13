@@ -1,6 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  AssignCoachRequest,
+  CoachListResponse,
   CreateInvoiceRequest,
+  PassportDataRequest,
+  PassportPrintView,
   DecideScreeningRequest,
   InvoiceQueueQuery,
   InvoiceQueueResponse,
@@ -42,6 +46,7 @@ import {
 import { SERVICE, type MemberDeps } from "./services/data";
 import { submitAgreements } from "./services/agreements";
 import * as billing from "./services/invoices";
+import * as membership from "./services/membership";
 import * as catalogue from "./services/packages";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
@@ -66,6 +71,8 @@ const ProfileParam = z.object({ profileId: z.uuid() });
 const ScreeningParam = z.object({ screeningId: z.uuid() });
 const PackageParam = z.object({ packageId: z.uuid() });
 const InvoiceParam = z.object({ invoiceId: z.uuid() });
+const MembershipParam = z.object({ membershipId: z.uuid() });
+const PassportParam = z.object({ passportId: z.uuid() });
 const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
@@ -607,6 +614,97 @@ export const buildApp = (deps: MemberAppDeps) => {
           getPrincipal(c),
           c.req.valid("param").invoiceId,
           c.req.valid("json").reason,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/me/passport-data",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Address, communication preference and emergency contact for the Paspor Sehat (needed before choosing a package)",
+      request: jsonBody(PassportDataRequest),
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.savePassportData(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/coaches",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary: "Health Coaches of a hub, to assign to a membership",
+      request: { query: z.object({ hubId: z.uuid() }) },
+      responses: { 200: jsonContent(CoachListResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.listCoaches(
+          deps,
+          getPrincipal(c),
+          c.req.valid("query").hubId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/memberships/{membershipId}/coach",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      request: { params: MembershipParam, ...jsonBody(AssignCoachRequest) },
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.assignCoach(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").membershipId,
+          c.req.valid("json").coachUserId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/passports/{passportId}",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary: "Data for the printable Paspor Sehat",
+      request: { params: PassportParam },
+      responses: { 200: jsonContent(PassportPrintView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.passportForPrint(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").passportId,
         ),
         200,
       ),

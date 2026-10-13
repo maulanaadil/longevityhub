@@ -93,3 +93,17 @@ export const INVOICE_FILTERS = [
   { value: "MENUNGGU_PEMBAYARAN", label: "Menunggu pembayaran" },
   { value: "LUNAS", label: "Lunas" },
 ] as const;
+
+export const COMMUNICATION_PREFERENCE_LABEL = {
+  WHATSAPP: "WhatsApp",
+  TELEPON: "Telepon",
+  EMAIL: "Email",
+} as const;
+
+export const DIRECTIVE_LABEL = {
+  LANJUT_ASESMEN: "Lanjut asesmen metabolik",
+  LANJUT_DENGAN_MONITORING: "Lanjut dengan monitoring/pembatasan",
+  TUNDA: "Tunda/hentikan",
+  RUJUK: "Rujuk",
+  TINDAK_LANJUT: "Tindak lanjut",
+} as const;

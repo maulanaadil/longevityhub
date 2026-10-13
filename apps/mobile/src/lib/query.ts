@@ -26,4 +26,5 @@ export const keys = {
   invoices: ["invoices"] as const,
   invoiceQueue: (status: InvoiceStatus) => ["invoices", "queue", status] as const,
   invoiceDetail: (invoiceId: string) => ["invoices", "detail", invoiceId] as const,
+  coaches: (hubId: string) => ["coaches", hubId] as const,
 };

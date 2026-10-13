@@ -1,4 +1,4 @@
-import type { ProfileView } from "@repo/contracts";
+import type { MembershipView, ProfileView } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -6,13 +6,23 @@ import { Alert, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
-import { Card } from "@/components/card";
+import { Card, Row } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
-import { AgreementsSummary, Detail, ProfileSummary, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
+import {
+  AgreementsSummary,
+  Detail,
+  PassportDataSummary,
+  ProfileSummary,
+  RegistrationStatusPill,
+  ScreeningCard,
+} from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
+import { StatusPill } from "@/components/status-pill";
 import { useRegistrationDetail, useVerificationCache } from "@/hooks/use-verification";
 import { api } from "@/lib/api";
+import { formatDateTime, formatLocalDate } from "@/lib/format";
+import { MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
 
@@ -77,8 +87,15 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
                   </Text>
                 </View>
               </Card>
+              {profile.membership && (
+                <>
+                  <MembershipSummary membership={profile.membership} />
+                  <CoachCard profileId={profileId} membership={profile.membership} canAssign={isHubAdmin} />
+                </>
+              )}
               {profile.screening && <ScreeningCard screening={profile.screening} audience="staff" />}
               {profile.screening?.eligibility && <AgreementsSummary profile={profile} />}
+              <PassportDataSummary profile={profile} />
             </Animated.View>
           )}
 
@@ -109,5 +126,49 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
         </ScreenScroll>
       )}
     </View>
+  );
+}
+
+function MembershipSummary({ membership }: { membership: MembershipView }) {
+  return (
+    <Card title="Membership & Paspor Sehat" footer="Cetak Paspor Sehat dari dashboard admin." testID="membership-summary">
+      <StatusPill
+        label={MEMBERSHIP_STATUS_LABEL[membership.status]}
+        tone={MEMBERSHIP_STATUS_TONE[membership.status]}
+        testID="membership-status"
+      />
+      <Row label="Paket" value={membership.packageName} />
+      <Row label="Periode" value={PERIOD_LABEL[membership.period]} />
+      <Row label="Mulai" value={formatLocalDate(membership.startDate)} />
+      <Row label="Berakhir" value={formatLocalDate(membership.endDate)} />
+      <Row label="Nomor Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
+      <Row label="Diterbitkan" value={formatDateTime(membership.issuedAt)} />
+    </Card>
+  );
+}
+
+function CoachCard({
+  profileId,
+  membership,
+  canAssign,
+}: {
+  profileId: string;
+  membership: MembershipView;
+  canAssign: boolean;
+}) {
+  return (
+    <Card title="Health Coach" testID="coach-card">
+      <Text testID="coach-name" style={{ color: membership.coach ? colors.label : colors.secondaryLabel, fontSize: 17 }}>
+        {membership.coach?.name ?? "Belum ditentukan"}
+      </Text>
+      {canAssign && (
+        <Button
+          testID="coach-open"
+          label={membership.coach ? "Ganti Health Coach" : "Pilih Health Coach"}
+          variant={membership.coach ? "secondary" : "primary"}
+          onPress={() => router.push({ pathname: "/coach/[profileId]", params: { profileId } })}
+        />
+      )}
+    </Card>
   );
 }

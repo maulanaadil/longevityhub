@@ -4,9 +4,10 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Card, Row } from "@/components/card";
 import { StatusPill } from "@/components/status-pill";
-import { ageFrom, formatBirthDate, formatDate, formatDateTime, formatDueDate } from "@/lib/format";
+import { ageFrom, formatLocalDate, formatDate, formatDateTime, formatDueDate } from "@/lib/format";
 import { Button } from "@/components/button";
 import {
+  COMMUNICATION_PREFERENCE_LABEL,
   DIRECTIVE_LABEL,
   ELIGIBILITY_LABEL,
   ELIGIBILITY_TONE,
@@ -28,7 +29,7 @@ export function ProfileSummary({ profile, title = "Data pendaftar" }: { profile:
   return (
     <Card title={title} testID="profile-summary">
       <Row label="Nama lengkap" value={profile.fullName} testID="profile-name" />
-      <Row label="Tanggal lahir" value={`${formatBirthDate(profile.birthDate)} (${ageFrom(profile.birthDate)} th)`} />
+      <Row label="Tanggal lahir" value={`${formatLocalDate(profile.birthDate)} (${ageFrom(profile.birthDate)} th)`} />
       <Row label="Jenis kelamin" value={SEX_LABEL[profile.sex]} />
       <Row label="Telepon" value={profile.phone} />
       <Row label="Hub" value={profile.hubName} />
@@ -220,6 +221,28 @@ export function AgreementsSummary({ profile }: { profile: Pick<ProfileView, "agr
         );
       })}
       {question && <Detail label="Pertanyaan dari member" value={question} />}
+    </Card>
+  );
+}
+
+type PassportData = Pick<ProfileView, "address" | "communicationPreference" | "emergencyContact">;
+
+export function PassportDataSummary({ profile, footer }: { profile: PassportData; footer?: string }) {
+  if (!profile.address && !profile.emergencyContact) return null;
+  const contact = profile.emergencyContact;
+  return (
+    <Card title="Data diri & kontak darurat" footer={footer} testID="passport-data-summary">
+      <Detail label="Alamat" value={profile.address ?? "–"} />
+      <Row
+        label="Preferensi komunikasi"
+        value={profile.communicationPreference && COMMUNICATION_PREFERENCE_LABEL[profile.communicationPreference]}
+      />
+      {contact && (
+        <>
+          <Row label="Kontak darurat" value={`${contact.name} (${contact.relationship})`} />
+          <Row label="Nomor HP kontak darurat" value={contact.phone} />
+        </>
+      )}
     </Card>
   );
 }

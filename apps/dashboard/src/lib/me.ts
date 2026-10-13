@@ -6,7 +6,8 @@ import { staffApi } from "@/lib/gateway";
 
 export const getMe = cache(() => staffApi<MeResponse>("/v1/users/me"));
 
-export const hasRole = (me: MeResponse, ...roles: Role[]) => me.roles.some((r) => roles.includes(r));
+export const hasRole = (me: MeResponse, ...roles: Role[]) =>
+  me.roles.some((r) => roles.includes(r));
 
 /** Pages and actions check roles themselves; hiding a menu item is not access control (X-R01). */
 export async function requireRole(...roles: Role[]) {
@@ -15,5 +16,9 @@ export async function requireRole(...roles: Role[]) {
   return me;
 }
 
-export const VERIFIER_ROLES: Role[] = ["ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT"];
+export const VERIFIER_ROLES: Role[] = [
+  "ADMIN_CRM",
+  "HUB_LEAD",
+  "SUPER_ADMIN_IT",
+];
 export const PACKAGE_ADMIN_ROLES: Role[] = ["SUPER_ADMIN_IT"];

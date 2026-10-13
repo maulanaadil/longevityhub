@@ -1,8 +1,10 @@
 import type {
   BillingPeriod,
+  CommunicationPreference,
   Eligibility,
   HealthStatus,
   InvoiceStatus,
+  MembershipStatus,
   ProofStatus,
   RedFlag,
   RegistrationStatus,
@@ -148,4 +150,24 @@ export const PROOF_STATUS_TONE: Record<ProofStatus, Tone> = {
   MENUNGGU_VERIFIKASI: "primary",
   DITERIMA: "success",
   DITOLAK: "danger",
+};
+
+export const COMMUNICATION_PREFERENCE_LABEL: Record<CommunicationPreference, string> = {
+  WHATSAPP: "WhatsApp",
+  TELEPON: "Telepon",
+  EMAIL: "Email",
+};
+
+export const COMMUNICATION_PREFERENCE_OPTIONS = (
+  Object.keys(COMMUNICATION_PREFERENCE_LABEL) as CommunicationPreference[]
+).map((value) => ({ value, label: COMMUNICATION_PREFERENCE_LABEL[value] }));
+
+export const MEMBERSHIP_STATUS_LABEL: Record<MembershipStatus, string> = {
+  AKTIF: "Aktif",
+  BERAKHIR: "Berakhir",
+};
+
+export const MEMBERSHIP_STATUS_TONE: Record<MembershipStatus, Tone> = {
+  AKTIF: "success",
+  BERAKHIR: "neutral",
 };

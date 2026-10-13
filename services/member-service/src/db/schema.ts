@@ -48,6 +48,11 @@ export const proofStatusEnum = pgEnum("status_bukti", [
   "DITERIMA",
   "DITOLAK",
 ]);
+export const communicationPreferenceEnum = pgEnum("preferensi_komunikasi", [
+  "WHATSAPP",
+  "TELEPON",
+  "EMAIL",
+]);
 export const billingPeriodEnum = pgEnum("periode_tagihan", [
   "BULANAN",
   "TAHUNAN",
@@ -99,6 +104,13 @@ export const profiles = pgTable(
     verifiedAt: tstz("diverifikasi_pada"),
     verifiedBy: uuid("diverifikasi_oleh"),
     rejectionReason: text("alasan_penolakan"),
+    address: text("alamat"),
+    communicationPreference: communicationPreferenceEnum(
+      "preferensi_komunikasi",
+    ),
+    emergencyContactName: text("kontak_darurat_nama"),
+    emergencyContactRelationship: text("kontak_darurat_hubungan"),
+    emergencyContactPhone: text("kontak_darurat_telepon"),
     ...timestamps(),
   },
   (t) => [
@@ -261,4 +273,51 @@ export const paymentProofs = pgTable(
     createdAt: tstz("dibuat_pada").notNull().defaultNow(),
   },
   (t) => [index("bukti_pembayaran_tagihan_idx").on(t.invoiceId)],
+);
+
+/** Membership period opened automatically when the invoice is paid (SOP Registrasi langkah 10). */
+export const memberships = pgTable(
+  "periode_membership",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    invoiceId: uuid("tagihan_id")
+      .notNull()
+      .references(() => invoices.id),
+    packageId: uuid("paket_id").notNull(),
+    packageName: text("nama_paket").notNull(),
+    period: billingPeriodEnum("periode").notNull(),
+    startDate: date("mulai", { mode: "string" }).notNull(),
+    endDate: date("berakhir", { mode: "string" }).notNull(),
+    coachUserId: uuid("coach_user_id"),
+    coachName: text("coach_nama"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("periode_membership_tagihan_uq").on(t.invoiceId),
+    index("periode_membership_profil_idx").on(t.profileId, t.startDate),
+  ],
+);
+
+/** Paspor Sehat issued with each membership period. */
+export const passports = pgTable(
+  "paspor_sehat",
+  {
+    id: id(),
+    passportNumber: text("nomor_paspor").notNull(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    issuedAt: tstz("diterbitkan_pada").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("paspor_sehat_nomor_uq").on(t.passportNumber),
+    uniqueIndex("paspor_sehat_membership_uq").on(t.membershipId),
+  ],
 );

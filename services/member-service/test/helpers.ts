@@ -17,6 +17,24 @@ export const setupMember = async () => {
   const { db, close } = createDb(inject("databaseUrl"), { max: 5 });
   const keys = await createTestKeys();
   const storage = memoryDriver();
+  const coaches: {
+    userId: string;
+    name: string;
+    email: string;
+    hubId: string;
+  }[] = [];
+  const identity = {
+    baseUrl: "http://identity",
+    client: async <T>(url: string): Promise<T> => {
+      const u = new URL(url);
+      if (u.pathname === "/internal/staff")
+        return {
+          items: coaches.filter((c) => c.hubId === u.searchParams.get("hubId")),
+        } as T;
+      if (u.pathname === "/internal/hubs") return { items: [] } as T;
+      return { phone: null } as T;
+    },
+  };
   const deps = {
     db,
     logger: createLogger({ service: "member-test", level: "silent" }),
@@ -30,7 +48,7 @@ export const setupMember = async () => {
       note: "Transfer sesuai total",
     },
     storage: storage.driver,
-    identity: null,
+    identity,
     verifier: createJwtVerifier({
       issuer: TEST_ISSUER,
       audience: TEST_AUDIENCE,
@@ -44,8 +62,9 @@ export const setupMember = async () => {
   const hubB = randomUUID();
 
   const reset = async () => {
+    coaches.length = 0;
     await db.execute(
-      sql`truncate table bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -130,6 +149,7 @@ export const setupMember = async () => {
     staff,
     register,
     storage,
+    coaches,
     hubA,
     hubB,
     deps,

@@ -1,9 +1,11 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import {
   agreementsComplete,
+  type ErrorCode,
   eligibilityOf,
   type AgreementRecordView,
   type InvoiceView,
+  type MembershipView,
   type PaymentInstructions,
   type ProfileView,
   type ScreeningView,
@@ -11,6 +13,7 @@ import {
 import {
   AppError,
   hubScope,
+  localDate,
   uuidv7,
   type ActionContext,
   type BusinessCalendar,
@@ -26,6 +29,8 @@ import {
   auditLog,
   hubRefs,
   invoices,
+  memberships,
+  passports,
   paymentProofs,
   profiles,
   screenings,
@@ -67,8 +72,7 @@ export const getProfile = async (
 export const assertSameHub = (
   actor: Principal,
   hubId: string,
-  notFound:
-    "REGISTRATION_NOT_FOUND" | "SCREENING_NOT_FOUND" | "INVOICE_NOT_FOUND",
+  notFound: Extract<ErrorCode, `${string}_NOT_FOUND`>,
 ) => {
   const scope = hubScope(actor);
   if (scope && !scope.includes(hubId)) throw new AppError(notFound);
@@ -173,6 +177,41 @@ const currentInvoice = async (db: DbOrTx, profileId: string) => {
   return inv ? loadInvoiceView(db, inv) : null;
 };
 
+export const membershipView = (
+  m: typeof memberships.$inferSelect,
+  passport: typeof passports.$inferSelect,
+  timezone: string,
+): MembershipView => ({
+  membershipId: m.id,
+  status: localDate(new Date(), timezone) <= m.endDate ? "AKTIF" : "BERAKHIR",
+  packageName: m.packageName,
+  period: m.period,
+  startDate: m.startDate,
+  endDate: m.endDate,
+  coach:
+    m.coachUserId && m.coachName
+      ? { userId: m.coachUserId, name: m.coachName }
+      : null,
+  passportId: passport.id,
+  passportNumber: passport.passportNumber,
+  issuedAt: passport.issuedAt.toISOString(),
+});
+
+const currentMembership = async (
+  db: DbOrTx,
+  profileId: string,
+  timezone: string,
+) => {
+  const [row] = await db
+    .select({ m: memberships, passport: passports })
+    .from(memberships)
+    .innerJoin(passports, eq(passports.membershipId, memberships.id))
+    .where(eq(memberships.profileId, profileId))
+    .orderBy(desc(memberships.startDate), desc(memberships.createdAt))
+    .limit(1);
+  return row ? membershipView(row.m, row.passport, timezone) : null;
+};
+
 /** Latest decision per document type; older rows stay as history. */
 export const latestAgreements = async (
   db: DbOrTx,
@@ -192,6 +231,15 @@ export const latestAgreements = async (
     decidedAt: r.decidedAt.toISOString(),
   }));
 };
+
+export const passportDataComplete = (p: ProfileRow) =>
+  !!(
+    p.address &&
+    p.communicationPreference &&
+    p.emergencyContactName &&
+    p.emergencyContactRelationship &&
+    p.emergencyContactPhone
+  );
 
 export const profileView = async (
   db: DbOrTx,
@@ -221,6 +269,24 @@ export const profileView = async (
     agreements: records,
     agreementsComplete: agreementsComplete(records),
     invoice: await currentInvoice(db, p.id),
+    address: p.address,
+    communicationPreference: p.communicationPreference,
+    emergencyContact:
+      p.emergencyContactName &&
+      p.emergencyContactRelationship &&
+      p.emergencyContactPhone
+        ? {
+            name: p.emergencyContactName,
+            relationship: p.emergencyContactRelationship,
+            phone: p.emergencyContactPhone,
+          }
+        : null,
+    passportDataComplete: passportDataComplete(p),
+    membership: await currentMembership(
+      db,
+      p.id,
+      hub?.timezone ?? "Asia/Jakarta",
+    ),
   };
 };
 
