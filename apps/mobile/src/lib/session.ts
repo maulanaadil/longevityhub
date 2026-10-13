@@ -94,7 +94,6 @@ export const useRole = () => {
     isStaff: !!user && staff && !mfaPending,
     mfaPending: !!user && staff && mfaPending,
     isHubLead,
-    isVerifier: isHubLead || roles.includes("ADMIN_CRM"),
     isDoctor: roles.includes("DOKTER"),
     canViewScreenings: isHubLead || roles.includes("DOKTER"),
     user,

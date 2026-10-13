@@ -17,13 +17,18 @@ Each step below is one small, shippable change: backend + app/dashboard + tests,
 
 ## Steps
 
-| #     | SOP step                           | Change                                                                                                                                                                        | Where               |
-| ----- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| **A** | 4–5 Skrining awal, kelayakan       | Member fills the initial health form (keluhan/tujuan, riwayat, obat/suplemen/alergi, keterbatasan aktivitas, tanda bahaya). Doctor fills the result form with H/K/M + arahan. | app, member-service |
-| B     | 2 Verifikasi identitas → dashboard | Next.js dashboard with staff sign-in (TOTP); verification queue moves there; Verifikasi tab removed from the app.                                                             | dashboard           |
-| C     | 6 Pilih layanan (catalogue)        | Tables `paket` + `harga_paket` (BULANAN / TAHUNAN, harga, diskon). Dashboard CRUD for `SUPER_ADMIN_IT`; member browses packages in the app.                                   | dashboard, app      |
-| D     | 7–8 Ketentuan & persetujuan        | Hak & kewajiban acknowledgement form (9 butir) and consents in the app → `persetujuan_member`.                                                                                | app                 |
-| E     | 9 Verifikasi pembayaran            | Member picks package + period → `tagihan` (invoice); uploads proof; admin verifies or rejects in the dashboard.                                                               | app, dashboard      |
-| F     | 10 Aktifkan profil + Paspor        | Admin activates (start/end date) and issues the **Paspor Sehat** (nomor paspor, periode, health coach, status keselamatan) with a printable view.                             | dashboard           |
-| G     | 11 Jadwalkan baseline              | `jadwal` per member (baseline, week 6, week 12, onboarding) by coach/admin, SLA ≤ 3 hari kerja.                                                                               | app, dashboard      |
-| H     | 12 Onboarding                      | Member onboarding screens after activation (coach, bantuan, tata tertib, tracking, jadwal, pengaduan) with completion recorded.                                               | app                 |
+| #    | SOP step                           | Change                                                                                                                                                                        | Where               |
+| ---- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| A ✅ | 4–5 Skrining awal, kelayakan       | Member fills the initial health form (keluhan/tujuan, riwayat, obat/suplemen/alergi, keterbatasan aktivitas, tanda bahaya). Doctor fills the result form with H/K/M + arahan. | app, member-service |
+| B ✅ | 2 Verifikasi identitas → dashboard | Next.js dashboard with staff sign-in (TOTP); verification queue moves there; Verifikasi tab removed from the app.                                                             | dashboard           |
+| C    | 6 Pilih layanan (catalogue)        | Tables `paket` + `harga_paket` (BULANAN / TAHUNAN, harga, diskon). Dashboard CRUD for `SUPER_ADMIN_IT`; member browses packages in the app.                                   | dashboard, app      |
+| D    | 7–8 Ketentuan & persetujuan        | Hak & kewajiban acknowledgement form (9 butir) and consents in the app → `persetujuan_member`.                                                                                | app                 |
+| E    | 9 Verifikasi pembayaran            | Member picks package + period → `tagihan` (invoice); uploads proof; admin verifies or rejects in the dashboard.                                                               | app, dashboard      |
+| F    | 10 Aktifkan profil + Paspor        | Admin activates (start/end date) and issues the **Paspor Sehat** (nomor paspor, periode, health coach, status keselamatan) with a printable view.                             | dashboard           |
+| G    | 11 Jadwalkan baseline              | `jadwal` per member (baseline, week 6, week 12, onboarding) by coach/admin, SLA ≤ 3 hari kerja.                                                                               | app, dashboard      |
+| H    | 12 Onboarding                      | Member onboarding screens after activation (coach, bantuan, tata tertib, tracking, jadwal, pengaduan) with completion recorded.                                               | app                 |
+
+## Status
+
+- **A — done (13 Oct 2026).** `PUT /v1/me/screening/health-info` (member) and the Form Hasil Skrining on `POST /v1/screenings/{id}/decision`; `409 HEALTH_INFO_REQUIRED` until the member has sent the health info.
+- **B — done (13 Oct 2026).** `apps/dashboard` (Next.js 16, port 3000): sign-in with email + password + TOTP (tokens in httpOnly cookies, refreshed by `src/proxy.ts`), verification queue and detail (Verifikasi / Tolak). Only `ADMIN_CRM`, `HUB_LEAD`, `SUPER_ADMIN_IT` may enter. Admin CRM no longer receives clinical notes (health info, examination, assessment, directive notes); it sees screening status, eligibility and whether the health info was sent.

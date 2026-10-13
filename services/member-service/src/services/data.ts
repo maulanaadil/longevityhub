@@ -6,6 +6,7 @@ import {
 } from "@repo/contracts";
 import {
   AppError,
+  hasAnyRole,
   hubScope,
   uuidv7,
   type ActionContext,
@@ -62,6 +63,7 @@ export const screeningView = (s: ScreeningRow): ScreeningView => ({
   status: s.status,
   dueAt: s.dueAt.toISOString(),
   overdue: s.status === "MENUNGGU_SKRINING" && s.dueAt.getTime() < Date.now(),
+  healthInfoSubmitted: !!s.healthInfoSubmittedAt,
   healthInfo: s.healthInfoSubmittedAt
     ? {
         complaintsGoals: s.complaintsGoals ?? "",
@@ -113,6 +115,24 @@ export const profileView = async (
     screening: screening ? screeningView(screening) : null,
   };
 };
+
+/** Clinical details stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); admins see status only. */
+export const canSeeClinicalNotes = (actor: Principal) =>
+  hasAnyRole(actor, ["DOKTER", "HUB_LEAD"]);
+
+export const withoutClinicalNotes = (view: ProfileView): ProfileView =>
+  view.screening
+    ? {
+        ...view,
+        screening: {
+          ...view.screening,
+          healthInfo: null,
+          examination: null,
+          clinicalAssessment: null,
+          directiveNotes: null,
+        },
+      }
+    : view;
 
 export const cursorOffset = (cursor: string | undefined) =>
   cursor ? Number.parseInt(cursor, 10) || 0 : 0;

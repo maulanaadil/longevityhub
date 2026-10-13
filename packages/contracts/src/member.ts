@@ -38,6 +38,7 @@ export const ScreeningView = z.object({
   status: ScreeningStatus,
   dueAt: z.string(),
   overdue: z.boolean(),
+  healthInfoSubmitted: z.boolean(),
   healthInfo: HealthInfoView.nullable(),
   examination: z.string().nullable(),
   clinicalAssessment: z.string().nullable(),
