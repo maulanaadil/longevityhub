@@ -45,4 +45,5 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 
 - Data and user-facing text in Bahasa Indonesia; code, API keys, event names and logs in English (`docs/architecture/cross-cutting.md` §7). Add every new table/column/status to `docs/architecture/glossary.md`.
 - Schema change → `bun run db:generate` and commit the migration.
+- Run the apps as local bun processes (`bun run dev`, or the Conductor run scripts in `.conductor/settings.toml`); Docker only provides infrastructure (`docker compose up -d postgres gcs`). Do not build or run service containers for local work: the `Dockerfile` is for deployment.
 - Before finishing: `bun run lint && bun run check-types && bun run test`.
