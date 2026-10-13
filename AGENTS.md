@@ -28,6 +28,19 @@ Write code that explains itself through names, types and small functions. **Do n
 - Keep any comment to one or two lines; prefer renaming or extracting a function over explaining code.
 - When editing existing code, remove comments made stale by your change; do not add new ones to code you did not change.
 
+## Commits and pull requests
+
+Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) for every commit message and pull-request title.
+
+- Format: `<type>(<scope>): <description>`, then a blank line, an optional body, a blank line and optional footers.
+- `type` is one of `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+- `scope` is the domain area or workspace touched, lowercase: e.g. `registration`, `screening`, `payments`, `membership`, `schedules`, `onboarding`, `identity`, `gateway`, `dashboard`, `mobile`, `contracts`, `agents`. Omit it when the change has no single area.
+- `description`: imperative, lowercase, no trailing period, at most 72 characters for the whole header (`add invoices`, not `Added invoices.`).
+- Body: explain what and why, wrapped at 72 characters; reference the SOP step or requirement ID when there is one (e.g. `SOP Registrasi langkah 9`, `M2-R01`).
+- Breaking changes: add `!` after the type/scope (`feat(contracts)!: …`) and a `BREAKING CHANGE: <what changed>` footer.
+- Footers such as `Co-Authored-By:` go after the body, separated by a blank line.
+- One logical change per commit; do not mix a feature with unrelated refactors.
+
 ## Conventions
 
 - Data and user-facing text in Bahasa Indonesia; code, API keys, event names and logs in English (`docs/architecture/cross-cutting.md` §7). Add every new table/column/status to `docs/architecture/glossary.md`.
