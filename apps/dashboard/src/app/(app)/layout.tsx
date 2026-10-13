@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         {allowed && (
           <nav className="flex flex-col gap-1">
             {hasRole(me, ...VERIFIER_ROLES) && <NavLink href="/verifications">Verifikasi member</NavLink>}
+            {hasRole(me, ...VERIFIER_ROLES) && <NavLink href="/payments">Pembayaran</NavLink>}
             {hasRole(me, ...PACKAGE_ADMIN_ROLES) && <NavLink href="/packages">Paket & harga</NavLink>}
           </nav>
         )}

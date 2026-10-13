@@ -43,6 +43,13 @@
         }
       ],
       "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "LongevityHub memerlukan akses foto untuk mengunggah bukti pembayaran Anda.",
+          "cameraPermission": "LongevityHub memerlukan kamera untuk memotret bukti pembayaran Anda."
+        }
+      ],
       "expo-secure-store"
     ],
     "experiments": {

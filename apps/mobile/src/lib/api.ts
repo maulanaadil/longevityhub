@@ -105,3 +105,9 @@ export const api = {
   public: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: body === undefined ? "GET" : "POST", body, auth: false }),
 };
+
+/** Local fake-gcs URLs say `localhost`; on a physical device that host is the dev machine. */
+export const reachableUploadUrl = (url: string) => {
+  const apiHost = new URL(API_URL).hostname;
+  return url.replace("//localhost:", `//${apiHost}:`);
+};

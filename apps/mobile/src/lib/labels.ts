@@ -2,6 +2,8 @@ import type {
   BillingPeriod,
   Eligibility,
   HealthStatus,
+  InvoiceStatus,
+  ProofStatus,
   RedFlag,
   RegistrationStatus,
   Role,
@@ -115,3 +117,35 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const PERIOD_LABEL: Record<BillingPeriod, string> = { BULANAN: "Bulanan", TAHUNAN: "Tahunan" };
 export const PER_PERIOD: Record<BillingPeriod, string> = { BULANAN: "/bulan", TAHUNAN: "/tahun" };
+
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
+  MENUNGGU_PEMBAYARAN: "Menunggu pembayaran",
+  MENUNGGU_VERIFIKASI: "Menunggu verifikasi",
+  LUNAS: "Lunas",
+  DIBATALKAN: "Dibatalkan",
+};
+
+export const INVOICE_STATUS_TONE: Record<InvoiceStatus, Tone> = {
+  MENUNGGU_PEMBAYARAN: "warning",
+  MENUNGGU_VERIFIKASI: "primary",
+  LUNAS: "success",
+  DIBATALKAN: "neutral",
+};
+
+export const INVOICE_FILTERS: { value: InvoiceStatus; label: string }[] = [
+  { value: "MENUNGGU_VERIFIKASI", label: "Verifikasi" },
+  { value: "MENUNGGU_PEMBAYARAN", label: "Belum bayar" },
+  { value: "LUNAS", label: "Lunas" },
+];
+
+export const PROOF_STATUS_LABEL: Record<ProofStatus, string> = {
+  MENUNGGU_VERIFIKASI: "Sedang diperiksa",
+  DITERIMA: "Diterima",
+  DITOLAK: "Ditolak",
+};
+
+export const PROOF_STATUS_TONE: Record<ProofStatus, Tone> = {
+  MENUNGGU_VERIFIKASI: "primary",
+  DITERIMA: "success",
+  DITOLAK: "danger",
+};

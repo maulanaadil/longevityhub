@@ -1,4 +1,10 @@
-import type { Eligibility, HealthStatus, RegistrationStatus, Role, Sex } from "@repo/contracts";
+import type {
+  Eligibility,
+  HealthStatus,
+  RegistrationStatus,
+  Role,
+  Sex,
+} from "@repo/contracts";
 
 import type { Tone } from "@/components/ui";
 
@@ -20,7 +26,10 @@ export const STATUS_FILTERS: { value: RegistrationStatus; label: string }[] = [
   { value: "DITOLAK", label: "Ditolak" },
 ];
 
-export const SEX_LABEL: Record<Sex, string> = { PEREMPUAN: "Perempuan", LAKI_LAKI: "Laki-laki" };
+export const SEX_LABEL: Record<Sex, string> = {
+  PEREMPUAN: "Perempuan",
+  LAKI_LAKI: "Laki-laki",
+};
 
 export const HEALTH_STATUS_LABEL: Record<HealthStatus, string> = {
   HIJAU: "Hijau — Sehat",
@@ -28,7 +37,11 @@ export const HEALTH_STATUS_LABEL: Record<HealthStatus, string> = {
   MERAH: "Merah — Sakit",
 };
 
-export const HEALTH_STATUS_TONE: Record<HealthStatus, Tone> = { HIJAU: "success", KUNING: "warning", MERAH: "danger" };
+export const HEALTH_STATUS_TONE: Record<HealthStatus, Tone> = {
+  HIJAU: "success",
+  KUNING: "warning",
+  MERAH: "danger",
+};
 
 export const ELIGIBILITY_LABEL: Record<Eligibility, string> = {
   LAYAK: "Layak",
@@ -48,3 +61,35 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export const PERIOD_LABEL = { BULANAN: "Bulanan", TAHUNAN: "Tahunan" } as const;
+
+export const INVOICE_STATUS_LABEL = {
+  MENUNGGU_PEMBAYARAN: "Menunggu pembayaran",
+  MENUNGGU_VERIFIKASI: "Menunggu verifikasi",
+  LUNAS: "Lunas",
+  DIBATALKAN: "Dibatalkan",
+} as const;
+
+export const INVOICE_STATUS_TONE = {
+  MENUNGGU_PEMBAYARAN: "neutral",
+  MENUNGGU_VERIFIKASI: "primary",
+  LUNAS: "success",
+  DIBATALKAN: "neutral",
+} as const;
+
+export const PROOF_STATUS_LABEL = {
+  MENUNGGU_VERIFIKASI: "Sedang diperiksa",
+  DITERIMA: "Diterima",
+  DITOLAK: "Ditolak",
+} as const;
+
+export const PROOF_STATUS_TONE = {
+  MENUNGGU_VERIFIKASI: "primary",
+  DITERIMA: "success",
+  DITOLAK: "danger",
+} as const;
+
+export const INVOICE_FILTERS = [
+  { value: "MENUNGGU_VERIFIKASI", label: "Menunggu verifikasi" },
+  { value: "MENUNGGU_PEMBAYARAN", label: "Menunggu pembayaran" },
+  { value: "LUNAS", label: "Lunas" },
+] as const;

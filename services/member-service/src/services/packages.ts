@@ -7,7 +7,7 @@ import {
   type DbOrTx,
 } from "@repo/service-kit";
 import type { z } from "zod";
-import { packagePrices, packages } from "../db/schema";
+import { invoices, packagePrices, packages } from "../db/schema";
 import { recordAudit, type MemberDeps } from "./data";
 
 type PackageData = z.output<typeof PackageInput>;
@@ -160,6 +160,15 @@ export const deletePackage = async (
 ) =>
   withTransaction(deps.db, async (tx) => {
     const row = await getRow(tx, packageId);
+    const [used] = await tx
+      .select({ id: invoices.id })
+      .from(invoices)
+      .where(eq(invoices.packageId, packageId))
+      .limit(1);
+    if (used)
+      throw new AppError("CONFLICT", {
+        detail: "Paket sudah dipakai pada tagihan; nonaktifkan saja.",
+      });
     await tx.delete(packages).where(eq(packages.id, packageId));
     await recordAudit(tx, ctx, {
       action: "package.deleted",

@@ -13,12 +13,16 @@ import {
   formatDate,
   formatDateTime,
   formatDueDate,
+  formatRupiah,
 } from "@/lib/format";
 import { GatewayError, staffApi } from "@/lib/gateway";
 import {
   ELIGIBILITY_LABEL,
   HEALTH_STATUS_LABEL,
   HEALTH_STATUS_TONE,
+  INVOICE_STATUS_LABEL,
+  INVOICE_STATUS_TONE,
+  PERIOD_LABEL,
   SEX_LABEL,
   STATUS_LABEL,
   STATUS_TONE,
@@ -138,6 +142,35 @@ export default async function VerificationDetail({
               </dl>
             </Card>
           )}
+          {profile.invoice && (
+            <Card title="Tagihan">
+              <dl>
+                <Field
+                  label="Status"
+                  value={
+                    <Badge tone={INVOICE_STATUS_TONE[profile.invoice.status]}>
+                      {INVOICE_STATUS_LABEL[profile.invoice.status]}
+                    </Badge>
+                  }
+                />
+                <Field
+                  label="Paket"
+                  value={`${profile.invoice.packageName} · ${PERIOD_LABEL[profile.invoice.period]}`}
+                />
+                <Field
+                  label="Total"
+                  value={formatRupiah(profile.invoice.total)}
+                />
+              </dl>
+              <Link
+                href={`/payments/${profile.invoice.invoiceId}`}
+                className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+              >
+                Buka tagihan {profile.invoice.invoiceNumber}
+              </Link>
+            </Card>
+          )}
+
           {screening?.eligibility && (
             <Card title="Ketentuan & persetujuan">
               <dl>

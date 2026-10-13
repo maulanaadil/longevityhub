@@ -4,5 +4,6 @@ export * from "./enums";
 export * from "./errors";
 export * from "./events";
 export * from "./identity";
+export * from "./invoices";
 export * from "./member";
 export * from "./packages";

@@ -9,8 +9,10 @@ import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/component
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
+import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { firstName, formatDate } from "@/lib/format";
+import { firstName, formatDate, formatDueDate, formatRupiah } from "@/lib/format";
+import { INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
 
@@ -39,9 +41,8 @@ export function MemberHome() {
           onFillHealthInfo={() => router.push("/health-info")}
         />
       )}
-      {(profile.screening?.eligibility === "LAYAK" || profile.screening?.eligibility === "LAYAK_BERSYARAT") && (
-        <AgreementsCard profile={profile} />
-      )}
+      {isEligible(profile) && <AgreementsCard profile={profile} />}
+      {isEligible(profile) && profile.agreementsComplete && <PaymentCard profile={profile} />}
     </ScreenScroll>
   );
 }
@@ -97,7 +98,7 @@ function AgreementsCard({ profile }: { profile: ProfileView }) {
           Ketentuan sudah Anda setujui
         </Text>
         <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Disetujui {formatDate(latest)}. Langkah berikutnya: memilih paket dan pembayaran.
+          Disetujui {formatDate(latest)}.
         </Text>
       </Card>
     );
@@ -114,6 +115,72 @@ function AgreementsCard({ profile }: { profile: ProfileView }) {
       <Button testID="agreements-open" label="Baca dan setujui" onPress={() => router.push("/agreements")} />
     </Card>
   );
+}
+
+function PaymentCard({ profile }: { profile: ProfileView }) {
+  const invoice = profile.invoice;
+  if (!invoice || invoice.status === "DIBATALKAN") {
+    return (
+      <Card testID="payment-card">
+        <StatusPill label="Langkah berikutnya" tone="primary" />
+        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Pilih paket & bayar</Text>
+        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Pilih paket dan periode, lalu transfer sesuai tagihan dan unggah bukti pembayaran.
+        </Text>
+        <Button testID="payment-choose-package" label="Pilih paket" onPress={() => router.push("/packages")} />
+      </Card>
+    );
+  }
+
+  const heading = `${invoice.packageName} · ${PERIOD_LABEL[invoice.period]}`;
+  switch (invoice.status) {
+    case "MENUNGGU_PEMBAYARAN": {
+      const rejected = invoice.proofs[0]?.status === "DITOLAK";
+      return (
+        <Card testID="payment-card">
+          <StatusPill
+            label={rejected ? "Bukti ditolak" : INVOICE_STATUS_LABEL[invoice.status]}
+            tone={rejected ? "danger" : INVOICE_STATUS_TONE[invoice.status]}
+            testID="payment-status"
+          />
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>{heading}</Text>
+          <Text style={{ color: colors.label, fontSize: 30, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+            {formatRupiah(invoice.total)}
+          </Text>
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+            {rejected
+              ? "Bukti pembayaran sebelumnya ditolak admin Hub. Unggah ulang bukti yang sesuai."
+              : "Transfer sesuai total tagihan, lalu unggah bukti transfer."}
+          </Text>
+          <Button testID="payment-open-invoice" label="Bayar & unggah bukti" onPress={() => router.push("/invoice")} />
+        </Card>
+      );
+    }
+    case "MENUNGGU_VERIFIKASI":
+      return (
+        <Card testID="payment-card">
+          <StatusPill label={INVOICE_STATUS_LABEL[invoice.status]} tone={INVOICE_STATUS_TONE[invoice.status]} testID="payment-status" />
+          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
+            Bukti pembayaran sedang diperiksa
+          </Text>
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+            {`${heading}. Admin Hub memeriksa maks. 1 hari kerja, tenggat ${formatDueDate(invoice.verificationDueAt)}.`}
+          </Text>
+          <Button testID="payment-open-invoice" label="Lihat tagihan" variant="secondary" onPress={() => router.push("/invoice")} />
+        </Card>
+      );
+    case "LUNAS":
+      return (
+        <Card testID="payment-card">
+          <StatusPill label="Pembayaran lunas" tone="success" testID="payment-status" />
+          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>{heading}</Text>
+          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+            Admin Hub akan mengaktifkan membership Anda.
+          </Text>
+          <Button testID="payment-open-invoice" label="Lihat tagihan" variant="secondary" onPress={() => router.push("/invoice")} />
+        </Card>
+      );
+  }
 }
 
 function NextStep({ index, title, active }: { index: number; title: string; active?: boolean }) {

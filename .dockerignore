@@ -5,3 +5,4 @@
 .context
 .git
 coverage
+docker/gcs-data

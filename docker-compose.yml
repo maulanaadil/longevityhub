@@ -18,6 +18,24 @@ services:
       timeout: 3s
       retries: 30
 
+  gcs:
+    image: fsouza/fake-gcs-server:1.52
+    command:
+      [
+        "-scheme",
+        "http",
+        "-port",
+        "4443",
+        "-public-host",
+        "localhost:4443",
+        "-data",
+        "/data",
+      ]
+    ports:
+      - "4443:4443"
+    volumes:
+      - ./docker/gcs-data:/data
+
   # Optional: run with `docker compose --profile pubsub up` and set EVENT_TRANSPORT=pubsub
   # (topics/subscriptions: `PUBSUB_EMULATOR_HOST=localhost:8085 bun run --cwd packages/events dev:pubsub`).
   pubsub:

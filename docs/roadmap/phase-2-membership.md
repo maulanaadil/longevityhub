@@ -36,4 +36,6 @@ Each step below is one small, shippable change: backend + app/dashboard + tests,
 
 - **D — done (13 Oct 2026).** `persetujuan_member` (append-only, latest decision per type counts) with four DRAF documents defined in `@repo/contracts` (`AGREEMENT_DOCUMENTS`): Hak & kewajiban (9 statements of SOP ADM-002 Lampiran 1), Privasi & pemrosesan data, Keikutsertaan program (all required) and Kanal digital & komunitas (optional). The member accepts them in the app after a Layak / Layak bersyarat screening; the dashboard member page shows the status per document and the member's question. Teach-back is still self-declared (statement HK8); recording the officer's check is open.
 
+- **E — done (13 Oct 2026).** `tagihan` + `bukti_pembayaran`. The member picks package + period (after Layak/Layak bersyarat and complete consents), sees the transfer account (DRAF env `PAYMENT_*`) and uploads a photo of the transfer (storage: GCS, fake-gcs `:4443` locally). Admin Hub verifies in the dashboard (**Pembayaran**, `/payments`) or the app (**Pembayaran** tab): **Lunas only with an uploaded proof**, rejecting needs a reason and the member uploads again; SLA ≤ 1 hari kerja. Activation (dates, Paspor) is step F.
+
 Dashboard URLs, like API paths, are English (`/verifications`, `/packages`, `/packages/new`); only on-screen text is Indonesian.

@@ -131,3 +131,19 @@ export const AgreementType = z.enum([
   "KANAL_KOMUNITAS",
 ]);
 export type AgreementType = z.infer<typeof AgreementType>;
+
+/** SOP Registrasi langkah 9: paid status never without a verified proof. */
+export const InvoiceStatus = z.enum([
+  "MENUNGGU_PEMBAYARAN",
+  "MENUNGGU_VERIFIKASI",
+  "LUNAS",
+  "DIBATALKAN",
+]);
+export type InvoiceStatus = z.infer<typeof InvoiceStatus>;
+
+export const ProofStatus = z.enum([
+  "MENUNGGU_VERIFIKASI",
+  "DITERIMA",
+  "DITOLAK",
+]);
+export type ProofStatus = z.infer<typeof ProofStatus>;

@@ -18,6 +18,7 @@
     "@hono/zod-openapi": "1.6.3",
     "@repo/contracts": "*",
     "@repo/service-kit": "*",
+    "@repo/storage": "*",
     "@scalar/hono-api-reference": "0.12.11",
     "date-fns": "4.4.0",
     "drizzle-orm": "0.45.4",

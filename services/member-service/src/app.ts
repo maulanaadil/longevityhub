@@ -1,6 +1,14 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  CreateInvoiceRequest,
   DecideScreeningRequest,
+  InvoiceQueueQuery,
+  InvoiceQueueResponse,
+  InvoiceView,
+  ProofUploadRequest,
+  ProofUploadResponse,
+  RejectProofRequest,
+  StaffInvoiceView,
   SubmitAgreementsRequest,
   PackageInput,
   PackageListQuery,
@@ -33,6 +41,7 @@ import {
 } from "@repo/service-kit";
 import { SERVICE, type MemberDeps } from "./services/data";
 import { submitAgreements } from "./services/agreements";
+import * as billing from "./services/invoices";
 import * as catalogue from "./services/packages";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
@@ -56,6 +65,8 @@ export const createVerifier = (opts: {
 const ProfileParam = z.object({ profileId: z.uuid() });
 const ScreeningParam = z.object({ screeningId: z.uuid() });
 const PackageParam = z.object({ packageId: z.uuid() });
+const InvoiceParam = z.object({ invoiceId: z.uuid() });
+const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
   const app = createService({
@@ -419,6 +430,186 @@ export const buildApp = (deps: MemberAppDeps) => {
       );
       return c.body(null, 204);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/invoices",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Choose a package and period; issues an invoice (after an eligible screening and complete consents)",
+      request: jsonBody(CreateInvoiceRequest),
+      responses: { 201: jsonContent(InvoiceView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.createInvoice(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/invoices/{invoiceId}/cancel",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      request: { params: InvoiceParam },
+      responses: { 200: jsonContent(InvoiceView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.cancelInvoice(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("param").invoiceId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/invoices/{invoiceId}/proofs/upload-url",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary: "Short-lived URL to upload the proof of transfer",
+      request: { params: InvoiceParam, ...jsonBody(ProofUploadRequest) },
+      responses: { 201: jsonContent(ProofUploadResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.createProofUpload(
+          deps,
+          getPrincipal(c).userId,
+          c.req.valid("param").invoiceId,
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/invoices/{invoiceId}/proofs/{proofId}/confirm",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      request: { params: ProofParam },
+      responses: { 200: jsonContent(InvoiceView), ...errorResponses },
+    }),
+    async (c) => {
+      const { invoiceId, proofId } = c.req.valid("param");
+      return c.json(
+        await billing.confirmProof(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          invoiceId,
+          proofId,
+        ),
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/invoices",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary:
+        "Invoice queue of the actor's hubs (default: waiting for verification)",
+      request: { query: InvoiceQueueQuery },
+      responses: { 200: jsonContent(InvoiceQueueResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.listInvoices(deps, getPrincipal(c), c.req.valid("query")),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/invoices/{invoiceId}",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      request: { params: InvoiceParam },
+      responses: { 200: jsonContent(StaffInvoiceView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.getStaffInvoice(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").invoiceId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/invoices/{invoiceId}/verify",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary: "Mark as paid; requires an uploaded proof that is still waiting",
+      request: { params: InvoiceParam },
+      responses: { 200: jsonContent(StaffInvoiceView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.verifyInvoice(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").invoiceId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/invoices/{invoiceId}/reject-proof",
+      tags: ["invoices"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      request: { params: InvoiceParam, ...jsonBody(RejectProofRequest) },
+      responses: { 200: jsonContent(StaffInvoiceView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await billing.rejectProof(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").invoiceId,
+          c.req.valid("json").reason,
+        ),
+        200,
+      ),
   );
 
   return app;

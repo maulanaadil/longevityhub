@@ -44,6 +44,12 @@ export const ErrorCode = z.enum([
   "NOT_ELIGIBLE",
   "AGREEMENT_OUTDATED",
   "AGREEMENT_INCOMPLETE",
+  "INVOICE_NOT_FOUND",
+  "INVOICE_ALREADY_OPEN",
+  "PRICE_NOT_AVAILABLE",
+  "PROOF_NOT_FOUND",
+  "PROOF_NOT_UPLOADED",
+  "PROOF_REQUIRED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -92,6 +98,12 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   NOT_ELIGIBLE: "Hasil skrining belum menyatakan layak mengikuti program",
   AGREEMENT_OUTDATED: "Versi dokumen sudah berubah, muat ulang lalu baca kembali",
   AGREEMENT_INCOMPLETE: "Semua pernyataan pada dokumen wajib harus disetujui",
+  INVOICE_NOT_FOUND: "Tagihan tidak ditemukan",
+  INVOICE_ALREADY_OPEN: "Masih ada tagihan yang belum selesai",
+  PRICE_NOT_AVAILABLE: "Paket tidak tersedia untuk periode ini",
+  PROOF_NOT_FOUND: "Bukti pembayaran tidak ditemukan",
+  PROOF_NOT_UPLOADED: "File bukti pembayaran belum terunggah",
+  PROOF_REQUIRED: "Status lunas hanya dapat ditetapkan dengan bukti pembayaran",
 };
 
 /** RFC 9457 problem details. */
