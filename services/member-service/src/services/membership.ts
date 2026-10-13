@@ -1,5 +1,6 @@
 import { addMonths, addYears, format, subDays } from "date-fns";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
+import { ONBOARDING_GUIDE } from "@repo/contracts";
 import type {
   BillingPeriod,
   CoachView,
@@ -252,3 +253,53 @@ export const passportForPrint = async (
     screenedAt: s?.decidedAt?.toISOString() ?? null,
   };
 };
+
+/** SOP Registrasi langkah 12: the member confirms the onboarding guide; the version is kept as the checklist record. */
+export const completeOnboarding = async (
+  deps: MemberDeps,
+  ctx: ActionContext,
+  userId: string,
+  version: string,
+) =>
+  withTransaction(deps.db, async (tx) => {
+    if (version !== ONBOARDING_GUIDE.version)
+      throw new AppError("VALIDATION_FAILED", {
+        detail: "Panduan onboarding sudah diperbarui, muat ulang aplikasi.",
+      });
+    const [p] = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.userId, userId));
+    if (!p) throw new AppError("REGISTRATION_NOT_FOUND");
+    const hub = await getHub(tx, p.hubId);
+    const [m] = await tx
+      .select()
+      .from(memberships)
+      .where(
+        and(
+          eq(memberships.profileId, p.id),
+          gte(
+            memberships.endDate,
+            localDate(new Date(), hub?.timezone ?? "Asia/Jakarta"),
+          ),
+        ),
+      )
+      .orderBy(desc(memberships.startDate))
+      .limit(1)
+      .for("update");
+    if (!m) throw new AppError("MEMBERSHIP_NOT_ACTIVE");
+    if (!m.onboardingCompletedAt) {
+      await tx
+        .update(memberships)
+        .set({ onboardingCompletedAt: new Date(), onboardingVersion: version })
+        .where(eq(memberships.id, m.id));
+      await recordAudit(tx, ctx, {
+        action: "membership.onboarding_completed",
+        entity: "periode_membership",
+        entityId: m.id,
+        hubId: m.hubId,
+        after: { version },
+      });
+    }
+    return profileView(tx, p);
+  });

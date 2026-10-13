@@ -1,5 +1,6 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  CompleteOnboardingRequest,
   CreateScheduleRequest,
   MyScheduleResponse,
   PendingBaselineResponse,
@@ -822,6 +823,29 @@ export const buildApp = (deps: MemberAppDeps) => {
     }),
     async (c) =>
       c.json(await scheduling.mySchedules(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/onboarding",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary: "Member confirms the onboarding guide after activation",
+      request: jsonBody(CompleteOnboardingRequest),
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.completeOnboarding(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json").version,
+        ),
+        200,
+      ),
   );
 
   return app;

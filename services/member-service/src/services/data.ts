@@ -196,6 +196,7 @@ export const membershipView = (
   passportId: passport.id,
   passportNumber: passport.passportNumber,
   issuedAt: passport.issuedAt.toISOString(),
+  onboardingCompletedAt: m.onboardingCompletedAt?.toISOString() ?? null,
 });
 
 const currentMembership = async (

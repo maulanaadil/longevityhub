@@ -6,6 +6,7 @@ export * from "./events";
 export * from "./identity";
 export * from "./invoices";
 export * from "./member";
+export * from "./onboarding";
 export * from "./membership";
 export * from "./packages";
 export * from "./schedules";

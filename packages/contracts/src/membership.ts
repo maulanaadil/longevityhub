@@ -32,6 +32,12 @@ export const MembershipView = z.object({
   passportId: z.uuid(),
   passportNumber: z.string(),
   issuedAt: z.string(),
+  onboardingCompletedAt: z
+    .string()
+    .nullable()
+    .describe(
+      "When the member confirmed the onboarding guide (SOP langkah 12)",
+    ),
 });
 export type MembershipView = z.infer<typeof MembershipView>;
 

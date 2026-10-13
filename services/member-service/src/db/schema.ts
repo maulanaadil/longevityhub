@@ -306,6 +306,8 @@ export const memberships = pgTable(
     endDate: date("berakhir", { mode: "string" }).notNull(),
     coachUserId: uuid("coach_user_id"),
     coachName: text("coach_nama"),
+    onboardingCompletedAt: tstz("onboarding_selesai_pada"),
+    onboardingVersion: text("versi_onboarding"),
     ...timestamps(),
   },
   (t) => [

@@ -197,6 +197,19 @@ export default async function VerificationDetail({
                   label="Health Coach"
                   value={profile.membership.coach?.name ?? "Belum ditentukan"}
                 />
+                <Field
+                  label="Onboarding"
+                  value={
+                    profile.membership.onboardingCompletedAt ? (
+                      <Badge tone="success">
+                        Selesai{" "}
+                        {formatDate(profile.membership.onboardingCompletedAt)}
+                      </Badge>
+                    ) : (
+                      <Badge>Belum</Badge>
+                    )
+                  }
+                />
               </dl>
               <div className="mt-5 flex flex-col gap-4">
                 <CoachForm

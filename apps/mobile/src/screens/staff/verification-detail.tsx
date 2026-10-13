@@ -23,7 +23,7 @@ import { StatusPill } from "@/components/status-pill";
 import { useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
 import { useRegistrationDetail, useVerificationCache } from "@/hooks/use-verification";
 import { api } from "@/lib/api";
-import { formatDateTime, formatLocalDate } from "@/lib/format";
+import { formatDate, formatDateTime, formatLocalDate } from "@/lib/format";
 import { MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
@@ -146,6 +146,14 @@ function MembershipSummary({ membership }: { membership: MembershipView }) {
       <Row label="Berakhir" value={formatLocalDate(membership.endDate)} />
       <Row label="Nomor Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
       <Row label="Diterbitkan" value={formatDateTime(membership.issuedAt)} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>Onboarding</Text>
+        <StatusPill
+          label={membership.onboardingCompletedAt ? `Selesai ${formatDate(membership.onboardingCompletedAt)}` : "Belum"}
+          tone={membership.onboardingCompletedAt ? "success" : "neutral"}
+          testID="onboarding-status"
+        />
+      </View>
     </Card>
   );
 }

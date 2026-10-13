@@ -4,7 +4,9 @@ import type { ScheduleView } from "@repo/contracts";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
+import { Card } from "@/components/card";
 import { PressableScale } from "@/components/pressable-scale";
+import { useMySchedules } from "@/hooks/use-my-schedules";
 import { formatScheduleLong, formatScheduleShort } from "@/lib/format";
 import { SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 import { brand, colors } from "@/theme/colors";
@@ -44,6 +46,23 @@ export function ScheduleLines({
         );
       })}
     </View>
+  );
+}
+
+export function MySchedulesCard() {
+  const schedules = useMySchedules();
+  const upcoming = schedules.data?.filter((s) => s.status === "TERJADWAL").slice(0, 3);
+  if (!upcoming) return null;
+  return (
+    <Card title="Jadwal Anda" testID="my-schedules-card">
+      {upcoming.length ? (
+        <ScheduleLines schedules={upcoming} />
+      ) : (
+        <Text testID="my-schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Admin Hub atau Health Coach akan menghubungi Anda untuk menjadwalkan baseline.
+        </Text>
+      )}
+    </Card>
   );
 }
 

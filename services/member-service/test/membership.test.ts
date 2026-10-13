@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AGREEMENT_DOCUMENTS, AgreementType } from "@repo/contracts";
+import {
+  AGREEMENT_DOCUMENTS,
+  AgreementType,
+  ONBOARDING_GUIDE,
+} from "@repo/contracts";
 import { membershipEndDate } from "../src/services/membership";
 import { setupMember } from "./helpers";
 
@@ -252,5 +256,48 @@ describe("activation and Paspor Sehat (SOP Registrasi langkah 10)", () => {
         )
       ).status,
     ).toBe(404);
+  });
+
+  it("records the member's onboarding once (SOP Registrasi langkah 12)", async () => {
+    const m = await consentedMember();
+    const notYet = await t.call(
+      "POST",
+      "/v1/me/onboarding",
+      { version: ONBOARDING_GUIDE.version },
+      { token: m.token },
+    );
+    expect(notYet.body.code).toBe("MEMBERSHIP_NOT_ACTIVE");
+
+    await payInFull(m);
+    const outdated = await t.call(
+      "POST",
+      "/v1/me/onboarding",
+      { version: "LAMA" },
+      { token: m.token },
+    );
+    expect(outdated.status).toBe(400);
+    const done = await t.call(
+      "POST",
+      "/v1/me/onboarding",
+      { version: ONBOARDING_GUIDE.version },
+      { token: m.token },
+    );
+    const completedAt = done.body.membership.onboardingCompletedAt;
+    expect(completedAt).not.toBeNull();
+    const again = await t.call(
+      "POST",
+      "/v1/me/onboarding",
+      { version: ONBOARDING_GUIDE.version },
+      { token: m.token },
+    );
+    expect(again.body.membership.onboardingCompletedAt).toBe(completedAt);
+
+    const staffView = await t.call(
+      "GET",
+      `/v1/registrations/${m.profileId}`,
+      undefined,
+      { token: m.admin.token },
+    );
+    expect(staffView.body.membership.onboardingCompletedAt).toBe(completedAt);
   });
 });
