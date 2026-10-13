@@ -39,6 +39,8 @@ export const ErrorCode = z.enum([
   "SELF_APPROVAL_FORBIDDEN",
   "SCREENING_NOT_FOUND",
   "HEALTH_INFO_REQUIRED",
+  "PACKAGE_NOT_FOUND",
+  "PACKAGE_CODE_TAKEN",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -82,6 +84,8 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
     "Persetujuan tidak boleh dilakukan oleh pengaju yang sama",
   SCREENING_NOT_FOUND: "Skrining tidak ditemukan",
   HEALTH_INFO_REQUIRED: "Member belum mengisi informasi kesehatan awal",
+  PACKAGE_NOT_FOUND: "Paket tidak ditemukan",
+  PACKAGE_CODE_TAKEN: "Kode paket sudah digunakan",
 };
 
 /** RFC 9457 problem details. */

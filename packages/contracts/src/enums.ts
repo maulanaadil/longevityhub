@@ -119,3 +119,6 @@ export const RedFlag = z.enum([
   "KELEMAHAN_MENDADAK",
 ]);
 export type RedFlag = z.infer<typeof RedFlag>;
+
+export const BillingPeriod = z.enum(["BULANAN", "TAHUNAN"]);
+export type BillingPeriod = z.infer<typeof BillingPeriod>;

@@ -72,7 +72,6 @@ describe("onboarding", () => {
     expect(unknownHub.status).toBe(404);
     expect(unknownHub.body.code).toBe("HUB_NOT_FOUND");
   });
-
 });
 
 describe("verification by admin hub", () => {
@@ -82,9 +81,9 @@ describe("verification by admin hub", () => {
     const queue = await t.call("GET", "/v1/registrations", undefined, {
       token: admin.token,
     });
-    expect(queue.body.items.map((i: { profileId: string }) => i.profileId)).toEqual([
-      m.profileId,
-    ]);
+    expect(
+      queue.body.items.map((i: { profileId: string }) => i.profileId),
+    ).toEqual([m.profileId]);
 
     const res = await verify(admin.token, m.profileId);
     expect(res.status).toBe(200);
@@ -124,12 +123,14 @@ describe("verification by admin hub", () => {
     expect(a.body.memberNumber).toBe(b.body.memberNumber);
     expect(a.body.screening.screeningId).toBe(b.body.screening.screeningId);
     const actions = await auditActions();
-    expect(actions.filter((x) => x === "registration.verified")).toHaveLength(1);
+    expect(actions.filter((x) => x === "registration.verified")).toHaveLength(
+      1,
+    );
 
     const next = await registered();
-    expect((await verify(admin.token, next.profileId)).body.memberNumber).toMatch(
-      /-00002$/,
-    );
+    expect(
+      (await verify(admin.token, next.profileId)).body.memberNumber,
+    ).toMatch(/-00002$/);
   });
 
   it("rejects with a reason and keeps the decision in the audit log", async () => {
@@ -171,7 +172,8 @@ describe("first screening (SOP Skrining)", () => {
     clinicalAssessment: "Hipertensi grade 1 terkontrol obat",
     healthStatus: "KUNING",
     directive: "LANJUT_DENGAN_MONITORING",
-    directiveNotes: "Pantau tekanan darah tiap minggu; hindari latihan intensitas tinggi",
+    directiveNotes:
+      "Pantau tekanan darah tiap minggu; hindari latihan intensitas tinggi",
     location: "Hub Jakarta",
   };
   const submitHealthInfo = (token: string, body: unknown = healthInfo) =>
@@ -230,7 +232,10 @@ describe("first screening (SOP Skrining)", () => {
 
   it("validates the result form: arahan must match the status, Merah needs notes", async () => {
     const m = await verifiedMember();
-    await submitHealthInfo(m.token, { ...healthInfo, redFlags: ["NYERI_DADA"] });
+    await submitHealthInfo(m.token, {
+      ...healthInfo,
+      redFlags: ["NYERI_DADA"],
+    });
     const doctor = await t.staff("DOKTER", [t.hubA]);
     const mismatch = await decide(doctor.token, m.screeningId, {
       ...kuning,
@@ -260,12 +265,16 @@ describe("first screening (SOP Skrining)", () => {
     const lead = await t.staff("HUB_LEAD", [t.hubA]);
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
     expect(
-      (await t.call("GET", `/v1/screenings/${m.screeningId}`, undefined, { token: lead.token }))
-        .status,
+      (
+        await t.call("GET", `/v1/screenings/${m.screeningId}`, undefined, {
+          token: lead.token,
+        })
+      ).status,
     ).toBe(200);
     expect((await decide(lead.token, m.screeningId)).status).toBe(403);
     expect(
-      (await t.call("GET", "/v1/screenings", undefined, { token: admin.token })).status,
+      (await t.call("GET", "/v1/screenings", undefined, { token: admin.token }))
+        .status,
     ).toBe(403);
   });
 
@@ -274,17 +283,29 @@ describe("first screening (SOP Skrining)", () => {
     await submitHealthInfo(m.token);
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
     const lead = await t.staff("HUB_LEAD", [t.hubA]);
-    const asAdmin = await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, {
-      token: admin.token,
-    });
+    const asAdmin = await t.call(
+      "GET",
+      `/v1/registrations/${m.profileId}`,
+      undefined,
+      {
+        token: admin.token,
+      },
+    );
     expect(asAdmin.body.screening).toMatchObject({
       healthInfoSubmitted: true,
       healthInfo: null,
     });
-    const asLead = await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, {
-      token: lead.token,
-    });
-    expect(asLead.body.screening.healthInfo.medicalHistory).toBe("Hipertensi sejak 2020");
+    const asLead = await t.call(
+      "GET",
+      `/v1/registrations/${m.profileId}`,
+      undefined,
+      {
+        token: lead.token,
+      },
+    );
+    expect(asLead.body.screening.healthInfo.medicalHistory).toBe(
+      "Hipertensi sejak 2020",
+    );
   });
 
   it("has no screening to fill before verification", async () => {
@@ -305,8 +326,11 @@ describe("access control", () => {
     });
     expect(queueA.body.items).toEqual([]);
     expect(
-      (await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, { token: adminA.token }))
-        .status,
+      (
+        await t.call("GET", `/v1/registrations/${m.profileId}`, undefined, {
+          token: adminA.token,
+        })
+      ).status,
     ).toBe(404);
     expect((await verify(adminA.token, m.profileId)).status).toBe(404);
 
@@ -314,15 +338,29 @@ describe("access control", () => {
     const doctorA = await t.staff("DOKTER", [t.hubA]);
     expect(
       (
-        await t.call("GET", `/v1/screenings/${v.body.screening.screeningId}`, undefined, {
-          token: doctorA.token,
-        })
+        await t.call(
+          "GET",
+          `/v1/screenings/${v.body.screening.screeningId}`,
+          undefined,
+          {
+            token: doctorA.token,
+          },
+        )
       ).status,
     ).toBe(404);
 
     expect(
-      (await t.call("GET", "/v1/registrations", undefined, { token: m.token })).status,
+      (await t.call("GET", "/v1/registrations", undefined, { token: m.token }))
+        .status,
     ).toBe(403);
+  });
+
+  it("lets SUPER_ADMIN_IT verify in any hub", async () => {
+    const m = await registered(t.hubB);
+    const owner = await t.staff("SUPER_ADMIN_IT", []);
+    const res = await verify(owner.token, m.profileId);
+    expect(res.status).toBe(200);
+    expect(res.body.memberNumber).toMatch(/^LH-DPS01-/);
   });
 
   it("forbids verifying your own registration", async () => {

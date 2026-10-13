@@ -144,7 +144,7 @@ export const recordAudit = (
     action: string;
     entity: string;
     entityId: string;
-    hubId: string;
+    hubId?: string;
     before?: unknown;
     after?: unknown;
     reason?: string;

@@ -41,6 +41,7 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/me/screening", upstream: "member" },
   { prefix: "/v1/registrations", upstream: "member" },
   { prefix: "/v1/screenings", upstream: "member" },
+  { prefix: "/v1/packages", upstream: "member" },
 ];
 
 /** Endpoints reachable without an access token. */

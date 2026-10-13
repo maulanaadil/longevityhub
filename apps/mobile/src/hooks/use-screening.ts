@@ -30,6 +30,5 @@ export const useScreeningCache = () => {
   return (view: ScreeningDetailView) => {
     client.setQueryData(keys.screeningDetail(view.screeningId), view);
     client.invalidateQueries({ queryKey: [...keys.screenings, "queue"] });
-    client.invalidateQueries({ queryKey: keys.registrationDetail(view.profile.profileId) });
   };
 };

@@ -32,3 +32,6 @@ export const firstName = (fullName: string | null | undefined) => fullName?.trim
 
 export const toIsoDate = (value: Date) =>
   `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
+
+const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+export const formatRupiah = (amount: number) => rupiah.format(amount);

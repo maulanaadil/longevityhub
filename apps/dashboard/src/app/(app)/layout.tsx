@@ -1,17 +1,16 @@
-import type { MeResponse } from "@repo/contracts";
 import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui";
-import { staffApi } from "@/lib/gateway";
 import { ROLE_LABEL } from "@/lib/labels";
+import { getMe, hasRole, PACKAGE_ADMIN_ROLES, VERIFIER_ROLES } from "@/lib/me";
 import { canUseDashboard } from "@/lib/session";
 
 import { signOut } from "./actions";
 import { NavLink } from "./nav-link";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const me = await staffApi<MeResponse>("/v1/users/me");
+  const me = await getMe();
   const allowed = canUseDashboard(me.roles);
 
   return (
@@ -26,7 +25,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </div>
         {allowed && (
           <nav className="flex flex-col gap-1">
-            <NavLink href="/verifikasi">Verifikasi member</NavLink>
+            {hasRole(me, ...VERIFIER_ROLES) && <NavLink href="/verifications">Verifikasi member</NavLink>}
+            {hasRole(me, ...PACKAGE_ADMIN_ROLES) && <NavLink href="/packages">Paket & harga</NavLink>}
           </nav>
         )}
         <div className="mt-auto border-t border-line px-2 pt-4">

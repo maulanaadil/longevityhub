@@ -46,3 +46,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   FINANCE: "Finance",
   MEMBER: "Member",
 };
+
+export const PERIOD_LABEL = { BULANAN: "Bulanan", TAHUNAN: "Tahunan" } as const;

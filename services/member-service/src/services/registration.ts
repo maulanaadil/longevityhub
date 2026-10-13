@@ -153,12 +153,18 @@ export const verify = async (
       throw new AppError("INVALID_STATUS_TRANSITION", {
         extra: { status: p.status },
       });
-    if (p.userId === actor.userId) throw new AppError("SELF_APPROVAL_FORBIDDEN");
+    if (p.userId === actor.userId)
+      throw new AppError("SELF_APPROVAL_FORBIDDEN");
     const hub = await getHub(tx, p.hubId);
     if (!hub) throw new AppError("HUB_NOT_FOUND");
 
     const now = new Date();
-    const memberNumber = await nextMemberNumber(tx, hub.code, hub.timezone, now);
+    const memberNumber = await nextMemberNumber(
+      tx,
+      hub.code,
+      hub.timezone,
+      now,
+    );
     const [verified] = await tx
       .update(profiles)
       .set({
