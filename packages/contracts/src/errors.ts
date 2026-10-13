@@ -15,7 +15,6 @@ export const ErrorCode = z.enum([
   "RATE_LIMITED",
   "INTERNAL_ERROR",
   "UPSTREAM_UNAVAILABLE",
-  // identity
   "INVALID_CREDENTIALS",
   "ACCOUNT_LOCKED",
   "ACCOUNT_DISABLED",
@@ -32,7 +31,6 @@ export const ErrorCode = z.enum([
   "ROLE_GRANT_FORBIDDEN",
   "HUB_NOT_FOUND",
   "HUB_CODE_TAKEN",
-  // member
   "REGISTRATION_NOT_FOUND",
   "REGISTRATION_ALREADY_EXISTS",
   "INVALID_STATUS_TRANSITION",

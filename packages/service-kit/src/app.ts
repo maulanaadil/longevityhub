@@ -14,7 +14,6 @@ export interface CreateServiceOptions {
   logger: Logger;
   /** Expose /openapi.json and /docs (default: off in production). */
   docs?: boolean;
-  /** Readiness check (e.g. DB ping). */
   ready?: () => Promise<void>;
 }
 

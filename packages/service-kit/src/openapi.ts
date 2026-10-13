@@ -6,7 +6,6 @@ const problem = (description: string) => ({
   description,
 });
 
-/** Standard error responses to spread into a route's `responses`. */
 export const errorResponses = {
   400: problem("Validation failed"),
   401: problem("Unauthenticated"),

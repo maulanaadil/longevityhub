@@ -1,7 +1,6 @@
 import type { Role } from "@repo/contracts";
 import type { Logger } from "./logger";
 
-/** The authenticated end user, taken from a verified access token. */
 export interface Principal {
   userId: string;
   roles: Role[];

@@ -39,7 +39,6 @@ const HubPayload = z.object({
 });
 
 export const EventPayloads = {
-  // identity-service
   "user.registered.v1": z.object({ userId: z.uuid() }),
   "user.invited.v1": z.object({
     userId: z.uuid(),
@@ -62,7 +61,6 @@ export const EventPayloads = {
     role: Role,
     hubId: z.uuid().nullable(),
   }),
-  // every service
   "audit.recorded.v1": z.object({
     auditId: z.uuid(),
     action: z.string(),

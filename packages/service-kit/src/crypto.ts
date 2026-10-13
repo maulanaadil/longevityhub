@@ -14,7 +14,7 @@ const decodeKey = (base64Key: string, name: string) => {
 };
 
 /**
- * AES-256-GCM field encryption for PII (identity numbers, TOTP secrets).
+ * AES-256-GCM field encryption for secrets at rest (e.g. TOTP secrets).
  * Output format: `v1.<iv>.<tag>.<ciphertext>` (base64url parts).
  */
 export const createFieldCipher = (base64Key: string) => {
@@ -51,7 +51,7 @@ export const createFieldCipher = (base64Key: string) => {
 };
 export type FieldCipher = ReturnType<typeof createFieldCipher>;
 
-/** Keyed hash for equality lookups on encrypted values (e.g. duplicate identity numbers). */
+/** Keyed hash for equality lookups on encrypted values. */
 export const createLookupHasher = (base64Key: string) => {
   const key = decodeKey(base64Key, "HMAC key");
   return (value: string) =>

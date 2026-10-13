@@ -88,7 +88,7 @@ export const ProfileView = z.object({
 export type ProfileView = z.infer<typeof ProfileView>;
 
 export const RegistrationQueueQuery = PaginationQuery.extend({
-  status: RegistrationStatus.default("MENUNGGU_VERIFIKASI"),
+  status: RegistrationStatus.optional().describe("Omit for every status"),
 });
 
 export const RegistrationQueueItem = z.object({

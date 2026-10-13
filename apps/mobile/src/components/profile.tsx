@@ -195,7 +195,6 @@ export function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** Same view as the dashboard: status of each document plus the member's question for staff. */
 export function AgreementsSummary({ profile }: { profile: Pick<ProfileView, "agreements"> }) {
   const question = profile.agreements.find((a) => a.notes)?.notes;
   return (

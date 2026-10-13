@@ -54,7 +54,6 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/packages", upstream: "member" },
 ];
 
-/** Endpoints reachable without an access token. */
 const PUBLIC = new Set([
   "POST /v1/auth/sign-up",
   "POST /v1/auth/sign-in",

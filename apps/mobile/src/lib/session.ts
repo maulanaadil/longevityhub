@@ -61,7 +61,6 @@ export const useSession = create<SessionState>((set, get) => ({
     }
   },
 
-  /** Restores the session from the stored refresh token before any route is shown. */
   hydrate: async () => {
     await clearSessionAfterReinstall();
     const refreshToken = await SecureStore.getItemAsync(REFRESH_KEY);

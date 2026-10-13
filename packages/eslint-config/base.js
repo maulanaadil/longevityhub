@@ -8,8 +8,6 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 /**
- * A shared ESLint configuration for the repository.
- *
  * @type {import("eslint").Linter.Config[]}
  * */
 export const config = [

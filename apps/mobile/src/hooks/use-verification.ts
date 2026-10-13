@@ -6,12 +6,12 @@ import { keys } from "@/lib/query";
 
 type Page = { items: RegistrationQueueItem[]; nextCursor: string | null };
 
-export const useRegistrationQueue = (status: RegistrationStatus) =>
+export const useRegistrationQueue = (status?: RegistrationStatus) =>
   useInfiniteQuery({
     queryKey: keys.registrationQueue(status),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ status, limit: "30" });
+      const params = new URLSearchParams({ ...(status ? { status } : {}), limit: "30" });
       if (pageParam) params.set("cursor", pageParam);
       return api.get<Page>(`/v1/registrations?${params}`);
     },
