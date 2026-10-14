@@ -75,11 +75,9 @@ export function QueueRow({
       accessibilityLabel={title}
       onPress={onPress}
       style={{
-        backgroundColor: colors.card,
+        backgroundColor: colors.surface,
         borderRadius: 20,
         borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.separator,
         padding: 20,
         flexDirection: "row",
         alignItems: "center",

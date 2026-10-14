@@ -16,7 +16,7 @@ type Props = {
 
 const PALETTE: Record<Variant, { background: string; foreground: string; border?: string }> = {
   primary: { background: brand.primary, foreground: brand.onPrimary },
-  secondary: { background: colors.fill, foreground: colors.label },
+  secondary: { background: brand.primaryTint, foreground: brand.primary },
   destructive: { background: brand.danger, foreground: brand.onPrimary },
   outline: { background: colors.background, foreground: colors.label, border: colors.border },
 };
@@ -33,8 +33,8 @@ export function Button({ label, onPress, variant = "primary", loading, disabled,
       disabled={inactive}
       onPress={onPress}
       style={{
-        height: 56,
-        borderRadius: 28,
+        height: 54,
+        borderRadius: 14,
         borderCurve: "continuous",
         backgroundColor: background,
         borderWidth: border ? 1 : 0,
