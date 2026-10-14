@@ -200,6 +200,8 @@ export const listSchedules = async (
   q: {
     status: ScheduleStatus;
     profileId?: string;
+    from?: string;
+    to?: string;
     cursor?: string;
     limit: number;
   },
@@ -213,10 +215,12 @@ export const listSchedules = async (
         eq(schedules.status, q.status),
         scope ? inArray(schedules.hubId, scope) : undefined,
         q.profileId ? eq(schedules.profileId, q.profileId) : undefined,
+        q.from ? gte(schedules.startsAt, new Date(q.from)) : undefined,
+        q.to ? lt(schedules.startsAt, new Date(q.to)) : undefined,
       ),
     )
     .orderBy(
-      q.status === "TERJADWAL"
+      q.status === "TERJADWAL" || q.from
         ? asc(schedules.startsAt)
         : desc(schedules.startsAt),
       asc(schedules.id),
