@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { colors } from "@/theme/colors";
+import { colors, type } from "@/theme/colors";
 
 type CardProps = {
   title?: string;
@@ -50,4 +50,16 @@ export function Row({ label, value, testID }: { label: string; value: string | n
 
 export function SectionLabel({ children }: { children: string }) {
   return <Text style={{ color: colors.secondaryLabel, fontSize: 15, fontWeight: "500", marginTop: 8 }}>{children}</Text>;
+}
+
+export function Heading({ children }: { children: string }) {
+  return <Text style={type.headline}>{children}</Text>;
+}
+
+export function Body({ children, testID }: { children: ReactNode; testID?: string }) {
+  return (
+    <Text testID={testID} selectable style={type.subhead}>
+      {children}
+    </Text>
+  );
 }

@@ -1,13 +1,15 @@
-import type { MembershipView, ProfileView } from "@repo/contracts";
+import type { ProfileView } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Text, View } from "react-native";
 
+import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
-import { Card, Row } from "@/components/card";
-import { Title } from "@/components/header";
-import { MemberIdCard, RegistrationStatusPill, ScreeningCard } from "@/components/profile";
+import { Body, Card, Heading } from "@/components/card";
+import { ProgressTrack, Title } from "@/components/header";
+import { ListRow, ListSection } from "@/components/list";
+import { MemberIdCard, RegistrationStatusPill, ScreeningCard, ScreeningResult } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
 import { MySchedulesCard } from "@/components/schedule";
 import { Refresh, ScreenScroll } from "@/components/screen";
@@ -15,17 +17,31 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { firstName, formatDate, formatDueDate, formatLocalDate, formatRupiah } from "@/lib/format";
-import {
-  INVOICE_STATUS_LABEL,
-  INVOICE_STATUS_TONE,
-  MEMBERSHIP_STATUS_LABEL,
-  MEMBERSHIP_STATUS_TONE,
-  PERIOD_LABEL,
-} from "@/lib/labels";
+import { firstName, formatDate, formatDueDate, formatRupiah } from "@/lib/format";
+import { ELIGIBILITY_LABEL, INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
+
+type Step = { key: "verification" | "screening" | "agreements" | "passportData" | "payment"; title: string; done: boolean; detail?: string | null };
+
+const journey = (p: ProfileView): Step[] => [
+  {
+    key: "verification",
+    title: "Verifikasi data oleh Admin Hub",
+    done: p.status === "TERVERIFIKASI",
+    detail: p.memberNumber && `Member ID ${p.memberNumber}`,
+  },
+  {
+    key: "screening",
+    title: "Skrining awal oleh dokter",
+    done: p.screening?.status === "SELESAI",
+    detail: p.screening?.eligibility && ELIGIBILITY_LABEL[p.screening.eligibility],
+  },
+  { key: "agreements", title: "Ketentuan & persetujuan", done: p.agreementsComplete },
+  { key: "passportData", title: "Data diri & kontak darurat", done: p.passportDataComplete },
+  { key: "payment", title: "Pilih paket & bayar", done: p.invoice?.status === "LUNAS" },
+];
 
 export function MemberHome() {
   const registration = useRegistration();
@@ -50,239 +66,139 @@ export function MemberHome() {
           }}
         />
       }>
-      <Title subtitle={profile.status === "TERVERIFIKASI" ? "Member ILCH" : "Calon Member ILCH"}>
-        {`Halo, ${firstName(profile.fullName)}`}
-      </Title>
-      <StatusSection profile={profile} />
-      {profile.membership && (
-        <>
-          <MembershipCard membership={profile.membership} />
-          {!profile.membership.onboardingCompletedAt && <OnboardingCard />}
-          <MySchedulesCard />
-          {profile.membership.onboardingCompletedAt && (
-            <OnboardingDoneCard completedAt={profile.membership.onboardingCompletedAt} />
-          )}
-        </>
+      <HomeHeader profile={profile} />
+      {profile.status === "DITOLAK" ? (
+        <RejectedCard profile={profile} />
+      ) : profile.membership ? (
+        <ActiveMember profile={profile} />
+      ) : (
+        <Journey profile={profile} />
       )}
-      {profile.screening && (
-        <ScreeningCard
-          screening={profile.screening}
-          audience="member"
-          onFillHealthInfo={() => router.push("/health-info")}
-        />
-      )}
-      {!profile.membership && isEligible(profile) && (
-        <>
-          <AgreementsCard profile={profile} />
-          {profile.agreementsComplete && (
-            <>
-              <PassportDataCard profile={profile} />
-              <PaymentCard profile={profile} />
-            </>
-          )}
-        </>
-      )}
+      {profile.screening?.eligibility === "LAYAK_BERSYARAT" && <ScreeningResult screening={profile.screening} />}
     </ScreenScroll>
   );
 }
 
-function StatusSection({ profile }: { profile: ProfileView }) {
-  switch (profile.status) {
-    case "TERVERIFIKASI":
-      return <MemberIdCard profile={profile} />;
-    case "DITOLAK":
-      return (
-        <Card testID="registration-card">
-          <RegistrationStatusPill profile={profile} testID="registration-status" />
-          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-            Pendaftaran tidak dapat dilanjutkan
-          </Text>
-          {profile.rejectionReason && (
-            <Text testID="rejection-reason" selectable style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
-              {profile.rejectionReason}
-            </Text>
-          )}
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            Hubungi {profile.hubName ?? "Hub"} untuk informasi lebih lanjut.
-          </Text>
-        </Card>
-      );
-    case "MENUNGGU_VERIFIKASI":
-      return (
-        <Card testID="registration-card">
-          <RegistrationStatusPill profile={profile} testID="registration-status" />
-          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-            Menunggu verifikasi admin hub
-          </Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            Admin {profile.hubName ?? "Hub"} akan memeriksa data Anda. Didaftarkan {formatDate(profile.createdAt)}.
-          </Text>
-          <View style={{ gap: 14, paddingTop: 4 }}>
-            <NextStep index={1} active title="Verifikasi oleh admin Hub" />
-            <NextStep index={2} title="Member ID diterbitkan" />
-            <NextStep index={3} title="Skrining awal oleh dokter, maks. 2 hari kerja" />
-          </View>
-        </Card>
-      );
-  }
+function HomeHeader({ profile }: { profile: ProfileView }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <View style={{ flex: 1 }}>
+        <Title subtitle={profile.status === "TERVERIFIKASI" ? "Member ILCH" : "Calon Member ILCH"}>
+          {`Halo, ${firstName(profile.fullName)}`}
+        </Title>
+      </View>
+      <PressableScale
+        testID="home-profile"
+        accessibilityRole="button"
+        accessibilityLabel="Buka profil"
+        onPress={() => router.navigate("/account")}>
+        <Avatar name={profile.fullName} />
+      </PressableScale>
+    </View>
+  );
 }
 
-function MembershipCard({ membership }: { membership: MembershipView }) {
+function RejectedCard({ profile }: { profile: ProfileView }) {
   return (
-    <Card testID="membership-card">
-      <StatusPill
-        label={MEMBERSHIP_STATUS_LABEL[membership.status]}
-        tone={MEMBERSHIP_STATUS_TONE[membership.status]}
-        testID="membership-status"
-      />
-      <View style={{ gap: 4 }}>
-        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-          {`${membership.packageName} · ${PERIOD_LABEL[membership.period]}`}
-        </Text>
-        <Text testID="membership-validity" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          {`Berlaku ${formatLocalDate(membership.startDate)} – ${formatLocalDate(membership.endDate)}`}
-        </Text>
-      </View>
-      {membership.coach ? (
-        <Row label="Health Coach" value={membership.coach.name} testID="membership-coach" />
+    <Card testID="registration-card">
+      <RegistrationStatusPill profile={profile} testID="registration-status" />
+      <Heading>Pendaftaran tidak dapat dilanjutkan</Heading>
+      {profile.rejectionReason && <Body testID="rejection-reason">{profile.rejectionReason}</Body>}
+      <Body>Hubungi {profile.hubName ?? "Hub"} untuk informasi lebih lanjut.</Body>
+    </Card>
+  );
+}
+
+function Journey({ profile }: { profile: ProfileView }) {
+  const steps = journey(profile);
+  const current = steps.find((s) => !s.done);
+  const blocked = profile.screening?.status === "SELESAI" && !isEligible(profile);
+  return (
+    <>
+      {profile.status === "TERVERIFIKASI" && <MemberIdCard profile={profile} />}
+      {blocked && profile.screening ? (
+        <ScreeningResult screening={profile.screening} />
       ) : (
-        <Text testID="membership-coach" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Health Coach akan ditentukan Admin Hub.
-        </Text>
+        <CurrentStep profile={profile} step={current?.key ?? "payment"} />
       )}
-      <Row label="Nomor Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
-    </Card>
+      <JourneyCard steps={steps} current={blocked ? undefined : current} />
+    </>
   );
 }
 
-function OnboardingCard() {
-  return (
-    <Card testID="onboarding-card">
-      <StatusPill label="Langkah berikutnya" tone="primary" />
-      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Mulai onboarding</Text>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-        Kenali Health Coach, jalur bantuan, tata tertib komunitas, cara mencatat di Paspor Sehat, dan jadwal Anda. ±3 menit.
-      </Text>
-      <Button testID="onboarding-open" label="Mulai" onPress={() => router.push("/member-onboarding")} />
-    </Card>
-  );
-}
-
-function OnboardingDoneCard({ completedAt }: { completedAt: string }) {
-  return (
-    <Card testID="onboarding-card">
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <SymbolView
-          name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}
-          tintColor={brand.success}
-          size={20}
+function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"] }) {
+  switch (step) {
+    case "verification":
+      return (
+        <Card testID="registration-card">
+          <RegistrationStatusPill profile={profile} testID="registration-status" />
+          <Heading>Menunggu verifikasi Admin Hub</Heading>
+          <Body>
+            Admin {profile.hubName ?? "Hub"} akan memeriksa data Anda. Didaftarkan {formatDate(profile.createdAt)}.
+          </Body>
+        </Card>
+      );
+    case "screening":
+      return profile.screening ? (
+        <ScreeningCard screening={profile.screening} audience="member" onFillHealthInfo={() => router.push("/health-info")} />
+      ) : null;
+    case "agreements":
+      return (
+        <NextStepCard
+          testID="agreements-card"
+          title="Ketentuan & persetujuan"
+          body="Baca hak dan kewajiban member, lalu setujui privasi data dan keikutsertaan program sebelum memilih paket."
+          action={{ testID: "agreements-open", label: "Baca dan setujui", href: "/agreements" }}
         />
-        <Text testID="onboarding-status" style={{ flex: 1, color: colors.label, fontSize: 15, fontWeight: "500" }}>
-          {`Onboarding selesai · ${formatDate(completedAt)}`}
-        </Text>
-        <PressableScale
-          testID="onboarding-review"
-          accessibilityRole="button"
-          accessibilityLabel="Baca lagi panduan onboarding"
-          onPress={() => router.push("/member-onboarding")}>
-          <Text style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>Baca lagi</Text>
-        </PressableScale>
-      </View>
-    </Card>
-  );
+      );
+    case "passportData":
+      return (
+        <NextStepCard
+          testID="passport-data-card"
+          title="Data diri & kontak darurat"
+          body="Lengkapi alamat, preferensi komunikasi, dan kontak darurat untuk Paspor Sehat Anda."
+          action={{ testID: "passport-data-open", label: "Lengkapi data", href: "/passport-data" }}
+        />
+      );
+    case "payment":
+      return <PaymentCard profile={profile} />;
+  }
 }
 
-function AgreementsCard({ profile }: { profile: ProfileView }) {
-  if (profile.agreementsComplete) {
-    const latest = profile.agreements.map((a) => a.decidedAt).sort().at(-1);
-    return (
-      <Card testID="agreements-card">
-        <StatusPill label="Persetujuan lengkap" tone="success" testID="agreements-status" />
-        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-          Ketentuan sudah Anda setujui
-        </Text>
-        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Disetujui {formatDate(latest)}.
-        </Text>
-      </Card>
-    );
-  }
-  return (
-    <Card testID="agreements-card">
-      <StatusPill label="Langkah berikutnya" tone="primary" />
-      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-        Ketentuan & persetujuan
-      </Text>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-        Baca hak dan kewajiban member, lalu setujui privasi data dan keikutsertaan program sebelum memilih paket.
-      </Text>
-      <Button testID="agreements-open" label="Baca dan setujui" onPress={() => router.push("/agreements")} />
-    </Card>
-  );
-}
+type Href = "/agreements" | "/passport-data" | "/packages" | "/invoice" | "/member-onboarding";
 
-function PassportDataCard({ profile }: { profile: ProfileView }) {
-  if (profile.passportDataComplete) {
-    return (
-      <Card testID="passport-data-card">
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <StatusPill label="Data diri lengkap" tone="success" testID="passport-data-status" />
-          <PressableScale
-            testID="passport-data-edit"
-            accessibilityRole="button"
-            accessibilityLabel="Ubah data diri dan kontak darurat"
-            onPress={() => router.push("/passport-data")}>
-            <Text style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>Ubah</Text>
-          </PressableScale>
-        </View>
-        <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>Data diri & kontak darurat</Text>
-        {profile.emergencyContact && (
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            {`Kontak darurat: ${profile.emergencyContact.name} (${profile.emergencyContact.relationship})`}
-          </Text>
-        )}
-      </Card>
-    );
-  }
+function NextStepCard({
+  testID,
+  title,
+  body,
+  action,
+}: {
+  testID: string;
+  title: string;
+  body: string;
+  action: { testID: string; label: string; href: Href };
+}) {
   return (
-    <Card testID="passport-data-card">
+    <Card testID={testID}>
       <StatusPill label="Langkah berikutnya" tone="primary" />
-      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-        Data diri & kontak darurat
-      </Text>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-        Lengkapi alamat, preferensi komunikasi, dan kontak darurat untuk Paspor Sehat Anda.
-      </Text>
-      <Button testID="passport-data-open" label="Lengkapi data" onPress={() => router.push("/passport-data")} />
+      <Heading>{title}</Heading>
+      <Body>{body}</Body>
+      <Button testID={action.testID} label={action.label} onPress={() => router.push(action.href)} />
     </Card>
   );
 }
 
 function PaymentCard({ profile }: { profile: ProfileView }) {
   const invoice = profile.invoice;
-  if (!invoice || invoice.status === "DIBATALKAN") {
-    if (!profile.passportDataComplete) {
-      return (
-        <Card testID="payment-card">
-          <StatusPill label="Belum dapat dilanjutkan" />
-          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Pilih paket & bayar</Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            Lengkapi data diri terlebih dahulu.
-          </Text>
-        </Card>
-      );
-    }
+  if (!invoice || invoice.status === "DIBATALKAN")
     return (
-      <Card testID="payment-card">
-        <StatusPill label="Langkah berikutnya" tone="primary" />
-        <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Pilih paket & bayar</Text>
-        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Pilih paket dan periode, lalu transfer sesuai tagihan dan unggah bukti pembayaran.
-        </Text>
-        <Button testID="payment-choose-package" label="Pilih paket" onPress={() => router.push("/packages")} />
-      </Card>
+      <NextStepCard
+        testID="payment-card"
+        title="Pilih paket & bayar"
+        body="Pilih paket dan periode, lalu transfer sesuai tagihan dan unggah bukti pembayaran."
+        action={{ testID: "payment-choose-package", label: "Pilih paket", href: "/packages" }}
+      />
     );
-  }
 
   const heading = `${invoice.packageName} · ${PERIOD_LABEL[invoice.period]}`;
   switch (invoice.status) {
@@ -295,15 +211,15 @@ function PaymentCard({ profile }: { profile: ProfileView }) {
             tone={rejected ? "danger" : INVOICE_STATUS_TONE[invoice.status]}
             testID="payment-status"
           />
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>{heading}</Text>
+          <Body>{heading}</Body>
           <Text style={{ color: colors.label, fontSize: 30, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
             {formatRupiah(invoice.total)}
           </Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          <Body>
             {rejected
-              ? "Bukti pembayaran sebelumnya ditolak admin Hub. Unggah ulang bukti yang sesuai."
+              ? "Bukti pembayaran sebelumnya ditolak Admin Hub. Unggah ulang bukti yang sesuai."
               : "Transfer sesuai total tagihan, lalu unggah bukti transfer."}
-          </Text>
+          </Body>
           <Button testID="payment-open-invoice" label="Bayar & unggah bukti" onPress={() => router.push("/invoice")} />
         </Card>
       );
@@ -312,12 +228,8 @@ function PaymentCard({ profile }: { profile: ProfileView }) {
       return (
         <Card testID="payment-card">
           <StatusPill label={INVOICE_STATUS_LABEL[invoice.status]} tone={INVOICE_STATUS_TONE[invoice.status]} testID="payment-status" />
-          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>
-            Bukti pembayaran sedang diperiksa
-          </Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            {`${heading}. Admin Hub memeriksa maks. 1 hari kerja, tenggat ${formatDueDate(invoice.verificationDueAt)}.`}
-          </Text>
+          <Heading>Bukti pembayaran sedang diperiksa</Heading>
+          <Body>{`${heading}. Admin Hub memeriksa maks. 1 hari kerja, tenggat ${formatDueDate(invoice.verificationDueAt)}.`}</Body>
           <Button testID="payment-open-invoice" label="Lihat tagihan" variant="secondary" onPress={() => router.push("/invoice")} />
         </Card>
       );
@@ -325,33 +237,103 @@ function PaymentCard({ profile }: { profile: ProfileView }) {
       return (
         <Card testID="payment-card">
           <StatusPill label="Pembayaran lunas" tone="success" testID="payment-status" />
-          <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>{heading}</Text>
-          <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-            Pembayaran diterima. Membership Anda sudah aktif.
-          </Text>
-          <Button testID="payment-open-invoice" label="Lihat tagihan" variant="secondary" onPress={() => router.push("/invoice")} />
+          <Heading>{heading}</Heading>
+          <Body>Pembayaran diterima. Membership Anda sedang diaktifkan.</Body>
         </Card>
       );
   }
 }
 
-function NextStep({ index, title, active }: { index: number; title: string; active?: boolean }) {
+function JourneyCard({ steps, current }: { steps: Step[]; current: Step | undefined }) {
+  const done = steps.filter((s) => s.done).length;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <View
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 14,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: active ? brand.primary : colors.fill,
-        }}>
-        <Text style={{ color: active ? brand.onPrimary : colors.secondaryLabel, fontSize: 13, fontWeight: "600" }}>
-          {index}
+    <Card testID="journey-card">
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
+        <Heading>Menuju member aktif</Heading>
+        <Text testID="journey-progress" style={{ color: colors.secondaryLabel, fontSize: 15, fontVariant: ["tabular-nums"] }}>
+          {`${done} dari ${steps.length}`}
         </Text>
       </View>
-      <Text style={{ flex: 1, color: active ? colors.label : colors.secondaryLabel, fontSize: 15 }}>{title}</Text>
+      <View style={{ flexDirection: "row" }}>
+        <ProgressTrack progress={done / steps.length} />
+      </View>
+      <View style={{ gap: 14, paddingTop: 4 }}>
+        {steps.map((step, i) => (
+          <StepRow key={step.key} index={i + 1} step={step} active={step === current} />
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+function StepRow({ index, step, active }: { index: number; step: Step; active: boolean }) {
+  return (
+    <View testID={`journey-step-${step.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+      {step.done ? (
+        <SymbolView
+          name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}
+          tintColor={brand.success}
+          size={28}
+        />
+      ) : (
+        <View
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 14,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: active ? brand.primary : colors.fill,
+          }}>
+          <Text style={{ color: active ? brand.onPrimary : colors.secondaryLabel, fontSize: 13, fontWeight: "600" }}>{index}</Text>
+        </View>
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text
+          style={{
+            color: step.done || active ? colors.label : colors.secondaryLabel,
+            fontSize: 15,
+            fontWeight: active ? "600" : "400",
+          }}>
+          {step.title}
+        </Text>
+        {step.detail ? <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>{step.detail}</Text> : null}
+      </View>
     </View>
+  );
+}
+
+function ActiveMember({ profile }: { profile: ProfileView }) {
+  const membership = profile.membership!;
+  const onboardedAt = membership.onboardingCompletedAt;
+  return (
+    <>
+      <MemberIdCard profile={profile} />
+      {!onboardedAt && (
+        <NextStepCard
+          testID="onboarding-card"
+          title="Mulai onboarding"
+          body="Kenali Health Coach, jalur bantuan, tata tertib komunitas, cara mencatat di Paspor Sehat, dan jadwal Anda. ±3 menit."
+          action={{ testID: "onboarding-open", label: "Mulai", href: "/member-onboarding" }}
+        />
+      )}
+      <MySchedulesCard />
+      <ListSection title="Program Anda">
+        <ListRow
+          label="Health Coach"
+          value={membership.coach?.name ?? "Ditentukan Admin Hub"}
+          testID="membership-coach"
+        />
+        <ListRow label="Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
+        {onboardedAt && (
+          <ListRow
+            testID="onboarding-review"
+            label="Panduan onboarding"
+            value={`Selesai ${formatDate(onboardedAt)}`}
+            onPress={() => router.push("/member-onboarding")}
+          />
+        )}
+      </ListSection>
+    </>
   );
 }
