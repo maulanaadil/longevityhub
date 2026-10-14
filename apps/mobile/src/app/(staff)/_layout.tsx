@@ -29,7 +29,7 @@ export default function StaffTabs() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account" testID="tab-account">
         <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
-        <NativeTabs.Trigger.Label>Akun</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Profil</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
