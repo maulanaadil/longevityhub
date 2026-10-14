@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
-import { brand, type } from "@/theme/colors";
+import { brand } from "@/theme/colors";
 
 const initials = (name: string | null | undefined) =>
   (name ?? "")
@@ -29,17 +28,26 @@ export function Avatar({ name, size = 44 }: { name: string | null | undefined; s
   );
 }
 
-export function ProfileHeader({ name, subtitle, badge }: { name: string; subtitle?: string | null; badge?: ReactNode }) {
+export function HeaderProfile({ name, caption }: { name: string; caption?: string | null }) {
   return (
-    <View style={{ alignItems: "center", gap: 12, paddingTop: 8 }}>
-      <Avatar name={name} size={84} />
-      <View style={{ alignItems: "center", gap: 4 }}>
-        <Text testID="profile-header-name" accessibilityRole="header" style={[type.headline, { textAlign: "center" }]}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+      <View style={{ borderRadius: 36, borderWidth: 3, borderColor: "rgba(255,255,255,0.85)" }}>
+        <Avatar name={name} size={64} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text
+          testID="profile-header-name"
+          accessibilityRole="header"
+          numberOfLines={2}
+          style={{ color: brand.onPrimary, fontSize: 22, fontWeight: "700", letterSpacing: -0.4 }}>
           {name}
         </Text>
-        {subtitle ? <Text style={[type.subhead, { textAlign: "center", fontVariant: ["tabular-nums"] }]}>{subtitle}</Text> : null}
+        {caption ? (
+          <Text selectable numberOfLines={1} style={{ color: "rgba(255,255,255,0.78)", fontSize: 15 }}>
+            {caption}
+          </Text>
+        ) : null}
       </View>
-      {badge}
     </View>
   );
 }
