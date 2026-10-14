@@ -1,11 +1,21 @@
 "$schema" = "https://conductor.build/schemas/settings.repo.schema.json"
 
+# dev is staging and the base of every workspace; main is production (see AGENTS.md).
 # Services, gateway, dashboard and Metro run as local bun processes (hot reload, no image builds).
 # Docker only provides the infrastructure: Postgres :54321 and fake-gcs :4443.
+
+[git]
+branch_prefix_type = "none"
+
+[prompts]
+rename_branch = "Name the branch <type>/<short-kebab-description> with a Conventional Commits type (feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert), e.g. feat/payment-reminders. No username prefix."
+create_pr = "Open the pull request into dev, never main: gh pr create --base dev --assignee maulanaadil, with a Conventional Commits title and a body with summary and test plan (see AGENTS.md)."
 
 [scripts]
 setup = """
 set -e
+git fetch origin dev
+git merge --ff-only origin/dev || echo "Branch has its own commits; not fast-forwarded to origin/dev"
 bun install
 for d in services/identity-service services/member-service apps/gateway; do
   [ -f "$d/.env" ] || cp "$d/.env.example" "$d/.env"
