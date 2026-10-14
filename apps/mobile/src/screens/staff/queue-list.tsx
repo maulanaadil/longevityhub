@@ -1,6 +1,8 @@
+import { SymbolView } from "expo-symbols";
 import type { ReactElement } from "react";
 import { FlatList, Text, View } from "react-native";
 
+import { CHEVRON } from "@/components/list";
 import { PressableScale } from "@/components/pressable-scale";
 import { Refresh, useScreenPadding } from "@/components/screen";
 import { EmptyState, InlineError, LoadingState } from "@/components/states";
@@ -79,14 +81,24 @@ export function QueueRow({
         borderWidth: 1,
         borderColor: colors.separator,
         padding: 20,
-        gap: 8,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
       }}>
-      <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }} numberOfLines={1}>
-        {title}
-      </Text>
-      {subtitle ? <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>{subtitle}</Text> : null}
-      {meta ? <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>{meta}</Text> : null}
-      {pills ? <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 }}>{pills}</View> : null}
+      <View style={{ flex: 1, gap: 6 }}>
+        <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>{subtitle}</Text> : null}
+        {meta ? <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>{meta}</Text> : null}
+        {pills ? <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 4 }}>{pills}</View> : null}
+      </View>
+      <SymbolView
+        name={CHEVRON}
+        tintColor={colors.tertiaryLabel}
+        size={14}
+        weight="semibold"
+      />
     </PressableScale>
   );
 }

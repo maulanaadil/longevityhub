@@ -6,7 +6,7 @@ import { brand, colors } from "@/theme/colors";
 
 type Symbol = SymbolViewProps["name"];
 
-const CHEVRON: Symbol = { ios: "chevron.right", android: "chevron_right", web: "chevron_right" };
+export const CHEVRON: Symbol = { ios: "chevron.right", android: "chevron_right", web: "chevron_right" };
 
 export function ListSection({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   const rows = Children.toArray(children);
