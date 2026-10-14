@@ -18,7 +18,7 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { formatDate, formatDueDate, formatLocalDateShort, formatRupiah } from "@/lib/format";
+import { formatDate, formatDateShort, formatDueDate, formatLocalDateShort, formatRupiah } from "@/lib/format";
 import {
   ELIGIBILITY_LABEL,
   INVOICE_STATUS_LABEL,
@@ -404,7 +404,7 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
           <ListRow
             testID="onboarding-review"
             label="Panduan onboarding"
-            value={`Selesai ${formatDate(onboardedAt)}`}
+            value={`Selesai ${formatDateShort(onboardedAt)}`}
             onPress={() => router.push("/member-onboarding")}
           />
         )}

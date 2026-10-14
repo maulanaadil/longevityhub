@@ -12,6 +12,7 @@ const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digi
 
 export const formatDateTime = (iso: string | null | undefined) => (iso ? dateTime.format(new Date(iso)) : "–");
 export const formatDate = (iso: string | null | undefined) => (iso ? date.format(new Date(iso)) : "–");
+export const formatDateShort = (iso: string | null | undefined) => (iso ? shortDate.format(new Date(iso)) : "–");
 export const formatDueDate = (iso: string | null | undefined) => (iso ? dueDate.format(new Date(iso)) : "–");
 export const formatTime = (value: string | Date) => time.format(new Date(value));
 export const formatScheduleShort = (value: string | Date) => `${scheduleDay.format(new Date(value))} · ${formatTime(value)}`;
