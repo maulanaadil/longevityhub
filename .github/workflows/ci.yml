@@ -1,10 +1,11 @@
-# P1-A10: lint, typecheck, tests (Testcontainers needs Docker, available on ubuntu runners) and image build.
+# P1-A10: pull requests run only `verify` (lint, typecheck, migrations, tests, bundles; Testcontainers needs
+# Docker, available on ubuntu runners). Service images are built on pushes to dev (staging) and main (production).
 name: CI
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [dev, main]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -39,6 +40,7 @@ jobs:
         run: bunx turbo run build
 
   images:
+    if: github.event_name == 'push'
     needs: verify
     runs-on: ubuntu-latest
     strategy:
