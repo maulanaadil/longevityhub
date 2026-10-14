@@ -13,6 +13,8 @@ import {
   ELIGIBILITY_TONE,
   HEALTH_STATUS_LABEL,
   HEALTH_STATUS_TONE,
+  MEMBERSHIP_STATUS_LABEL,
+  PERIOD_LABEL,
   RED_FLAG_LABEL,
   SCREENING_STATUS_LABEL,
   SEX_LABEL,
@@ -21,6 +23,7 @@ import {
 } from "@/lib/labels";
 import { brand, colors } from "@/theme/colors";
 
+const ON_CARD_MUTED = "rgba(255,255,255,0.85)";
 const CARD_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
 
 type Profile = Omit<ProfileView, "screening">;
@@ -44,6 +47,7 @@ export function RegistrationStatusPill({ profile, testID }: { profile: Pick<Prof
 }
 
 export function MemberIdCard({ profile }: { profile: Profile }) {
+  const membership = profile.membership;
   return (
     <Animated.View entering={CARD_ENTER}>
       <View
@@ -70,13 +74,13 @@ export function MemberIdCard({ profile }: { profile: Profile }) {
           }}
         />
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13, fontWeight: "600", letterSpacing: 0.8 }}>
-            MEMBER ILCH
+          <Text style={{ color: ON_CARD_MUTED, fontSize: 13, fontWeight: "600", letterSpacing: 0.8 }}>MEMBER ILCH</Text>
+          <Text testID="membership-status" style={{ color: brand.onPrimary, fontSize: 13, fontWeight: "600" }}>
+            {membership ? `Membership ${MEMBERSHIP_STATUS_LABEL[membership.status].toLowerCase()}` : "Terverifikasi"}
           </Text>
-          <Text style={{ color: brand.onPrimary, fontSize: 13, fontWeight: "600" }}>Terverifikasi</Text>
         </View>
         <View style={{ gap: 4 }}>
-          <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>Member ID</Text>
+          <Text style={{ color: ON_CARD_MUTED, fontSize: 13 }}>Member ID</Text>
           <Text
             testID="member-number"
             selectable
@@ -86,8 +90,10 @@ export function MemberIdCard({ profile }: { profile: Profile }) {
         </View>
         <View style={{ gap: 2 }}>
           <Text style={{ color: brand.onPrimary, fontSize: 17, fontWeight: "600" }}>{profile.fullName}</Text>
-          <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 13 }}>
-            {profile.hubName ?? "Hub"} · sejak {formatDate(profile.verifiedAt)}
+          <Text testID={membership ? "membership-validity" : undefined} style={{ color: ON_CARD_MUTED, fontSize: 13 }}>
+            {membership
+              ? `${membership.packageName} · ${PERIOD_LABEL[membership.period]} · s.d. ${formatLocalDate(membership.endDate)}`
+              : `${profile.hubName ?? "Hub"} · sejak ${formatDate(profile.verifiedAt)}`}
           </Text>
         </View>
       </View>
