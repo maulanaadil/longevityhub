@@ -23,11 +23,14 @@ export const colors = {
   card: "#FFFFFF",
   fill: "#F2F2F4",
   track: "#EEEEF0",
+  surface: "#F7F5FA",
+  hairline: "rgba(26, 26, 26, 0.06)",
 };
 
 export const type = {
-  title: { fontSize: 30, fontWeight: "500", letterSpacing: -0.5, lineHeight: 36, color: colors.label },
+  title: { fontSize: 30, fontWeight: "600", letterSpacing: -0.6, lineHeight: 36, color: colors.label },
   headline: { fontSize: 20, fontWeight: "600", letterSpacing: -0.3, color: colors.label },
+  section: { fontSize: 18, fontWeight: "600", letterSpacing: -0.2, color: colors.label },
   body: { fontSize: 17, lineHeight: 24, color: colors.label },
   subhead: { fontSize: 15, lineHeight: 21, color: colors.secondaryLabel },
   caption: { fontSize: 13, lineHeight: 18, color: colors.secondaryLabel },

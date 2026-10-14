@@ -4,21 +4,28 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Text, View } from "react-native";
 
+import { ActionGrid, type QuickAction } from "@/components/action-grid";
 import { Avatar } from "@/components/avatar";
+import { BrandHeader, BrandScreen, HeaderName, SummaryCard } from "@/components/brand-header";
 import { Button } from "@/components/button";
 import { Body, Card, Heading } from "@/components/card";
-import { ProgressTrack, Title } from "@/components/header";
-import { ListRow, ListSection } from "@/components/list";
-import { MemberIdCard, RegistrationStatusPill, ScreeningCard, ScreeningResult } from "@/components/profile";
+import { ProgressTrack } from "@/components/header";
+import { ListRow, ListSection, type Symbol } from "@/components/list";
+import { RegistrationStatusPill, ScreeningCard, ScreeningResult } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
 import { MySchedulesCard } from "@/components/schedule";
-import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { firstName, formatDate, formatDueDate, formatRupiah } from "@/lib/format";
-import { ELIGIBILITY_LABEL, INVOICE_STATUS_LABEL, INVOICE_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
+import { formatDate, formatDateShort, formatDueDate, formatLocalDateShort, formatRupiah } from "@/lib/format";
+import {
+  ELIGIBILITY_LABEL,
+  INVOICE_STATUS_LABEL,
+  INVOICE_STATUS_TONE,
+  PERIOD_LABEL,
+  STATUS_LABEL,
+} from "@/lib/labels";
 import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
@@ -54,19 +61,36 @@ export function MemberHome() {
   }
   if (profile === null) return <Onboarding mode="complete-profile" />;
 
+  const refresh = () => {
+    registration.refetch();
+    client.invalidateQueries({ queryKey: keys.mySchedules });
+  };
+
   return (
-    <ScreenScroll
+    <BrandScreen
       testID="member-home"
-      refreshControl={
-        <Refresh
-          refreshing={registration.isRefetching}
-          onRefresh={() => {
-            registration.refetch();
-            client.invalidateQueries({ queryKey: keys.mySchedules });
-          }}
-        />
-      }>
-      <HomeHeader profile={profile} />
+      refreshing={registration.isRefetching}
+      onRefresh={refresh}
+      header={
+        <BrandHeader
+          right={
+            <PressableScale
+              testID="home-profile"
+              accessibilityRole="button"
+              accessibilityLabel="Buka profil"
+              onPress={() => router.navigate("/account")}
+              style={{ borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.7)" }}>
+              <Avatar name={profile.fullName} size={40} />
+            </PressableScale>
+          }>
+          <HeaderName
+            eyebrow={profile.status === "TERVERIFIKASI" ? "Selamat datang, Member ILCH" : "Selamat datang, Calon Member"}
+            name={profile.fullName}
+          />
+        </BrandHeader>
+      }
+      floating={<HomeSummary profile={profile} />}>
+      <HomeActions profile={profile} />
       {profile.status === "DITOLAK" ? (
         <RejectedCard profile={profile} />
       ) : profile.membership ? (
@@ -75,27 +99,80 @@ export function MemberHome() {
         <Journey profile={profile} />
       )}
       {profile.screening?.eligibility === "LAYAK_BERSYARAT" && <ScreeningResult screening={profile.screening} />}
-    </ScreenScroll>
+    </BrandScreen>
   );
 }
 
-function HomeHeader({ profile }: { profile: ProfileView }) {
+const ICON = {
+  id: { ios: "person.text.rectangle", android: "badge", web: "badge" },
+  hub: { ios: "building.2", android: "apartment", web: "apartment" },
+  status: { ios: "hourglass", android: "hourglass_empty", web: "hourglass_empty" },
+  progress: { ios: "checklist", android: "checklist", web: "checklist" },
+  package: { ios: "sparkles", android: "auto_awesome", web: "auto_awesome" },
+  calendar: { ios: "calendar", android: "event", web: "event" },
+} satisfies Record<string, Symbol>;
+
+function HomeSummary({ profile }: { profile: ProfileView }) {
+  const membership = profile.membership;
+  if (membership)
+    return (
+      <SummaryCard
+        testID="home-summary"
+        items={[
+          { icon: ICON.package, label: "Paket", value: membership.packageName, testID: "membership-package" },
+          {
+            icon: ICON.calendar,
+            label: membership.status === "AKTIF" ? "Berlaku hingga" : "Berakhir pada",
+            value: formatLocalDateShort(membership.endDate),
+            testID: "membership-validity",
+          },
+        ]}
+      />
+    );
+  if (profile.status === "TERVERIFIKASI") {
+    const steps = journey(profile);
+    return (
+      <SummaryCard
+        testID="home-summary"
+        items={[
+          { icon: ICON.id, label: "Member ID", value: profile.memberNumber ?? "–", testID: "member-number" },
+          {
+            icon: ICON.progress,
+            label: "Langkah selesai",
+            value: `${steps.filter((s) => s.done).length} dari ${steps.length}`,
+          },
+        ]}
+      />
+    );
+  }
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-      <View style={{ flex: 1 }}>
-        <Title subtitle={profile.status === "TERVERIFIKASI" ? "Member ILCH" : "Calon Member ILCH"}>
-          {`Halo, ${firstName(profile.fullName)}`}
-        </Title>
-      </View>
-      <PressableScale
-        testID="home-profile"
-        accessibilityRole="button"
-        accessibilityLabel="Buka profil"
-        onPress={() => router.navigate("/account")}>
-        <Avatar name={profile.fullName} />
-      </PressableScale>
-    </View>
+    <SummaryCard
+      testID="home-summary"
+      items={[
+        { icon: ICON.status, label: "Pendaftaran", value: STATUS_LABEL[profile.status], testID: "registration-status" },
+        { icon: ICON.hub, label: "Hub", value: profile.hubName ?? "–" },
+      ]}
+    />
   );
+}
+
+function HomeActions({ profile }: { profile: ProfileView }) {
+  if (profile.status !== "TERVERIFIKASI") return null;
+  const invoice = profile.invoice && profile.invoice.status !== "DIBATALKAN";
+  const actions: QuickAction[] = [
+    { key: "packages", label: "Paket", icon: { ios: "square.grid.2x2.fill", android: "grid_view", web: "grid_view" }, href: "/packages" },
+    ...(invoice
+      ? [{ key: "invoice", label: "Tagihan", icon: { ios: "doc.text.fill", android: "receipt_long", web: "receipt_long" }, href: "/invoice" } as const]
+      : []),
+    ...(profile.screening?.status === "MENUNGGU_SKRINING"
+      ? [{ key: "health", label: "Info kesehatan", icon: { ios: "heart.text.square.fill", android: "monitor_heart", web: "monitor_heart" }, href: "/health-info" } as const]
+      : []),
+    ...(profile.membership
+      ? [{ key: "guide", label: "Panduan", icon: { ios: "book.fill", android: "menu_book", web: "menu_book" }, href: "/member-onboarding" } as const]
+      : []),
+    { key: "data", label: "Data diri", icon: { ios: "person.crop.rectangle.fill", android: "contact_page", web: "contact_page" }, href: "/passport-data" },
+  ];
+  return <ActionGrid actions={actions} />;
 }
 
 function RejectedCard({ profile }: { profile: ProfileView }) {
@@ -115,7 +192,6 @@ function Journey({ profile }: { profile: ProfileView }) {
   const blocked = profile.screening?.status === "SELESAI" && !isEligible(profile);
   return (
     <>
-      {profile.status === "TERVERIFIKASI" && <MemberIdCard profile={profile} />}
       {blocked && profile.screening ? (
         <ScreeningResult screening={profile.screening} />
       ) : (
@@ -308,7 +384,6 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
   const onboardedAt = membership.onboardingCompletedAt;
   return (
     <>
-      <MemberIdCard profile={profile} />
       {!onboardedAt && (
         <NextStepCard
           testID="onboarding-card"
@@ -329,7 +404,7 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
           <ListRow
             testID="onboarding-review"
             label="Panduan onboarding"
-            value={`Selesai ${formatDate(onboardedAt)}`}
+            value={`Selesai ${formatDateShort(onboardedAt)}`}
             onPress={() => router.push("/member-onboarding")}
           />
         )}

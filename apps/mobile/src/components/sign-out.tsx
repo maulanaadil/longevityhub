@@ -1,11 +1,13 @@
 import Constants from "expo-constants";
-import { Alert, Text, View } from "react-native";
+import { SymbolView } from "expo-symbols";
+import { Alert, Text } from "react-native";
 
-import { ListRow, ListSection } from "@/components/list";
+import { ListRow } from "@/components/list";
+import { PressableScale } from "@/components/pressable-scale";
 import { useSession } from "@/lib/session";
-import { colors } from "@/theme/colors";
+import { brand } from "@/theme/colors";
 
-export function SignOutSection() {
+export function SignOutButton() {
   const signOut = useSession((s) => s.signOut);
   const confirm = () =>
     Alert.alert("Keluar dari akun?", "Anda perlu masuk lagi untuk membuka LongevityHub.", [
@@ -13,19 +15,36 @@ export function SignOutSection() {
       { text: "Keluar", style: "destructive", onPress: () => signOut() },
     ]);
   return (
-    <View style={{ gap: 16 }}>
-      <ListSection>
-        <ListRow
-          testID="sign-out"
-          label="Keluar"
-          icon={{ ios: "rectangle.portrait.and.arrow.right", android: "logout", web: "logout" }}
-          destructive
-          onPress={confirm}
-        />
-      </ListSection>
-      <Text style={{ color: colors.tertiaryLabel, fontSize: 13, textAlign: "center" }}>
-        {`LongevityHub ${Constants.expoConfig?.version ?? ""}`.trim()}
-      </Text>
-    </View>
+    <PressableScale
+      testID="sign-out"
+      accessibilityRole="button"
+      accessibilityLabel="Keluar"
+      onPress={confirm}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        height: 36,
+        paddingHorizontal: 14,
+        borderRadius: 18,
+        backgroundColor: "rgba(255,255,255,0.16)",
+      }}>
+      <SymbolView
+        name={{ ios: "rectangle.portrait.and.arrow.right", android: "logout", web: "logout" }}
+        tintColor={brand.onPrimary}
+        size={16}
+      />
+      <Text style={{ color: brand.onPrimary, fontSize: 15, fontWeight: "600" }}>Keluar</Text>
+    </PressableScale>
+  );
+}
+
+export function AboutRow() {
+  return (
+    <ListRow
+      label="Tentang aplikasi"
+      subtitle={`LongevityHub versi ${Constants.expoConfig?.version ?? "–"}`}
+      icon={{ ios: "info.circle.fill", android: "info", web: "info" }}
+    />
   );
 }

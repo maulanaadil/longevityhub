@@ -75,11 +75,9 @@ function PackageCard({ pkg, period }: { pkg: PackageView; period: BillingPeriod 
       accessibilityLabel={pkg.name}
       onPress={() => router.push({ pathname: "/packages/[packageId]", params: { packageId: pkg.packageId } })}
       style={{
-        backgroundColor: colors.card,
+        backgroundColor: colors.surface,
         borderRadius: 20,
         borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: colors.separator,
         padding: 20,
         gap: 14,
       }}>

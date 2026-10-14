@@ -17,11 +17,9 @@ export function Card({ title, children, footer, testID, style }: CardProps) {
       testID={testID}
       style={[
         {
-          backgroundColor: colors.card,
+          backgroundColor: colors.surface,
           borderRadius: 20,
           borderCurve: "continuous",
-          borderWidth: 1,
-          borderColor: colors.separator,
           padding: 20,
           gap: 14,
         },
