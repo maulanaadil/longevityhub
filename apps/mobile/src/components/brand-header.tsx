@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { useFocusEffect } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
-import { useCallback, type ReactElement, type ReactNode } from "react";
+import { useCallback, useState, type ReactElement, type ReactNode } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -40,12 +40,6 @@ export function BrandMark() {
 /** Purple header with a curved corner and a green corner accent, after the MyPertamina reference. */
 export function BrandHeader({ right, children }: { right?: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle("light");
-      return () => setStatusBarStyle("dark");
-    }, []),
-  );
   return (
     <View
       style={{
@@ -116,12 +110,25 @@ export function BrandScreen({
   onRefresh?: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const [pastHeader, setPastHeader] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle(pastHeader ? "dark" : "light");
+      return () => setStatusBarStyle("dark");
+    }, [pastHeader]),
+  );
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 180, backgroundColor: brand.primary }} />
       <ScrollView
         testID={testID}
         contentInsetAdjustmentBehavior="never"
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          const past = headerHeight > 0 && e.nativeEvent.contentOffset.y > headerHeight - insets.top;
+          if (past !== pastHeader) setPastHeader(past);
+        }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1 }}
         refreshControl={
@@ -135,7 +142,7 @@ export function BrandScreen({
             />
           ) : undefined
         }>
-        {header}
+        <View onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}>{header}</View>
         <View
           style={{
             flexGrow: 1,

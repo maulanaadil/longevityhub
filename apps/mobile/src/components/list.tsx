@@ -15,7 +15,8 @@ export function ListSection({ title, footer, children }: { title?: string; foote
       {title && <Text style={type.section}>{title}</Text>}
       <View style={{ backgroundColor: colors.surface, borderRadius: 20, borderCurve: "continuous", overflow: "hidden" }}>
         {rows.map((row, i) => (
-          <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.hairline, marginLeft: i ? 16 : 0 }}>
+          <View key={i}>
+            {i > 0 && <View style={{ height: 1, marginLeft: 16, backgroundColor: colors.hairline }} />}
             {row}
           </View>
         ))}
