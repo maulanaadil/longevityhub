@@ -7,7 +7,20 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { CalendarToolbar, TimeGrid } from "@/components/calendar";
 import { PageTitle } from "@/components/ui";
+import {
+  formatRange,
+  fromTimeInput,
+  isDay,
+  shift,
+  startOfWeek,
+  todayIn,
+  toTimeInput,
+  visibleDays,
+  wallClock,
+} from "@/lib/calendar";
+import { zoneLabel } from "@/lib/format";
 import { gateway, staffApi } from "@/lib/gateway";
 import {
   getMe,
@@ -16,10 +29,20 @@ import {
   SCHEDULER_ROLES,
   VERIFIER_ROLES,
 } from "@/lib/me";
+import { schedulesForDays, toCalendarEvent } from "@/lib/schedules";
 
 import { ScheduleForm } from "./schedule-form";
 
-type Search = Promise<{ profileId?: string; name?: string; type?: string }>;
+type Search = Promise<{
+  profileId?: string;
+  name?: string;
+  type?: string;
+  week?: string;
+  date?: string;
+  time?: string;
+}>;
+
+const DEFAULT_DURATION = 60;
 
 export default async function NewSchedulePage({
   searchParams,
@@ -36,6 +59,7 @@ export default async function NewSchedulePage({
     : null;
   const hubs = (await gateway<{ items: HubView[] }>("/v1/hubs")).items;
   const hub = hubs.find((h) => h.id === (profile?.hubId ?? me.hubIds[0]));
+  const timezone = hub?.timezone ?? "Asia/Jakarta";
   const coaches = profile
     ? (
         await staffApi<{ items: CoachView[] }>(
@@ -43,6 +67,26 @@ export default async function NewSchedulePage({
         )
       ).items
     : null;
+
+  const today = todayIn(timezone);
+  const date = isDay(params.date) ? params.date : null;
+  const time = fromTimeInput(params.time);
+  const week = startOfWeek(isDay(params.week) ? params.week : (date ?? today));
+  const days = visibleDays("week", week);
+  const schedules = await schedulesForDays(days, timezone);
+
+  const href = (next: { week?: string; date?: string; time?: number }) => {
+    const nextDate = next.date ?? date;
+    const nextTime = next.time ?? time;
+    return `/schedules/new?${new URLSearchParams({
+      profileId: params.profileId!,
+      ...(params.name ? { name: params.name } : {}),
+      ...(params.type ? { type: params.type } : {}),
+      week: next.week ?? week,
+      ...(nextDate ? { date: nextDate } : {}),
+      ...(nextTime !== null ? { time: toTimeInput(nextTime) } : {}),
+    })}`;
+  };
 
   return (
     <>
@@ -55,10 +99,37 @@ export default async function NewSchedulePage({
       <PageTitle
         subtitle={profile?.memberNumber ?? undefined}
       >{`Jadwal untuk ${profile?.fullName ?? params.name ?? "member"}`}</PageTitle>
+
+      <section className="mb-8">
+        <CalendarToolbar
+          today={today}
+          title={formatRange("week", week)}
+          subtitle={`Klik slot kosong untuk memilih waktu · ${zoneLabel(timezone)}`}
+          prevHref={href({ week: shift("week", week, -1) })}
+          todayHref={href({ week: startOfWeek(today) })}
+          nextHref={href({ week: shift("week", week, 1) })}
+        />
+        <TimeGrid
+          days={days}
+          events={schedules.map((s) => toCalendarEvent(s, timezone))}
+          today={today}
+          nowMinutes={wallClock(new Date().toISOString(), timezone).minutes}
+          slotHref={(day, minutes) => href({ date: day, time: minutes })}
+          selection={
+            date && time !== null
+              ? { day: date, start: time, end: time + DEFAULT_DURATION }
+              : undefined
+          }
+        />
+      </section>
+
       <ScheduleForm
+        key={`${date}-${time}`}
         profileId={params.profileId}
         defaultType={ScheduleType.catch("BASELINE").parse(params.type)}
-        timezone={hub?.timezone ?? "Asia/Jakarta"}
+        defaultDate={date ?? ""}
+        defaultTime={time !== null ? toTimeInput(time) : ""}
+        timezone={timezone}
         coaches={coaches}
         defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
       />

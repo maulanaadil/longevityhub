@@ -62,10 +62,19 @@ const scheduleTime = new Intl.DateTimeFormat("id-ID", {
 export const formatScheduleTime = (iso: string) =>
   `${scheduleTime.format(new Date(iso))} WIB`;
 
-const OFFSET: Record<string, string> = {
-  "Asia/Jakarta": "+07:00",
-  "Asia/Makassar": "+08:00",
-  "Asia/Jayapura": "+09:00",
+const ZONES: Record<string, { offset: string; label: string }> = {
+  "Asia/Jakarta": { offset: "+07:00", label: "WIB" },
+  "Asia/Makassar": { offset: "+08:00", label: "WITA" },
+  "Asia/Jayapura": { offset: "+09:00", label: "WIT" },
+};
+const zone = (timezone: string) => ZONES[timezone] ?? ZONES["Asia/Jakarta"]!;
+
+export const zoneLabel = (timezone: string) => zone(timezone).label;
+
+/** Indonesian zones have no daylight saving, so a fixed offset is exact. */
+export const zoneOffsetMinutes = (timezone: string) => {
+  const [h, m] = zone(timezone).offset.slice(1).split(":").map(Number);
+  return h! * 60 + m!;
 };
 
 /** `<input type=date|time>` values are wall-clock time at the hub; turn them into an ISO instant. */
@@ -73,5 +82,4 @@ export const hubDateTimeToIso = (
   date: string,
   time: string,
   timezone: string,
-) =>
-  new Date(`${date}T${time}:00${OFFSET[timezone] ?? "+07:00"}`).toISOString();
+) => new Date(`${date}T${time}:00${zone(timezone).offset}`).toISOString();

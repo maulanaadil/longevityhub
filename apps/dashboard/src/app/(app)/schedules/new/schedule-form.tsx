@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { Button, Card, inputClass } from "@/components/ui";
+import { zoneLabel } from "@/lib/format";
 import { SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 
 import { createSchedule, type ActionState } from "../actions";
@@ -12,12 +13,16 @@ import { createSchedule, type ActionState } from "../actions";
 export function ScheduleForm({
   profileId,
   defaultType,
+  defaultDate,
+  defaultTime,
   timezone,
   coaches,
   defaultLocation,
 }: {
   profileId: string;
   defaultType: ScheduleType;
+  defaultDate: string;
+  defaultTime: string;
   timezone: string;
   coaches: CoachView[] | null;
   defaultLocation: string;
@@ -48,19 +53,25 @@ export function ScheduleForm({
           </label>
           <label className="flex flex-col gap-2">
             <span className="text-[15px] font-medium">Tanggal</span>
-            <input type="date" name="date" required className={inputClass} />
+            <input
+              type="date"
+              name="date"
+              required
+              defaultValue={defaultDate}
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-2">
             <span className="text-[15px] font-medium">
-              Jam (
-              {timezone === "Asia/Jakarta"
-                ? "WIB"
-                : timezone === "Asia/Makassar"
-                  ? "WITA"
-                  : "WIT"}
-              )
+              Jam ({zoneLabel(timezone)})
             </span>
-            <input type="time" name="time" required className={inputClass} />
+            <input
+              type="time"
+              name="time"
+              required
+              defaultValue={defaultTime}
+              className={inputClass}
+            />
           </label>
           <label className="flex flex-col gap-2">
             <span className="text-[15px] font-medium">Durasi</span>

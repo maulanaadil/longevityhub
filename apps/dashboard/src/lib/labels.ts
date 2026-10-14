@@ -116,6 +116,14 @@ export const SCHEDULE_TYPE_LABEL = {
   KONSULTASI: "Konsultasi",
 } as const;
 
+export const SCHEDULE_TYPE_COLOR = {
+  BASELINE: "brand",
+  MONITORING_MINGGU_6: "blue",
+  MONITORING_MINGGU_12: "blue",
+  ONBOARDING: "green",
+  KONSULTASI: "orange",
+} as const;
+
 export const SCHEDULE_STATUS_LABEL = {
   TERJADWAL: "Terjadwal",
   SELESAI: "Selesai",

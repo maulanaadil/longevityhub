@@ -34,6 +34,7 @@ import {
 } from "@/lib/labels";
 
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { newScheduleHref } from "@/lib/schedules";
 
 import { CoachForm } from "./coach-form";
 import { DecisionPanel } from "./decision-panel";
@@ -252,7 +253,7 @@ export default async function VerificationDetail({
                 </ul>
               )}
               <Link
-                href={`/schedules/new?${new URLSearchParams({ profileId: profile.profileId, name: profile.fullName })}`}
+                href={newScheduleHref(profile.profileId, profile.fullName)}
                 className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
               >
                 Buat jadwal

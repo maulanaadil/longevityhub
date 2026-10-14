@@ -46,6 +46,14 @@ export type ScheduleView = z.infer<typeof ScheduleView>;
 export const ScheduleListQuery = PaginationQuery.extend({
   status: ScheduleStatus.default("TERJADWAL"),
   profileId: z.uuid().optional(),
+  from: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only schedules starting at or after this instant"),
+  to: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe("Only schedules starting before this instant"),
 });
 export const ScheduleListResponse = paginated(ScheduleView);
 

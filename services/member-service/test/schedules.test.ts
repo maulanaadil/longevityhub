@@ -180,6 +180,33 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     ).toBe(409);
   });
 
+  it("lists the schedules that start inside a calendar range", async () => {
+    const m = await activeMember();
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const day = 86_400_000;
+    const at = (days: number) =>
+      new Date(Date.now() + days * day).toISOString();
+    await create(admin.token, {
+      profileId: m.profileId,
+      type: "BASELINE",
+      startsAt: at(1),
+      location: "Hub Jakarta",
+    });
+    await create(admin.token, {
+      profileId: m.profileId,
+      type: "KONSULTASI",
+      startsAt: at(10),
+      location: "Hub Jakarta",
+    });
+    const range = new URLSearchParams({ from: at(0), to: at(5) });
+    const listed = await t.call("GET", `/v1/schedules?${range}`, undefined, {
+      token: admin.token,
+    });
+    expect(listed.body.items.map((s: { type: string }) => s.type)).toEqual([
+      "BASELINE",
+    ]);
+  });
+
   it("needs an active membership and stays inside the hub", async () => {
     const m = await t.member();
     const reg = await t.register(m.token);
