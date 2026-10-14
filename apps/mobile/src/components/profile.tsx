@@ -90,7 +90,9 @@ export function MemberIdCard({ profile }: { profile: Profile }) {
         </View>
         <View style={{ gap: 2 }}>
           <Text style={{ color: brand.onPrimary, fontSize: 17, fontWeight: "600" }}>{profile.fullName}</Text>
-          <Text testID={membership ? "membership-validity" : undefined} style={{ color: ON_CARD_MUTED, fontSize: 13 }}>
+          <Text
+            testID={membership ? "membership-validity" : undefined}
+            style={{ color: ON_CARD_MUTED, fontSize: 15, lineHeight: 20 }}>
             {membership
               ? `${membership.packageName} · ${PERIOD_LABEL[membership.period]} · s.d. ${formatLocalDate(membership.endDate)}`
               : `${profile.hubName ?? "Hub"} · sejak ${formatDate(profile.verifiedAt)}`}

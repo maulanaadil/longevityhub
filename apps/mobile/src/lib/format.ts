@@ -5,6 +5,7 @@ const dateTime = new Intl.DateTimeFormat("id-ID", {
   minute: "2-digit",
 });
 const date = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
+const shortDate = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric" });
 const dueDate = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" });
 const scheduleDay = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "short" });
 const time = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" });
@@ -23,6 +24,8 @@ export const parseLocalDate = (value: string) => {
 };
 
 export const formatLocalDate = (value: string | null | undefined) => (value ? date.format(parseLocalDate(value)) : "–");
+export const formatLocalDateShort = (value: string | null | undefined) =>
+  value ? shortDate.format(parseLocalDate(value)) : "–";
 
 export const ageFrom = (birthDate: string, today = new Date()) => {
   const birth = parseLocalDate(birthDate);

@@ -78,7 +78,7 @@ export function ListRow({ label, value, subtitle, icon, onPress, destructive, mu
             {label}
           </Text>
           {subtitle ? (
-            <Text numberOfLines={1} style={{ color: colors.secondaryLabel, fontSize: 13 }}>
+            <Text numberOfLines={1} style={{ color: colors.secondaryLabel, fontSize: 15 }}>
               {subtitle}
             </Text>
           ) : null}

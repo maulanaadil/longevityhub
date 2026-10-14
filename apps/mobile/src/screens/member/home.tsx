@@ -18,12 +18,11 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/use-invoice";
 import { useRegistration } from "@/hooks/use-registration";
-import { formatDate, formatDueDate, formatLocalDate, formatRupiah } from "@/lib/format";
+import { formatDate, formatDueDate, formatLocalDateShort, formatRupiah } from "@/lib/format";
 import {
   ELIGIBILITY_LABEL,
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_TONE,
-  MEMBERSHIP_STATUS_LABEL,
   PERIOD_LABEL,
   STATUS_LABEL,
 } from "@/lib/labels";
@@ -123,8 +122,8 @@ function HomeSummary({ profile }: { profile: ProfileView }) {
           { icon: ICON.package, label: "Paket", value: membership.packageName, testID: "membership-package" },
           {
             icon: ICON.calendar,
-            label: `Membership ${MEMBERSHIP_STATUS_LABEL[membership.status].toLowerCase()}`,
-            value: `s.d. ${formatLocalDate(membership.endDate)}`,
+            label: membership.status === "AKTIF" ? "Berlaku hingga" : "Berakhir pada",
+            value: formatLocalDateShort(membership.endDate),
             testID: "membership-validity",
           },
         ]}
@@ -172,7 +171,6 @@ function HomeActions({ profile }: { profile: ProfileView }) {
       ? [{ key: "guide", label: "Panduan", icon: { ios: "book.fill", android: "menu_book", web: "menu_book" }, href: "/member-onboarding" } as const]
       : []),
     { key: "data", label: "Data diri", icon: { ios: "person.crop.rectangle.fill", android: "contact_page", web: "contact_page" }, href: "/passport-data" },
-    { key: "profile", label: "Profil", icon: { ios: "person.crop.circle.fill", android: "account_circle", web: "account_circle" }, href: "/account" },
   ];
   return <ActionGrid actions={actions} />;
 }

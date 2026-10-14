@@ -33,7 +33,8 @@ export function Button({ label, onPress, variant = "primary", loading, disabled,
       disabled={inactive}
       onPress={onPress}
       style={{
-        height: 54,
+        minHeight: 54,
+        paddingVertical: 12,
         borderRadius: 14,
         borderCurve: "continuous",
         backgroundColor: background,

@@ -196,16 +196,24 @@ export function SummaryCard({
               borderLeftWidth: i ? 1 : 0,
               borderLeftColor: colors.separator,
             }}>
-            <Text style={{ color: colors.secondaryLabel, fontSize: 13, fontWeight: "500" }}>{item.label}</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <SymbolView name={item.icon} tintColor={brand.primary} size={18} />
+            <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>{item.label}</Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+              <View style={{ paddingTop: 1 }}>
+                <SymbolView name={item.icon} tintColor={brand.primary} size={20} />
+              </View>
               <Text
                 testID={item.testID}
                 selectable
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                style={{ flex: 1, color: colors.label, fontSize: 16, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+                numberOfLines={3}
+                style={{
+                  flex: 1,
+                  color: colors.label,
+                  fontSize: 17,
+                  lineHeight: 22,
+                  fontWeight: "600",
+                  letterSpacing: -0.2,
+                  fontVariant: ["tabular-nums"],
+                }}>
                 {item.value}
               </Text>
             </View>

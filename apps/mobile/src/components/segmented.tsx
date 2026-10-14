@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { ScrollView, Text } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
 import { colors } from "@/theme/colors";
@@ -10,17 +10,15 @@ type Props<T extends string> = {
   testIDPrefix?: string;
 };
 
+/** Segments grow to share the width and scroll sideways when labels don't fit, so text never shrinks. */
 export function Segmented<T extends string>({ value, options, onChange, testIDPrefix = "filter" }: Props<T>) {
   return (
-    <View
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
-      style={{
-        flexDirection: "row",
-        backgroundColor: colors.fill,
-        borderRadius: 999,
-        padding: 4,
-        gap: 4,
-      }}>
+      style={{ flexGrow: 0, backgroundColor: colors.fill, borderRadius: 999 }}
+      contentContainerStyle={{ flexGrow: 1, padding: 4, gap: 4 }}>
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -30,9 +28,11 @@ export function Segmented<T extends string>({ value, options, onChange, testIDPr
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
-            containerStyle={{ flex: 1 }}
+            containerStyle={{ flexGrow: 1 }}
             style={{
-              height: 40,
+              minHeight: 40,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
               borderRadius: 999,
               alignItems: "center",
               justifyContent: "center",
@@ -41,14 +41,12 @@ export function Segmented<T extends string>({ value, options, onChange, testIDPr
             }}>
             <Text
               numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
               style={{ color: selected ? colors.label : colors.secondaryLabel, fontSize: 15, fontWeight: selected ? "600" : "500" }}>
               {o.label}
             </Text>
           </PressableScale>
         );
       })}
-    </View>
+    </ScrollView>
   );
 }
