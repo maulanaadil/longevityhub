@@ -76,3 +76,13 @@ Default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-huma
 ### Domain docs
 
 Single-context: the glossary in `docs/architecture/glossary.md`, ADRs in `docs/architecture/README.md` and `docs/adr/`. See `docs/agents/domain.md`.
+
+## Repository skills
+
+Project skills live under `.agents/skills`; `skills/` and `.claude/skills/` are
+compatibility links to the same canonical files. This is a standalone-owner
+repository: use `solo-delivery` for end-to-end coordination and do not assume a
+team directory, parallel team capacity, Notion, or Tezy/TrustCoTech assets.
+
+Use `longevityhub-demo` when preparing or running the local product demo. Keep
+durable decisions in repository Markdown and tracked work in GitHub Issues.
