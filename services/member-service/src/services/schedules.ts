@@ -35,9 +35,19 @@ import {
 import { coachesOfHub } from "./membership";
 
 type ScheduleRow = typeof schedules.$inferSelect;
-type Joined = { s: ScheduleRow; fullName: string; memberNumber: string | null };
+type Joined = {
+  s: ScheduleRow;
+  fullName: string;
+  memberNumber: string | null;
+  motivationNote: string | null;
+};
 
-const toView = ({ s, fullName, memberNumber }: Joined): ScheduleView => ({
+const toView = ({
+  s,
+  fullName,
+  memberNumber,
+  motivationNote,
+}: Joined): ScheduleView => ({
   scheduleId: s.id,
   profileId: s.profileId,
   fullName,
@@ -48,6 +58,7 @@ const toView = ({ s, fullName, memberNumber }: Joined): ScheduleView => ({
   location: s.location,
   officer: { userId: s.officerUserId, name: s.officerName },
   notes: s.notes,
+  motivationNote,
   status: s.status,
   createdAt: s.createdAt.toISOString(),
 });
@@ -58,6 +69,7 @@ const joined = (db: DbOrTx) =>
       s: schedules,
       fullName: profiles.fullName,
       memberNumber: profiles.memberNumber,
+      motivationNote: profiles.motivationNote,
     })
     .from(schedules)
     .innerJoin(profiles, eq(profiles.id, schedules.profileId));
@@ -174,6 +186,7 @@ export const createSchedule = async (
       s: row!,
       fullName: p.fullName,
       memberNumber: p.memberNumber,
+      motivationNote: p.motivationNote,
     });
   });
 };
@@ -346,5 +359,9 @@ export const mySchedules = async (deps: MemberDeps, userId: string) => {
     .where(and(eq(schedules.profileId, p.id), lt(schedules.startsAt, now)))
     .orderBy(desc(schedules.startsAt))
     .limit(10);
-  return { items: [...upcoming, ...past].map(toView) };
+  return {
+    items: [...upcoming, ...past].map((row) =>
+      toView({ ...row, motivationNote: null }),
+    ),
+  };
 };

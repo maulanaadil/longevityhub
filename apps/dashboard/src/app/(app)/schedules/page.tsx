@@ -235,6 +235,9 @@ function ScheduleDetail({
             }
           />
           {schedule.notes && <Field label="Catatan" value={schedule.notes} />}
+          {schedule.motivationNote && (
+            <Field label="Catatan motivasi" value={schedule.motivationNote} />
+          )}
         </dl>
         {schedule.status === "TERJADWAL" && (
           <div className="flex gap-3">
