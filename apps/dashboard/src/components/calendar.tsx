@@ -9,7 +9,7 @@ import {
   formatWeekday,
 } from "@/lib/calendar";
 
-export type EventColor = "brand" | "blue" | "green" | "orange";
+export type EventColor = "brand" | "blue" | "green" | "orange" | "rose";
 
 export type CalendarEvent = {
   id: string;
@@ -39,6 +39,10 @@ const COLORS: Record<EventColor, { chip: string; dot: string }> = {
   orange: {
     chip: "border-orange-200 bg-orange-50 text-orange-800",
     dot: "bg-orange-500",
+  },
+  rose: {
+    chip: "border-rose-200 bg-rose-50 text-rose-800",
+    dot: "bg-rose-500",
   },
 };
 

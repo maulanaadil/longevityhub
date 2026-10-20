@@ -35,6 +35,7 @@ type InProcessApp = {
 let identityDb: ReturnType<typeof createDb>;
 let memberDb: ReturnType<typeof createDb>;
 let gateway: ReturnType<typeof buildGateway>;
+const storage = memoryDriver();
 
 beforeAll(async () => {
   identityDb = createDb(inject("identityDbUrl"), { max: 5 });
@@ -71,7 +72,7 @@ beforeAll(async () => {
       accountHolder: "Longevity Hub",
       note: "",
     },
-    storage: memoryDriver().driver,
+    storage: storage.driver,
     identity: {
       baseUrl: "http://identity",
       client: async <T>(
@@ -266,16 +267,63 @@ describe("Phase 1 golden path through the gateway", () => {
     });
     expect(again.body.code).toBe("REGISTRATION_ALREADY_EXISTS");
 
+    const review = {
+      motivationNote: "Ingin menjaga kebugaran bersama komunitas Hub.",
+      nik: "3174055204750001",
+      identityMatches: true,
+    };
     const queue = await call("GET", "/v1/registrations", undefined, {
       token: admin.token,
     });
     const item = queue.body.items[0];
     expect(item.fullName).toBe("Siti Rahmawati");
     const pid = item.profileId as string;
+    const unreviewed = await call(
+      "POST",
+      `/v1/registrations/${pid}/verify`,
+      review,
+      { token: admin.token, idem: randomUUID() },
+    );
+    expect(unreviewed.body.code).toBe("DOCUMENTS_REQUIRED");
+
+    for (const file of [
+      {
+        type: "KTP",
+        fileName: "ktp.jpg",
+        contentType: "image/jpeg",
+        sizeBytes: 120_000,
+      },
+      {
+        type: "VIDEO_MOTIVASI",
+        fileName: "motivasi.mp4",
+        contentType: "video/mp4",
+        sizeBytes: 8_000_000,
+      },
+    ]) {
+      const target = await call(
+        "POST",
+        "/v1/me/registration/documents/upload-url",
+        file,
+        { token: memberToken },
+      );
+      expect(target.status).toBe(201);
+      storage.put(target.body.uploadUrl.replace("memory://upload/", ""), {
+        sizeBytes: file.sizeBytes,
+        contentType: file.contentType,
+      });
+      const confirmed = await call(
+        "POST",
+        `/v1/me/registration/documents/${target.body.documentId}/confirm`,
+        undefined,
+        { token: memberToken },
+      );
+      expect(confirmed.status).toBe(200);
+    }
+
     const verified = await call(
       "POST",
       `/v1/registrations/${pid}/verify`,
-      undefined,
+      review,
       { token: admin.token, idem: randomUUID() },
     );
     expect(verified.status).toBe(200);

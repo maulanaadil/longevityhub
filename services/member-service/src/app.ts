@@ -8,12 +8,15 @@ import {
   ScheduleListResponse,
   ScheduleView,
   UpdateScheduleRequest,
+  VerifyRegistrationRequest,
   AssignCoachRequest,
   CoachListResponse,
   CreateInvoiceRequest,
   PassportDataRequest,
   PassportPrintView,
   DecideScreeningRequest,
+  DocumentUploadRequest,
+  DocumentUploadResponse,
   InvoiceQueueQuery,
   InvoiceQueueResponse,
   InvoiceView,
@@ -53,6 +56,7 @@ import {
 } from "@repo/service-kit";
 import { SERVICE, type MemberDeps } from "./services/data";
 import { submitAgreements } from "./services/agreements";
+import * as documents from "./services/documents";
 import * as billing from "./services/invoices";
 import * as membership from "./services/membership";
 import * as scheduling from "./services/schedules";
@@ -84,6 +88,7 @@ const MembershipParam = z.object({ membershipId: z.uuid() });
 const PassportParam = z.object({ passportId: z.uuid() });
 const ScheduleParam = z.object({ scheduleId: z.uuid() });
 const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
+const DocumentParam = z.object({ documentId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
   const app = createService({
@@ -145,6 +150,54 @@ export const buildApp = (deps: MemberAppDeps) => {
     }),
     async (c) =>
       c.json(await registration.getMine(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/registration/documents/upload-url",
+      tags: ["registration"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Short-lived URL to upload the KTP photo or the motivation video while waiting for verification",
+      request: jsonBody(DocumentUploadRequest),
+      responses: {
+        201: jsonContent(DocumentUploadResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await documents.createDocumentUpload(
+          deps,
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/registration/documents/{documentId}/confirm",
+      tags: ["registration"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      request: { params: DocumentParam },
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await documents.confirmDocument(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("param").documentId,
+        ),
+        200,
+      ),
   );
 
   app.openapi(
@@ -248,8 +301,11 @@ export const buildApp = (deps: MemberAppDeps) => {
       security: bearerSecurity,
       middleware: [hubAdmins],
       summary:
-        "Verify the Calon Member: issues the Member ID and opens the first screening",
-      request: { params: ProfileParam },
+        "Verify the Calon Member after reviewing the motivation video and identifying the KTP: issues the Member ID and opens the first screening",
+      request: {
+        params: ProfileParam,
+        ...jsonBody(VerifyRegistrationRequest),
+      },
       responses: { 200: jsonContent(ProfileView), ...errorResponses },
     }),
     async (c) =>
@@ -259,6 +315,7 @@ export const buildApp = (deps: MemberAppDeps) => {
           ctx(c),
           getPrincipal(c),
           c.req.valid("param").profileId,
+          c.req.valid("json"),
         ),
         200,
       ),

@@ -14,11 +14,19 @@ const failure = (error: unknown): ActionState => ({
       : "Terjadi kesalahan, coba lagi.",
 });
 
-export async function verifyMember(profileId: string): Promise<ActionState> {
+export async function verifyMember(
+  profileId: string,
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
   try {
     await staffApi<ProfileView>(`/v1/registrations/${profileId}/verify`, {
       method: "POST",
-      body: {},
+      body: {
+        motivationNote: String(form.get("motivationNote") ?? "").trim(),
+        nik: String(form.get("nik") ?? "").trim(),
+        identityMatches: form.get("identityMatches") === "on",
+      },
     });
   } catch (error) {
     return failure(error);

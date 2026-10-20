@@ -78,6 +78,20 @@
       "when": 1791909278229,
       "tag": "0010_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792471774661,
+      "tag": "0011_registration_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792473030531,
+      "tag": "0012_registration_review",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import {
   AgreementType,
   type CoachView,
   type ProfileView,
+  type RegistrationDocumentView,
   type ScheduleView,
 } from "@repo/contracts";
 import Link from "next/link";
@@ -53,13 +54,15 @@ export default async function VerificationDetail({
     throw error;
   });
   const screening = profile.screening;
-  const schedules = profile.membership
-    ? (
-        await staffApi<{ items: ScheduleView[] }>(
-          `/v1/schedules?${new URLSearchParams({ profileId: profile.profileId, status: "TERJADWAL" })}`,
-        )
-      ).items
-    : [];
+  const awaitingScreening = screening?.status === "MENUNGGU_SKRINING";
+  const schedules =
+    profile.membership || awaitingScreening
+      ? (
+          await staffApi<{ items: ScheduleView[] }>(
+            `/v1/schedules?${new URLSearchParams({ profileId: profile.profileId, status: "TERJADWAL" })}`,
+          )
+        ).items
+      : [];
   const coaches = profile.membership
     ? (
         await staffApi<{ items: CoachView[] }>(
@@ -110,8 +113,14 @@ export default async function VerificationDetail({
                   value={formatDate(profile.verifiedAt)}
                 />
               )}
+              {profile.nik && <Field label="NIK" value={profile.nik} />}
             </dl>
           </Card>
+
+          <DocumentsCard
+            documents={profile.documents}
+            motivationNote={profile.motivationNote}
+          />
 
           {profile.status === "DITOLAK" && (
             <Card title="Alasan penolakan">
@@ -228,11 +237,15 @@ export default async function VerificationDetail({
             </Card>
           )}
 
-          {profile.membership && (
-            <Card title="Jadwal">
+          {(profile.membership || awaitingScreening) && (
+            <Card
+              title={profile.membership ? "Jadwal" : "Jadwal skrining di Hub"}
+            >
               {schedules.length === 0 ? (
                 <p className="text-[15px] text-muted">
-                  Belum ada jadwal mendatang.
+                  {profile.membership
+                    ? "Belum ada jadwal mendatang."
+                    : "Belum ada jadwal kedatangan. Skrining awal dilakukan dokter di Hub."}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-3">
@@ -253,10 +266,16 @@ export default async function VerificationDetail({
                 </ul>
               )}
               <Link
-                href={newScheduleHref(profile.profileId, profile.fullName)}
+                href={newScheduleHref(
+                  profile.profileId,
+                  profile.fullName,
+                  profile.membership ? "BASELINE" : "SKRINING",
+                )}
                 className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
               >
-                Buat jadwal
+                {profile.membership
+                  ? "Buat jadwal"
+                  : "Jadwalkan skrining di Hub"}
               </Link>
             </Card>
           )}
@@ -367,9 +386,68 @@ export default async function VerificationDetail({
           <DecisionPanel
             profileId={profile.profileId}
             fullName={profile.fullName}
+            birthDate={formatBirthDate(profile.birthDate)}
+            documentsComplete={profile.documentsComplete}
           />
         )}
       </div>
     </>
+  );
+}
+
+function DocumentsCard({
+  documents,
+  motivationNote,
+}: {
+  documents: RegistrationDocumentView[];
+  motivationNote: string | null;
+}) {
+  const ktp = documents.find((d) => d.type === "KTP");
+  const video = documents.find((d) => d.type === "VIDEO_MOTIVASI");
+  return (
+    <Card title="KTP & video perkenalan">
+      <div className="grid gap-6 md:grid-cols-2">
+        <figure className="flex flex-col gap-2">
+          <figcaption className="text-[13px] font-semibold text-muted">
+            Foto KTP
+          </figcaption>
+          {ktp?.downloadUrl ? (
+            <a href={ktp.downloadUrl} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not a static asset */}
+              <img
+                src={ktp.downloadUrl}
+                alt="Foto KTP calon member"
+                className="max-h-[320px] w-auto rounded-2xl border border-line"
+              />
+            </a>
+          ) : (
+            <p className="text-[15px] text-muted">Belum diunggah</p>
+          )}
+        </figure>
+        <figure className="flex flex-col gap-2">
+          <figcaption className="text-[13px] font-semibold text-muted">
+            Video perkenalan: kenapa ingin bergabung
+          </figcaption>
+          {video?.downloadUrl ? (
+            <video
+              src={video.downloadUrl}
+              controls
+              preload="metadata"
+              className="max-h-[320px] w-full rounded-2xl border border-line bg-ink"
+            />
+          ) : (
+            <p className="text-[15px] text-muted">Belum diunggah</p>
+          )}
+        </figure>
+      </div>
+      {motivationNote && (
+        <p className="mt-5 rounded-2xl bg-fill px-5 py-4 text-[15px] leading-relaxed">
+          <span className="mb-1 block text-[13px] font-semibold text-muted">
+            Catatan motivasi dari Admin Hub
+          </span>
+          {motivationNote}
+        </p>
+      )}
+    </Card>
   );
 }

@@ -28,12 +28,12 @@ const acceptAll = (overrides: Partial<Record<AgreementType, object>> = {}) => ({
 
 const screenedMember = async (healthStatus: "KUNING" | "MERAH" | null) => {
   const m = await t.member();
-  const reg = await t.register(m.token);
+  const reg = await t.registerReady(m.token);
   const admin = await t.staff("ADMIN_CRM", [t.hubA]);
   const verified = await t.call(
     "POST",
     `/v1/registrations/${reg.body.profileId}/verify`,
-    undefined,
+    t.verifyReview(),
     { token: admin.token },
   );
   await t.call(

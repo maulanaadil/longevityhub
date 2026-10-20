@@ -15,8 +15,9 @@ import { Detail } from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { useRegistration } from "@/hooks/use-registration";
-import { cancelInvoice, uploadProof, useSetInvoice, type PickedProof, type UploadStage } from "@/hooks/use-invoice";
+import { cancelInvoice, uploadProof, useSetInvoice, type PickedProof } from "@/hooks/use-invoice";
 import { formatDate, formatDueDate } from "@/lib/format";
+import type { UploadStage } from "@/lib/upload";
 import { brand, colors } from "@/theme/colors";
 
 const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));

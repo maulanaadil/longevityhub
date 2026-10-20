@@ -7,8 +7,9 @@ import {
 } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { api, ApiError, reachableUploadUrl } from "@/lib/api";
+import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
+import { sendToStorage, type PickedFile, type UploadStage } from "@/lib/upload";
 
 export const isEligible = (profile: Pick<ProfileView, "screening">) =>
   profile.screening?.eligibility === "LAYAK" || profile.screening?.eligibility === "LAYAK_BERSYARAT";
@@ -32,36 +33,19 @@ export const createInvoice = (packageId: string, period: BillingPeriod) =>
 
 export const cancelInvoice = (invoiceId: string) => api.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/cancel`);
 
-export type PickedProof = {
-  uri: string;
-  fileName: string;
-  contentType: "image/jpeg" | "image/png";
-  fileSize?: number;
-};
-
-export type UploadStage = "preparing" | "uploading" | "confirming";
+export type PickedProof = PickedFile & { contentType: "image/jpeg" | "image/png" };
 
 export const uploadProof = async (invoiceId: string, file: PickedProof, onStage: (stage: UploadStage) => void) => {
-  onStage("preparing");
-  const blob = await (await fetch(file.uri)).blob();
-  const sizeBytes = blob.size || file.fileSize || 0;
-  if (sizeBytes > PROOF_MAX_BYTES) throw new Error("Ukuran berkas maksimal 10 MB.");
-
-  const target = await api.post<ProofUploadResponse>(`/v1/me/invoices/${invoiceId}/proofs/upload-url`, {
-    fileName: file.fileName,
-    contentType: file.contentType,
-    sizeBytes,
-  });
-
-  onStage("uploading");
-  let res: Response;
-  try {
-    res = await fetch(reachableUploadUrl(target.uploadUrl), { method: target.method, headers: target.headers, body: blob });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Tidak dapat mengunggah berkas. Periksa koneksi Anda.");
-  }
-  if (!res.ok) throw new ApiError(res.status, "UPSTREAM_UNAVAILABLE", "Unggah berkas gagal, coba lagi.");
-
-  onStage("confirming");
+  const target = await sendToStorage(
+    file,
+    PROOF_MAX_BYTES,
+    (sizeBytes) =>
+      api.post<ProofUploadResponse>(`/v1/me/invoices/${invoiceId}/proofs/upload-url`, {
+        fileName: file.fileName,
+        contentType: file.contentType,
+        sizeBytes,
+      }),
+    onStage,
+  );
   return api.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/proofs/${target.proofId}/confirm`);
 };

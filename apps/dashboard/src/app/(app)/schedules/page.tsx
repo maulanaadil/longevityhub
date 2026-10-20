@@ -40,6 +40,7 @@ import { setScheduleStatus } from "./actions";
 type Search = Promise<{ view?: string; date?: string; selected?: string }>;
 
 const LEGEND = [
+  { label: "Skrining di Hub", color: "rose" },
   { label: "Baseline", color: "brand" },
   { label: "Monitoring minggu 6/12", color: "blue" },
   { label: "Onboarding", color: "green" },

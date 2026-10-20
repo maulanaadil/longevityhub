@@ -175,6 +175,7 @@ export const MEMBERSHIP_STATUS_TONE: Record<MembershipStatus, Tone> = {
 };
 
 export const SCHEDULE_TYPE_LABEL: Record<ScheduleType, string> = {
+  SKRINING: "Skrining awal di Hub",
   BASELINE: "Baseline / Longevity Assessment",
   MONITORING_MINGGU_6: "Monitoring minggu 6",
   MONITORING_MINGGU_12: "Monitoring minggu 12",

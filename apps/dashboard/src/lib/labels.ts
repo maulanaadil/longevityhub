@@ -109,6 +109,7 @@ export const DIRECTIVE_LABEL = {
 } as const;
 
 export const SCHEDULE_TYPE_LABEL = {
+  SKRINING: "Skrining awal di Hub",
   BASELINE: "Baseline / Longevity Assessment",
   MONITORING_MINGGU_6: "Monitoring minggu 6",
   MONITORING_MINGGU_12: "Monitoring minggu 12",
@@ -117,6 +118,7 @@ export const SCHEDULE_TYPE_LABEL = {
 } as const;
 
 export const SCHEDULE_TYPE_COLOR = {
+  SKRINING: "rose",
   BASELINE: "brand",
   MONITORING_MINGGU_6: "blue",
   MONITORING_MINGGU_12: "blue",

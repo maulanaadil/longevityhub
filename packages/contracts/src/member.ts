@@ -7,12 +7,13 @@ import {
   RegistrationStatus,
   ScreeningDirective,
   CommunicationPreference,
+  RegistrationDocumentType,
   ScreeningStatus,
   Sex,
 } from "./enums";
 import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
-import { InvoiceView } from "./invoices";
+import { InvoiceView, ProofUploadResponse } from "./invoices";
 import { MembershipView } from "./membership";
 
 export const RegisterProfileRequest = z.object({
@@ -22,6 +23,54 @@ export const RegisterProfileRequest = z.object({
   hubId: z.uuid(),
 });
 export type RegisterProfileRequest = z.infer<typeof RegisterProfileRequest>;
+
+export const DOCUMENT_MAX_BYTES = {
+  KTP: 10 * 1024 * 1024,
+  VIDEO_MOTIVASI: 150 * 1024 * 1024,
+} as const satisfies Record<RegistrationDocumentType, number>;
+export const MOTIVATION_VIDEO_MAX_SECONDS = 5 * 60;
+
+const documentFile = {
+  fileName: z.string().trim().min(1).max(200),
+};
+
+export const DocumentUploadRequest = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("KTP"),
+    ...documentFile,
+    contentType: z.enum(["image/jpeg", "image/png"]),
+    sizeBytes: z.number().int().positive().max(DOCUMENT_MAX_BYTES.KTP),
+  }),
+  z.object({
+    type: z.literal("VIDEO_MOTIVASI"),
+    ...documentFile,
+    contentType: z.enum(["video/mp4", "video/quicktime"]),
+    sizeBytes: z
+      .number()
+      .int()
+      .positive()
+      .max(DOCUMENT_MAX_BYTES.VIDEO_MOTIVASI),
+  }),
+]);
+export type DocumentUploadRequest = z.infer<typeof DocumentUploadRequest>;
+
+export const DocumentUploadResponse = ProofUploadResponse.omit({
+  proofId: true,
+}).extend({ documentId: z.uuid() });
+export type DocumentUploadResponse = z.infer<typeof DocumentUploadResponse>;
+
+export const RegistrationDocumentView = z.object({
+  documentId: z.uuid(),
+  type: RegistrationDocumentType,
+  fileName: z.string(),
+  contentType: z.string(),
+  uploadedAt: z.string(),
+  downloadUrl: z
+    .string()
+    .nullable()
+    .describe("Short-lived URL, only for Admin Hub"),
+});
+export type RegistrationDocumentView = z.infer<typeof RegistrationDocumentView>;
 
 /** Informasi kesehatan awal, filled by the member (SOP Registrasi langkah 4). */
 export const HealthInfoRequest = z.object({
@@ -71,6 +120,15 @@ export const ProfileView = z.object({
   createdAt: z.string(),
   verifiedAt: z.string().nullable(),
   rejectionReason: z.string().nullable(),
+  documents: z
+    .array(RegistrationDocumentView)
+    .describe("Latest uploaded file per type"),
+  documentsComplete: z.boolean(),
+  nik: z.string().nullable().describe("Recorded by Admin Hub from the KTP"),
+  motivationNote: z
+    .string()
+    .nullable()
+    .describe("Admin Hub's summary of the motivation video"),
   screening: ScreeningView.nullable(),
   agreements: z.array(AgreementRecordView),
   agreementsComplete: z.boolean(),
@@ -98,10 +156,26 @@ export const RegistrationQueueItem = z.object({
   hubName: z.string().nullable(),
   status: RegistrationStatus,
   memberNumber: z.string().nullable(),
+  documentsComplete: z.boolean(),
   createdAt: z.string(),
 });
 export type RegistrationQueueItem = z.infer<typeof RegistrationQueueItem>;
 export const RegistrationQueueResponse = paginated(RegistrationQueueItem);
+
+/** Admin Hub reviews the motivation video first, then identifies the Calon Member from the KTP. */
+export const VerifyRegistrationRequest = z.object({
+  motivationNote: z.string().trim().min(10).max(1000),
+  nik: z
+    .string()
+    .trim()
+    .regex(/^\d{16}$/, "NIK terdiri dari 16 angka"),
+  identityMatches: z.literal(true, {
+    error: "Pastikan nama dan tanggal lahir sesuai KTP",
+  }),
+});
+export type VerifyRegistrationRequest = z.infer<
+  typeof VerifyRegistrationRequest
+>;
 
 export const RejectRequest = z.object({
   reason: z.string().trim().min(5).max(500),

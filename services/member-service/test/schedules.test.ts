@@ -207,6 +207,39 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     ]);
   });
 
+  it("schedules the screening visit at the hub before any membership", async () => {
+    const m = await t.member();
+    const reg = await t.registerReady(m.token);
+    const profileId = reg.body.profileId as string;
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const visit = {
+      profileId,
+      type: "SKRINING",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      location: "Hub Jakarta",
+    };
+    expect((await create(admin.token, visit)).status).toBe(409);
+
+    await t.call(
+      "POST",
+      `/v1/registrations/${profileId}/verify`,
+      t.verifyReview(),
+      { token: admin.token },
+    );
+    const res = await create(admin.token, visit);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ type: "SKRINING", status: "TERJADWAL" });
+    const mine = await t.call("GET", "/v1/me/schedules", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.items.map((s: { type: string }) => s.type)).toEqual([
+      "SKRINING",
+    ]);
+    expect(
+      (await create(admin.token, { ...visit, type: "BASELINE" })).body.code,
+    ).toBe("MEMBERSHIP_NOT_ACTIVE");
+  });
+
   it("needs an active membership and stays inside the hub", async () => {
     const m = await t.member();
     const reg = await t.register(m.token);
