@@ -259,6 +259,34 @@ describe("registration documents", () => {
     expect(duplicate.body.code).toBe("NIK_ALREADY_REGISTERED");
   });
 
+  it("shows the full NIK only to Admin Hub", async () => {
+    const m = await registered();
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const doctor = await t.staff("DOKTER", [t.hubA]);
+    const review = t.verifyReview();
+    const verified = await verify(admin.token, m.profileId, review);
+    const masked = `${review.nik.slice(0, 4)}********${review.nik.slice(-4)}`;
+
+    const staffView = await t.call(
+      "GET",
+      `/v1/registrations/${m.profileId}`,
+      undefined,
+      { token: admin.token },
+    );
+    expect(staffView.body.nik).toBe(review.nik);
+    const own = await t.call("GET", "/v1/me/registration", undefined, {
+      token: m.token,
+    });
+    expect(own.body.nik).toBe(masked);
+    const screening = await t.call(
+      "GET",
+      `/v1/screenings/${verified.body.screening.screeningId}`,
+      undefined,
+      { token: doctor.token },
+    );
+    expect(screening.body.profile.nik).toBe(masked);
+  });
+
   it("keeps the latest upload per type and confirms only stored files", async () => {
     const m = await t.member();
     await t.register(m.token);
