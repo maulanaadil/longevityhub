@@ -51,6 +51,13 @@
           "microphonePermission": "LongevityHub memerlukan mikrofon untuk merekam suara pada video perkenalan Anda."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "LongevityHub memerlukan kamera untuk memotret KTP, merekam video perkenalan, dan memotret bukti pembayaran.",
+          "recordAudioAndroid": false
+        }
+      ],
       "expo-secure-store",
       "react-native-compressor"
     ],

@@ -4,6 +4,7 @@ import {
   type RegistrationDocumentView,
 } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
+import * as Device from "expo-device";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
@@ -13,6 +14,7 @@ import { Alert, Text, View } from "react-native";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
+import { KtpCamera } from "@/components/ktp-camera";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
@@ -59,8 +61,15 @@ const DOCUMENTS: {
   },
 ];
 
+const cameraAvailable = () => {
+  if (Device.isDevice) return true;
+  Alert.alert("Kamera tidak tersedia", "Simulator tidak memiliki kamera. Gunakan Pilih dari galeri.");
+  return false;
+};
+
 const pick = async (type: RegistrationDocumentType, source: Source): Promise<PickedDocument | null> => {
   const video = type === "VIDEO_MOTIVASI";
+  if (source === "camera" && !cameraAvailable()) return null;
   if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
     Alert.alert("Izin kamera diperlukan", "Aktifkan akses kamera untuk LongevityHub di Pengaturan.");
     return null;
@@ -135,6 +144,7 @@ function DocumentCard({
   const [stage, setStage] = useState<UploadStage>("preparing");
   const [compressing, setCompressing] = useState<number | null>(null);
   const [source, setSource] = useState<Source>("camera");
+  const [framing, setFraming] = useState(false);
 
   const upload = useMutation({
     mutationFn: async (file: PickedDocument) => {
@@ -155,6 +165,10 @@ function DocumentCard({
 
   const choose = async (from: Source) => {
     setSource(from);
+    if (type === "KTP" && from === "camera") {
+      if (cameraAvailable()) setFraming(true);
+      return;
+    }
     const file = await pick(type, from);
     if (file) upload.mutate(file);
   };
@@ -180,6 +194,16 @@ function DocumentCard({
         </Text>
       )}
       <InlineError error={upload.error} />
+      {type === "KTP" && (
+        <KtpCamera
+          visible={framing}
+          onClose={() => setFraming(false)}
+          onCapture={(uri) => {
+            setFraming(false);
+            upload.mutate({ type, uri, fileName: "ktp.jpg", contentType: "image/jpeg" });
+          }}
+        />
+      )}
       {editable && (
         <View style={{ gap: 10 }}>
           <Button
