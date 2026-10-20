@@ -17,7 +17,13 @@ import {
 } from "@repo/service-kit";
 import type { z } from "zod";
 import type { CreateScheduleRequest as CreateSchema } from "@repo/contracts";
-import { hubRefs, memberships, profiles, schedules } from "../db/schema";
+import {
+  hubRefs,
+  memberships,
+  profiles,
+  schedules,
+  screenings,
+} from "../db/schema";
 import {
   assertSameHub,
   cursorOffset,
@@ -85,6 +91,33 @@ const activeMembership = async (
   return m;
 };
 
+/** The first screening happens in person at the hub, so it is scheduled before any membership exists. */
+const assertScreeningOpen = async (db: DbOrTx, profileId: string) => {
+  const [s] = await db
+    .select({ status: screenings.status })
+    .from(screenings)
+    .where(eq(screenings.profileId, profileId));
+  if (s?.status !== "MENUNGGU_SKRINING")
+    throw new AppError("INVALID_STATUS_TRANSITION", {
+      extra: { screening: s?.status ?? null },
+    });
+  return null;
+};
+
+const requireMembership = async (
+  db: DbOrTx,
+  p: { id: string; hubId: string },
+) => {
+  const hub = await getHub(db, p.hubId);
+  const membership = await activeMembership(
+    db,
+    p.id,
+    hub?.timezone ?? "Asia/Jakarta",
+  );
+  if (!membership) throw new AppError("MEMBERSHIP_NOT_ACTIVE");
+  return membership.id;
+};
+
 export const createSchedule = async (
   deps: MemberDeps,
   ctx: ActionContext,
@@ -93,13 +126,10 @@ export const createSchedule = async (
 ) => {
   const p = await getProfile(deps.db, input.profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
-  const hub = await getHub(deps.db, p.hubId);
-  const membership = await activeMembership(
-    deps.db,
-    p.id,
-    hub?.timezone ?? "Asia/Jakarta",
-  );
-  if (!membership) throw new AppError("MEMBERSHIP_NOT_ACTIVE");
+  const membershipId =
+    input.type === "SKRINING"
+      ? await assertScreeningOpen(deps.db, p.id)
+      : await requireMembership(deps.db, p);
 
   let officer = { userId: actor.userId, name: "" };
   if (input.officerUserId && input.officerUserId !== actor.userId) {
@@ -118,7 +148,7 @@ export const createSchedule = async (
       .values({
         profileId: p.id,
         hubId: p.hubId,
-        membershipId: membership.id,
+        membershipId,
         type: input.type,
         startsAt: new Date(input.startsAt),
         durationMinutes: input.durationMinutes,

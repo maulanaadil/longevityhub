@@ -6,8 +6,10 @@ import {
   type AgreementRecordView,
   type InvoiceView,
   type MembershipView,
+  RegistrationDocumentType,
   type PaymentInstructions,
   type ProfileView,
+  type RegistrationDocumentView,
   type ScreeningView,
 } from "@repo/contracts";
 import {
@@ -33,6 +35,7 @@ import {
   passports,
   paymentProofs,
   profiles,
+  registrationDocuments,
   screenings,
 } from "../db/schema";
 
@@ -234,6 +237,39 @@ export const latestAgreements = async (
   }));
 };
 
+/** Latest confirmed upload per document type. */
+export const latestDocuments = async (
+  db: DbOrTx,
+  profileId: string,
+): Promise<RegistrationDocumentView[]> => {
+  const rows = await db
+    .selectDistinctOn([registrationDocuments.type])
+    .from(registrationDocuments)
+    .where(
+      and(
+        eq(registrationDocuments.profileId, profileId),
+        isNotNull(registrationDocuments.uploadedAt),
+      ),
+    )
+    .orderBy(
+      asc(registrationDocuments.type),
+      desc(registrationDocuments.uploadedAt),
+    );
+  return rows.map((d) => ({
+    documentId: d.id,
+    type: d.type,
+    fileName: d.fileName,
+    contentType: d.contentType,
+    uploadedAt: d.uploadedAt!.toISOString(),
+    downloadUrl: null,
+  }));
+};
+
+export const documentsComplete = (documents: { type: string }[]) =>
+  RegistrationDocumentType.options.every((type) =>
+    documents.some((d) => d.type === type),
+  );
+
 export const passportDataComplete = (p: ProfileRow) =>
   !!(
     p.address &&
@@ -253,6 +289,7 @@ export const profileView = async (
     .from(screenings)
     .where(eq(screenings.profileId, p.id));
   const records = await latestAgreements(db, p.id);
+  const documents = await latestDocuments(db, p.id);
   return {
     profileId: p.id,
     userId: p.userId,
@@ -267,6 +304,10 @@ export const profileView = async (
     createdAt: p.createdAt.toISOString(),
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
     rejectionReason: p.rejectionReason,
+    documents,
+    documentsComplete: documentsComplete(documents),
+    nik: p.nik,
+    motivationNote: p.motivationNote,
     screening: screening ? screeningView(screening) : null,
     agreements: records,
     agreementsComplete: agreementsComplete(records),

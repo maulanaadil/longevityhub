@@ -30,9 +30,14 @@ import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
 
-type Step = { key: "verification" | "screening" | "agreements" | "passportData" | "payment"; title: string; done: boolean; detail?: string | null };
+type Step = { key: "documents" | "verification" | "screening" | "agreements" | "passportData" | "payment"; title: string; done: boolean; detail?: string | null };
 
 const journey = (p: ProfileView): Step[] => [
+  {
+    key: "documents",
+    title: "Foto KTP & video perkenalan",
+    done: p.documentsComplete || p.status !== "MENUNGGU_VERIFIKASI",
+  },
   {
     key: "verification",
     title: "Verifikasi data oleh Admin Hub",
@@ -41,7 +46,7 @@ const journey = (p: ProfileView): Step[] => [
   },
   {
     key: "screening",
-    title: "Skrining awal oleh dokter",
+    title: "Skrining awal di Hub",
     done: p.screening?.status === "SELESAI",
     detail: p.screening?.eligibility && ELIGIBILITY_LABEL[p.screening.eligibility],
   },
@@ -204,19 +209,33 @@ function Journey({ profile }: { profile: ProfileView }) {
 
 function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"] }) {
   switch (step) {
+    case "documents":
+      return (
+        <NextStepCard
+          testID="documents-card"
+          title="Foto KTP & video perkenalan"
+          body="Unggah foto KTP dan video singkat tentang alasan Anda bergabung. Admin Hub memeriksanya sebelum menerbitkan Member ID."
+          action={{ testID: "documents-open", label: "Unggah sekarang", href: "/registration-documents" }}
+        />
+      );
     case "verification":
       return (
         <Card testID="registration-card">
           <RegistrationStatusPill profile={profile} testID="registration-status" />
           <Heading>Menunggu verifikasi Admin Hub</Heading>
           <Body>
-            Admin {profile.hubName ?? "Hub"} akan memeriksa data Anda. Didaftarkan {formatDate(profile.createdAt)}.
+            Admin {profile.hubName ?? "Hub"} akan memeriksa KTP dan data Anda. Didaftarkan {formatDate(profile.createdAt)}.
           </Body>
         </Card>
       );
     case "screening":
       return profile.screening ? (
-        <ScreeningCard screening={profile.screening} audience="member" onFillHealthInfo={() => router.push("/health-info")} />
+        <ScreeningCard
+          screening={profile.screening}
+          audience="member"
+          hubName={profile.hubName}
+          onFillHealthInfo={() => router.push("/health-info")}
+        />
       ) : null;
     case "agreements":
       return (
@@ -241,7 +260,7 @@ function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"
   }
 }
 
-type Href = "/agreements" | "/passport-data" | "/packages" | "/invoice" | "/member-onboarding";
+type Href = "/registration-documents" | "/agreements" | "/passport-data" | "/packages" | "/invoice" | "/member-onboarding";
 
 function NextStepCard({
   testID,

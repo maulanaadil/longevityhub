@@ -1,0 +1,205 @@
+import {
+  MOTIVATION_VIDEO_MAX_SECONDS,
+  type RegistrationDocumentType,
+  type RegistrationDocumentView,
+} from "@repo/contracts";
+import { useMutation } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Alert, Text, View } from "react-native";
+
+import { Button } from "@/components/button";
+import { Card } from "@/components/card";
+import { Title, TopBar } from "@/components/header";
+import { ScreenScroll } from "@/components/screen";
+import { ErrorState, InlineError, LoadingState } from "@/components/states";
+import { StatusPill } from "@/components/status-pill";
+import { uploadDocument, useRegistration, useSetRegistration, type PickedDocument } from "@/hooks/use-registration";
+import { formatDateTime } from "@/lib/format";
+import { compressVideo, type UploadStage } from "@/lib/upload";
+import { colors } from "@/theme/colors";
+
+const VIDEO_MAX_MINUTES = MOTIVATION_VIDEO_MAX_SECONDS / 60;
+
+const STAGE_LABEL: Record<UploadStage, string> = {
+  preparing: "Menyiapkan berkas…",
+  uploading: "Mengunggah…",
+  confirming: "Mengirim ke Admin Hub…",
+};
+
+type Source = "camera" | "library";
+
+const DOCUMENTS: {
+  type: RegistrationDocumentType;
+  title: string;
+  points: string[];
+  camera: string;
+}[] = [
+  {
+    type: "KTP",
+    title: "Foto KTP",
+    points: [
+      "Gunakan KTP asli yang masih berlaku, bukan fotokopi.",
+      "Pastikan seluruh kartu terlihat, tidak buram, dan tidak terkena pantulan cahaya.",
+      "Admin Hub mencocokkan nama dan tanggal lahir dengan data pendaftaran Anda.",
+    ],
+    camera: "Foto KTP",
+  },
+  {
+    type: "VIDEO_MOTIVASI",
+    title: "Video perkenalan",
+    points: [
+      "Perkenalkan diri Anda dan ceritakan kenapa ingin bergabung dengan Hub.",
+      "Sampaikan target kesehatan yang ingin Anda capai.",
+      `Durasi maksimal ${VIDEO_MAX_MINUTES} menit, wajah terlihat jelas.`,
+    ],
+    camera: "Rekam video",
+  },
+];
+
+const pick = async (type: RegistrationDocumentType, source: Source): Promise<PickedDocument | null> => {
+  const video = type === "VIDEO_MOTIVASI";
+  if (source === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+    Alert.alert("Izin kamera diperlukan", "Aktifkan akses kamera untuk LongevityHub di Pengaturan.");
+    return null;
+  }
+  const options: ImagePicker.ImagePickerOptions = video
+    ? { mediaTypes: ["videos"], videoMaxDuration: MOTIVATION_VIDEO_MAX_SECONDS, allowsEditing: true }
+    : { mediaTypes: ["images"], quality: 0.8 };
+  const result =
+    source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+  const asset = result.assets?.[0];
+  if (result.canceled || !asset) return null;
+  if (video && asset.duration && asset.duration > (MOTIVATION_VIDEO_MAX_SECONDS + 1) * 1000) {
+    Alert.alert("Video terlalu panjang", `Pilih atau rekam video maksimal ${VIDEO_MAX_MINUTES} menit.`);
+    return null;
+  }
+  if (video)
+    return { type, uri: asset.uri, fileName: asset.fileName ?? "video-perkenalan.mp4", contentType: "video/mp4" };
+  const contentType = asset.mimeType === "image/png" ? "image/png" : "image/jpeg";
+  return {
+    type,
+    uri: asset.uri,
+    fileName: asset.fileName ?? (contentType === "image/png" ? "ktp.png" : "ktp.jpg"),
+    contentType,
+    fileSize: asset.fileSize,
+  };
+};
+
+export function RegistrationDocuments() {
+  const registration = useRegistration();
+  const profile = registration.data;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar onBack={() => router.back()} />
+      {!profile ? (
+        registration.error ? (
+          <ErrorState error={registration.error} onRetry={() => registration.refetch()} />
+        ) : (
+          <LoadingState />
+        )
+      ) : (
+        <ScreenScroll testID="registration-documents" hasTopBar>
+          <Title subtitle="Admin Hub memeriksa KTP dan video Anda sebelum menerbitkan Member ID.">
+            KTP & video perkenalan
+          </Title>
+          {DOCUMENTS.map((doc) => (
+            <DocumentCard
+              key={doc.type}
+              {...doc}
+              uploaded={profile.documents.find((d) => d.type === doc.type)}
+              editable={profile.status === "MENUNGGU_VERIFIKASI"}
+            />
+          ))}
+          {profile.documentsComplete && (
+            <Button testID="documents-done" label="Selesai" variant="secondary" onPress={() => router.back()} />
+          )}
+        </ScreenScroll>
+      )}
+    </View>
+  );
+}
+
+function DocumentCard({
+  type,
+  title,
+  points,
+  camera,
+  uploaded,
+  editable,
+}: (typeof DOCUMENTS)[number] & { uploaded: RegistrationDocumentView | undefined; editable: boolean }) {
+  const setRegistration = useSetRegistration();
+  const [stage, setStage] = useState<UploadStage>("preparing");
+  const [compressing, setCompressing] = useState<number | null>(null);
+  const [source, setSource] = useState<Source>("camera");
+
+  const upload = useMutation({
+    mutationFn: async (file: PickedDocument) => {
+      const ready = file.type === "VIDEO_MOTIVASI" ? { ...file, ...(await compressVideo(file, setCompressing)) } : file;
+      setCompressing(null);
+      return uploadDocument(ready, setStage);
+    },
+    onSettled: () => setCompressing(null),
+    onSuccess: (profile) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setRegistration(profile);
+    },
+    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+  });
+
+  const progressLabel =
+    compressing !== null ? `Mengompres video ${Math.round(compressing * 100)}%` : STAGE_LABEL[stage];
+
+  const choose = async (from: Source) => {
+    setSource(from);
+    const file = await pick(type, from);
+    if (file) upload.mutate(file);
+  };
+
+  return (
+    <Card title={title} testID={`document-${type}`}>
+      <StatusPill
+        label={uploaded ? "Terunggah" : "Belum diunggah"}
+        tone={uploaded ? "success" : "neutral"}
+        testID={`document-${type}-status`}
+      />
+      <View style={{ gap: 8 }}>
+        {points.map((p) => (
+          <View key={p} style={{ flexDirection: "row", gap: 10 }}>
+            <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>•</Text>
+            <Text style={{ flex: 1, color: colors.label, fontSize: 15, lineHeight: 21 }}>{p}</Text>
+          </View>
+        ))}
+      </View>
+      {uploaded && (
+        <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>
+          {`${uploaded.fileName} · ${formatDateTime(uploaded.uploadedAt)}`}
+        </Text>
+      )}
+      <InlineError error={upload.error} />
+      {editable && (
+        <View style={{ gap: 10 }}>
+          <Button
+            testID={`document-${type}-camera`}
+            label={upload.isPending && source === "camera" ? progressLabel : uploaded ? `${camera} ulang` : camera}
+            variant={uploaded ? "secondary" : "primary"}
+            loading={upload.isPending && source === "camera"}
+            disabled={upload.isPending}
+            onPress={() => choose("camera")}
+          />
+          <Button
+            testID={`document-${type}-library`}
+            label={upload.isPending && source === "library" ? progressLabel : "Pilih dari galeri"}
+            variant="outline"
+            loading={upload.isPending && source === "library"}
+            disabled={upload.isPending}
+            onPress={() => choose("library")}
+          />
+        </View>
+      )}
+    </Card>
+  );
+}

@@ -105,9 +105,15 @@ export default async function VerificationQueue({
                     {item.memberNumber ?? "–"}
                   </td>
                   <td className="px-6 py-4">
-                    <Badge tone={STATUS_TONE[item.status]}>
-                      {STATUS_LABEL[item.status]}
-                    </Badge>
+                    <span className="inline-flex flex-wrap gap-2">
+                      <Badge tone={STATUS_TONE[item.status]}>
+                        {STATUS_LABEL[item.status]}
+                      </Badge>
+                      {item.status === "MENUNGGU_VERIFIKASI" &&
+                        !item.documentsComplete && (
+                          <Badge tone="warning">KTP/video belum lengkap</Badge>
+                        )}
+                    </span>
                   </td>
                 </tr>
               ))}

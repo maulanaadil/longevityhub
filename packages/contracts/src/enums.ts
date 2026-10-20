@@ -67,6 +67,10 @@ export type RegistrationStatus = z.infer<typeof RegistrationStatus>;
 export const Sex = z.enum(["LAKI_LAKI", "PEREMPUAN"]);
 export type Sex = z.infer<typeof Sex>;
 
+/** Uploaded by the Calon Member before Admin Hub verifies the registration. */
+export const RegistrationDocumentType = z.enum(["KTP", "VIDEO_MOTIVASI"]);
+export type RegistrationDocumentType = z.infer<typeof RegistrationDocumentType>;
+
 export const ScreeningStatus = z.enum(["MENUNGGU_SKRINING", "SELESAI"]);
 export type ScreeningStatus = z.infer<typeof ScreeningStatus>;
 
@@ -155,8 +159,9 @@ export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
 export const MembershipStatus = z.enum(["AKTIF", "BERAKHIR"]);
 export type MembershipStatus = z.infer<typeof MembershipStatus>;
 
-/** SOP Registrasi langkah 11: baseline, and for the 12-week program monitoring in week 6 and week 12. */
+/** SKRINING is the in-person screening visit at the hub; the rest follow SOP Registrasi langkah 11 and the 12-week program. */
 export const ScheduleType = z.enum([
+  "SKRINING",
   "BASELINE",
   "MONITORING_MINGGU_6",
   "MONITORING_MINGGU_12",

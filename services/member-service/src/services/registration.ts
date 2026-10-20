@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import type {
   RegisterProfileRequest,
   RegistrationStatus,
+  VerifyRegistrationRequest,
 } from "@repo/contracts";
 import {
   addBusinessDays,
@@ -11,18 +12,26 @@ import {
   type ActionContext,
   type Principal,
 } from "@repo/service-kit";
-import { hubRefs, profiles, screenings } from "../db/schema";
+import {
+  hubRefs,
+  profiles,
+  registrationDocuments,
+  screenings,
+} from "../db/schema";
 import { nextMemberNumber } from "../domain/member-number";
 import {
   assertSameHub,
   cursorOffset,
+  documentsComplete,
   getHub,
   getProfile,
+  latestDocuments,
   profileView,
   recordAudit,
   withoutClinicalNotes,
   type MemberDeps,
 } from "./data";
+import { withDocumentUrls } from "./documents";
 import { findHub } from "./hubs";
 
 /** Phone comes from the identity account so the member never types it twice (best effort). */
@@ -110,14 +119,35 @@ export const listQueue = async (
     )
     .limit(q.limit + 1)
     .offset(offset);
+  const page = rows.slice(0, q.limit);
+  const uploaded = page.length
+    ? await deps.db
+        .selectDistinct({
+          profileId: registrationDocuments.profileId,
+          type: registrationDocuments.type,
+        })
+        .from(registrationDocuments)
+        .where(
+          and(
+            inArray(
+              registrationDocuments.profileId,
+              page.map(({ p }) => p.id),
+            ),
+            isNotNull(registrationDocuments.uploadedAt),
+          ),
+        )
+    : [];
   return {
-    items: rows.slice(0, q.limit).map(({ p, hubName }) => ({
+    items: page.map(({ p, hubName }) => ({
       profileId: p.id,
       fullName: p.fullName,
       hubId: p.hubId,
       hubName,
       status: p.status,
       memberNumber: p.memberNumber,
+      documentsComplete: documentsComplete(
+        uploaded.filter((d) => d.profileId === p.id),
+      ),
       createdAt: p.createdAt.toISOString(),
     })),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
@@ -132,30 +162,42 @@ export const getForStaff = async (
   const p = await getProfile(deps.db, profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
   const view = await profileView(deps.db, p);
-  return withoutClinicalNotes(view);
+  return withDocumentUrls(deps, deps.db, withoutClinicalNotes(view));
 };
 
 /**
- * Verifies the Calon Member, issues the Member ID and opens the first screening for the doctor.
- * Idempotent: verifying an already verified member returns the same Member ID.
+ * After reviewing the motivation video and identifying the KTP, issues the Member ID and opens the first screening.
+ * Idempotent: verifying an already verified member returns the same Member ID. One NIK belongs to one member.
  */
 export const verify = async (
   deps: MemberDeps,
   ctx: ActionContext,
   actor: Principal,
   profileId: string,
+  input: VerifyRegistrationRequest,
 ) =>
   withTransaction(deps.db, async (tx) => {
     const p = await getProfile(tx, profileId, { lock: true });
     assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
     if (p.status === "TERVERIFIKASI")
-      return withoutClinicalNotes(await profileView(tx, p));
+      return withDocumentUrls(
+        deps,
+        tx,
+        withoutClinicalNotes(await profileView(tx, p)),
+      );
     if (p.status !== "MENUNGGU_VERIFIKASI")
       throw new AppError("INVALID_STATUS_TRANSITION", {
         extra: { status: p.status },
       });
     if (p.userId === actor.userId)
       throw new AppError("SELF_APPROVAL_FORBIDDEN");
+    if (!documentsComplete(await latestDocuments(tx, p.id)))
+      throw new AppError("DOCUMENTS_REQUIRED");
+    const [sameNik] = await tx
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(and(eq(profiles.nik, input.nik), ne(profiles.id, p.id)));
+    if (sameNik) throw new AppError("NIK_ALREADY_REGISTERED");
     const hub = await getHub(tx, p.hubId);
     if (!hub) throw new AppError("HUB_NOT_FOUND");
 
@@ -171,6 +213,8 @@ export const verify = async (
       .set({
         status: "TERVERIFIKASI",
         memberNumber,
+        nik: input.nik,
+        motivationNote: input.motivationNote,
         verifiedAt: now,
         verifiedBy: actor.userId,
       })
@@ -198,7 +242,11 @@ export const verify = async (
         screeningDueAt: dueAt.toISOString(),
       },
     });
-    return withoutClinicalNotes(await profileView(tx, verified!));
+    return withDocumentUrls(
+      deps,
+      tx,
+      withoutClinicalNotes(await profileView(tx, verified!)),
+    );
   });
 
 export const reject = async (
@@ -233,5 +281,5 @@ export const reject = async (
       after: { status: "DITOLAK" },
       reason,
     });
-    return profileView(tx, rejected!);
+    return withDocumentUrls(deps, tx, await profileView(tx, rejected!));
   });

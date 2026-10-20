@@ -1,8 +1,15 @@
-import type { HubView, ProfileView } from "@repo/contracts";
+import {
+  DOCUMENT_MAX_BYTES,
+  type DocumentUploadRequest,
+  type DocumentUploadResponse,
+  type HubView,
+  type ProfileView,
+} from "@repo/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "@/lib/api";
 import { keys } from "@/lib/query";
+import { sendToStorage, type PickedFile, type UploadStage } from "@/lib/upload";
 
 /** `null` means the member signed up but has not submitted the profile yet. */
 export const useRegistration = () =>
@@ -29,3 +36,21 @@ export const useHubs = () =>
     queryFn: () => api.public<{ items: HubView[] }>("/v1/hubs").then((r) => r.items),
     staleTime: 10 * 60_000,
   });
+
+export type PickedDocument = PickedFile & Pick<DocumentUploadRequest, "type" | "contentType">;
+
+export const uploadDocument = async (file: PickedDocument, onStage: (stage: UploadStage) => void) => {
+  const target = await sendToStorage(
+    file,
+    DOCUMENT_MAX_BYTES[file.type],
+    (sizeBytes) =>
+      api.post<DocumentUploadResponse>("/v1/me/registration/documents/upload-url", {
+        type: file.type,
+        fileName: file.fileName,
+        contentType: file.contentType,
+        sizeBytes,
+      }),
+    onStage,
+  );
+  return api.post<ProfileView>(`/v1/me/registration/documents/${target.documentId}/confirm`);
+};

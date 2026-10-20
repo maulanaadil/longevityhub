@@ -22,6 +22,10 @@ export const registrationStatusEnum = pgEnum("status_registrasi", [
   "DITOLAK",
 ]);
 export const sexEnum = pgEnum("jenis_kelamin", ["LAKI_LAKI", "PEREMPUAN"]);
+export const documentTypeEnum = pgEnum("jenis_dokumen", [
+  "KTP",
+  "VIDEO_MOTIVASI",
+]);
 export const screeningStatusEnum = pgEnum("status_skrining", [
   "MENUNGGU_SKRINING",
   "SELESAI",
@@ -54,6 +58,7 @@ export const communicationPreferenceEnum = pgEnum("preferensi_komunikasi", [
   "EMAIL",
 ]);
 export const scheduleTypeEnum = pgEnum("jenis_jadwal", [
+  "SKRINING",
   "BASELINE",
   "MONITORING_MINGGU_6",
   "MONITORING_MINGGU_12",
@@ -116,6 +121,8 @@ export const profiles = pgTable(
     verifiedAt: tstz("diverifikasi_pada"),
     verifiedBy: uuid("diverifikasi_oleh"),
     rejectionReason: text("alasan_penolakan"),
+    nik: text("nik"),
+    motivationNote: text("catatan_motivasi"),
     address: text("alamat"),
     communicationPreference: communicationPreferenceEnum(
       "preferensi_komunikasi",
@@ -130,8 +137,30 @@ export const profiles = pgTable(
     uniqueIndex("profil_member_nomor_uq")
       .on(t.memberNumber)
       .where(sql`${t.memberNumber} is not null`),
+    uniqueIndex("profil_member_nik_uq")
+      .on(t.nik)
+      .where(sql`${t.nik} is not null`),
     index("profil_member_status_idx").on(t.status, t.hubId),
   ],
+);
+
+/** KTP photo and motivation video; a row counts once its upload is confirmed and the latest per type is current. */
+export const registrationDocuments = pgTable(
+  "dokumen_pendaftaran",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    type: documentTypeEnum("jenis").notNull(),
+    objectKey: text("object_key").notNull(),
+    fileName: text("nama_file").notNull(),
+    contentType: text("tipe_mime").notNull(),
+    sizeBytes: integer("ukuran_byte").notNull(),
+    uploadedAt: tstz("diunggah_pada"),
+    createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+  },
+  (t) => [index("dokumen_pendaftaran_profil_idx").on(t.profileId, t.type)],
 );
 
 /** First screening, opened when the member is verified (SLA ≤ 2 hari kerja): member health info + Form Hasil Skrining. */
@@ -335,7 +364,7 @@ export const passports = pgTable(
   ],
 );
 
-/** Appointments set by Admin Hub or Health Coach (SOP Registrasi langkah 11: baseline, week 6, week 12). */
+/** Appointments set by Admin Hub or Health Coach: the screening visit before membership, then baseline, week 6 and week 12. */
 export const schedules = pgTable(
   "jadwal_member",
   {
@@ -344,9 +373,7 @@ export const schedules = pgTable(
       .notNull()
       .references(() => profiles.id),
     hubId: uuid("hub_id").notNull(),
-    membershipId: uuid("membership_id")
-      .notNull()
-      .references(() => memberships.id),
+    membershipId: uuid("membership_id").references(() => memberships.id),
     type: scheduleTypeEnum("jenis").notNull(),
     startsAt: tstz("mulai").notNull(),
     durationMinutes: integer("durasi_menit").notNull(),

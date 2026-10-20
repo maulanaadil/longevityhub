@@ -46,11 +46,13 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "LongevityHub memerlukan akses foto untuk mengunggah bukti pembayaran Anda.",
-          "cameraPermission": "LongevityHub memerlukan kamera untuk memotret bukti pembayaran Anda."
+          "photosPermission": "LongevityHub memerlukan akses galeri untuk mengunggah KTP, video perkenalan, dan bukti pembayaran Anda.",
+          "cameraPermission": "LongevityHub memerlukan kamera untuk memotret KTP, merekam video perkenalan, dan memotret bukti pembayaran.",
+          "microphonePermission": "LongevityHub memerlukan mikrofon untuk merekam suara pada video perkenalan Anda."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "react-native-compressor"
     ],
     "experiments": {
       "typedRoutes": true,

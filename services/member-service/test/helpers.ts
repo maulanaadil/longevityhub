@@ -9,7 +9,12 @@ import {
   TEST_AUDIENCE,
   TEST_ISSUER,
 } from "@repo/service-kit/testing";
-import type { RegisterProfileRequest, Role } from "@repo/contracts";
+import type {
+  DocumentUploadRequest,
+  RegisterProfileRequest,
+  RegistrationDocumentType,
+  Role,
+} from "@repo/contracts";
 import { buildApp } from "../src/app";
 import { hubRefs } from "../src/db/schema";
 
@@ -68,7 +73,7 @@ export const setupMember = async () => {
     coaches.length = 0;
     staffNames.clear();
     await db.execute(
-      sql`truncate table jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -143,6 +148,69 @@ export const setupMember = async () => {
       { token },
     );
 
+  const DOCUMENT_FILES: Record<
+    RegistrationDocumentType,
+    DocumentUploadRequest
+  > = {
+    KTP: {
+      type: "KTP",
+      fileName: "ktp.jpg",
+      contentType: "image/jpeg",
+      sizeBytes: 120_000,
+    },
+    VIDEO_MOTIVASI: {
+      type: "VIDEO_MOTIVASI",
+      fileName: "motivasi.mp4",
+      contentType: "video/mp4",
+      sizeBytes: 8_000_000,
+    },
+  };
+
+  /** Simulates the app: upload URL, the PUT to storage, then confirm. */
+  const uploadDocument = async (
+    token: string,
+    type: RegistrationDocumentType,
+  ) => {
+    const file = DOCUMENT_FILES[type];
+    const target = await call(
+      "POST",
+      "/v1/me/registration/documents/upload-url",
+      file,
+      { token },
+    );
+    if (target.status !== 201) return target;
+    storage.put(target.body.uploadUrl.replace("memory://upload/", ""), {
+      sizeBytes: file.sizeBytes,
+      contentType: file.contentType,
+    });
+    return call(
+      "POST",
+      `/v1/me/registration/documents/${target.body.documentId}/confirm`,
+      undefined,
+      { token },
+    );
+  };
+
+  let nikSequence = 0;
+  /** Admin Hub's review of the motivation video and the KTP; a fresh NIK each call. */
+  const verifyReview = (o: Record<string, unknown> = {}) => ({
+    motivationNote: "Ingin hidup lebih sehat dan aktif bersama komunitas",
+    nik: `3171${String(Date.now() % 1e6).padStart(6, "0")}${String(++nikSequence).padStart(6, "0")}`,
+    identityMatches: true,
+    ...o,
+  });
+
+  /** A Calon Member with KTP and motivation video, ready for Admin Hub. */
+  const registerReady = async (
+    token: string,
+    o: Partial<RegisterProfileRequest> = {},
+  ) => {
+    const res = await register(token, o);
+    await uploadDocument(token, "KTP");
+    await uploadDocument(token, "VIDEO_MOTIVASI");
+    return res;
+  };
+
   return {
     app,
     db,
@@ -152,6 +220,9 @@ export const setupMember = async () => {
     member,
     staff,
     register,
+    registerReady,
+    uploadDocument,
+    verifyReview,
     storage,
     coaches,
     staffNames,

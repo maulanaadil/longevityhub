@@ -1,12 +1,17 @@
-import type { MembershipView, ProfileView } from "@repo/contracts";
+import type { MembershipView, ProfileView, ScheduleType } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { Alert, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
-import { Card, Row } from "@/components/card";
+import { Card, Row, SectionLabel } from "@/components/card";
+import { OptionRow } from "@/components/option-row";
+import { PressableScale } from "@/components/pressable-scale";
 import { Title, TopBar } from "@/components/header";
 import {
   AgreementsSummary,
@@ -20,10 +25,11 @@ import { ScheduleLines } from "@/components/schedule";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
+import { TextField } from "@/components/text-field";
 import { useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
 import { useRegistrationDetail, useVerificationCache } from "@/hooks/use-verification";
-import { api } from "@/lib/api";
-import { formatDate, formatDateTime, formatLocalDate } from "@/lib/format";
+import { api, reachableUploadUrl } from "@/lib/api";
+import { ageFrom, formatDate, formatDateTime, formatLocalDate } from "@/lib/format";
 import { MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
@@ -35,8 +41,18 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
   const cache = useVerificationCache();
   const { isHubAdmin } = useRole();
 
+  const [motivationNote, setMotivationNote] = useState("");
+  const [nik, setNik] = useState("");
+  const [identityMatches, setIdentityMatches] = useState(false);
+  const reviewDone = motivationNote.trim().length >= 10 && /^\d{16}$/.test(nik) && identityMatches;
+
   const verify = useMutation({
-    mutationFn: () => api.post<ProfileView>(`/v1/registrations/${profileId}/verify`),
+    mutationFn: () =>
+      api.post<ProfileView>(`/v1/registrations/${profileId}/verify`, {
+        motivationNote: motivationNote.trim(),
+        nik,
+        identityMatches,
+      }),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);
@@ -47,7 +63,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
   const confirmVerify = () =>
     Alert.alert(
       "Verifikasi pendaftaran?",
-      "Member ID akan diterbitkan dan skrining awal dibuka untuk dokter (maks. 2 hari kerja).",
+      "Member ID akan diterbitkan dan skrining awal di Hub dibuka (maks. 2 hari kerja).",
       [
         { text: "Batal", style: "cancel" },
         { text: "Ya, verifikasi", onPress: () => verify.mutate() },
@@ -89,12 +105,21 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
                   </Text>
                 </View>
               </Card>
-              {profile.membership && (
+              {profile.membership ? (
                 <>
                   <MembershipSummary membership={profile.membership} />
                   <CoachCard profileId={profileId} membership={profile.membership} canAssign={isHubAdmin} />
                   <SchedulesCard profileId={profileId} fullName={profile.fullName} canSchedule={isHubAdmin} />
                 </>
+              ) : (
+                profile.screening?.status === "MENUNGGU_SKRINING" && (
+                  <SchedulesCard
+                    profileId={profileId}
+                    fullName={profile.fullName}
+                    canSchedule={isHubAdmin}
+                    type="SKRINING"
+                  />
+                )
               )}
               {profile.screening && <ScreeningCard screening={profile.screening} audience="staff" />}
               {profile.screening?.eligibility && <AgreementsSummary profile={profile} />}
@@ -109,11 +134,53 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
           )}
 
           <ProfileSummary profile={profile} />
+          <DocumentsCard profile={profile} />
 
           {profile.status === "MENUNGGU_VERIFIKASI" && isHubAdmin && (
             <View style={{ gap: 12 }}>
+              {profile.documentsComplete && (
+                <View style={{ gap: 20 }}>
+                  <View style={{ gap: 12 }}>
+                    <SectionLabel>1. Tinjau video motivasi</SectionLabel>
+                    <TextField
+                      testID="review-motivation"
+                      label="Kenapa ingin bergabung?"
+                      hint="Tonton video perkenalan, lalu tulis ringkasannya."
+                      multiline
+                      maxLength={1000}
+                      value={motivationNote}
+                      onChangeText={setMotivationNote}
+                    />
+                  </View>
+                  <View style={{ gap: 12 }}>
+                    <SectionLabel>2. Identifikasi KTP</SectionLabel>
+                    <TextField
+                      testID="review-nik"
+                      label="NIK sesuai KTP"
+                      placeholder="16 digit"
+                      keyboardType="number-pad"
+                      maxLength={16}
+                      value={nik}
+                      onChangeText={(value) => setNik(value.replace(/\D/g, ""))}
+                    />
+                    <OptionRow
+                      testID="review-identity"
+                      label="Nama dan tanggal lahir sesuai KTP"
+                      description={`${profile.fullName} · ${formatLocalDate(profile.birthDate)} (${ageFrom(profile.birthDate)} th)`}
+                      selected={identityMatches}
+                      onPress={() => setIdentityMatches(!identityMatches)}
+                    />
+                  </View>
+                </View>
+              )}
               <InlineError error={verify.error} />
-              <Button testID="registration-verify" label="Verifikasi" loading={verify.isPending} onPress={confirmVerify} />
+              <Button
+                testID="registration-verify"
+                label="Verifikasi"
+                loading={verify.isPending}
+                disabled={!profile.documentsComplete || !reviewDone}
+                onPress={confirmVerify}
+              />
               <Button
                 testID="registration-reject"
                 label="Tolak"
@@ -122,13 +189,45 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
                 onPress={() => router.push({ pathname: "/reject/[profileId]", params: { profileId } })}
               />
               <Text style={{ color: colors.secondaryLabel, fontSize: 13, lineHeight: 18 }}>
-                Pastikan nama, tanggal lahir, dan nomor telepon sesuai dengan identitas Calon Member.
+                {profile.documentsComplete
+                  ? "Tolak dengan alasan bila video atau KTP tidak sesuai."
+                  : "Verifikasi dapat dilakukan setelah Calon Member mengunggah foto KTP dan video perkenalan."}
               </Text>
             </View>
           )}
         </ScreenScroll>
       )}
     </View>
+  );
+}
+
+function DocumentsCard({ profile }: { profile: ProfileView }) {
+  const ktp = profile.documents.find((d) => d.type === "KTP");
+  const video = profile.documents.find((d) => d.type === "VIDEO_MOTIVASI");
+  const open = (url: string) => WebBrowser.openBrowserAsync(reachableUploadUrl(url));
+  return (
+    <Card title="KTP & video perkenalan" testID="documents-card">
+      {profile.nik && <Row label="NIK" value={profile.nik} testID="profile-nik" />}
+      {profile.motivationNote && <Detail label="Catatan motivasi" value={profile.motivationNote} />}
+      {ktp?.downloadUrl ? (
+        <PressableScale accessibilityRole="imagebutton" accessibilityLabel="Buka foto KTP" onPress={() => open(ktp.downloadUrl!)}>
+          <Image
+            testID="ktp-image"
+            source={{ uri: reachableUploadUrl(ktp.downloadUrl) }}
+            contentFit="contain"
+            transition={200}
+            style={{ width: "100%", height: 220, borderRadius: 16, backgroundColor: colors.fill }}
+          />
+        </PressableScale>
+      ) : (
+        <Row label="Foto KTP" value="Belum diunggah" />
+      )}
+      {video?.downloadUrl ? (
+        <Button testID="video-open" label="Putar video perkenalan" variant="secondary" onPress={() => open(video.downloadUrl!)} />
+      ) : (
+        <Row label="Video perkenalan" value="Belum diunggah" />
+      )}
+    </Card>
   );
 }
 
@@ -184,7 +283,17 @@ function CoachCard({
   );
 }
 
-function SchedulesCard({ profileId, fullName, canSchedule }: { profileId: string; fullName: string; canSchedule: boolean }) {
+function SchedulesCard({
+  profileId,
+  fullName,
+  canSchedule,
+  type,
+}: {
+  profileId: string;
+  fullName: string;
+  canSchedule: boolean;
+  type?: ScheduleType;
+}) {
   const schedules = useScheduleQueue("TERJADWAL", profileId);
   const cache = useScheduleCache();
   const items = schedules.data;
@@ -202,15 +311,19 @@ function SchedulesCard({ profileId, fullName, canSchedule }: { profileId: string
         <InlineError error={schedules.error} />
       ) : items ? (
         <Text testID="schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-          Belum ada jadwal mendatang. Baseline maks. 3 hari kerja setelah membership aktif.
+          {type === "SKRINING"
+            ? "Belum ada jadwal kedatangan. Atur jadwal skrining di Hub bersama dokter."
+            : "Belum ada jadwal mendatang. Baseline maks. 3 hari kerja setelah membership aktif."}
         </Text>
       ) : null}
       {canSchedule && (
         <Button
           testID="schedule-create"
-          label="Buat jadwal"
+          label={type === "SKRINING" ? "Jadwalkan skrining di Hub" : "Buat jadwal"}
           variant={items?.length ? "secondary" : "primary"}
-          onPress={() => router.push({ pathname: "/member-new-schedule", params: { profileId, fullName } })}
+          onPress={() =>
+            router.push({ pathname: "/member-new-schedule", params: { profileId, fullName, ...(type ? { type } : {}) } })
+          }
         />
       )}
     </Card>

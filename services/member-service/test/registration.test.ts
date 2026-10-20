@@ -22,13 +22,17 @@ const auditActions = async () =>
 
 const registered = async (hubId = t.hubA) => {
   const m = await t.member();
-  const res = await t.register(m.token, { hubId });
+  const res = await t.registerReady(m.token, { hubId });
   expect(res.status).toBe(201);
   return { ...m, profileId: res.body.profileId as string };
 };
 
-const verify = (token: string, profileId: string) =>
-  t.call("POST", `/v1/registrations/${profileId}/verify`, undefined, {
+const verify = (
+  token: string,
+  profileId: string,
+  review: Record<string, unknown> = t.verifyReview(),
+) =>
+  t.call("POST", `/v1/registrations/${profileId}/verify`, review, {
     token,
   });
 
@@ -101,6 +105,8 @@ describe("verification by admin hub", () => {
     expect(dueInDays).toBeLessThan(5);
     expect(await auditActions()).toEqual([
       "registration.created",
+      "registration.document_uploaded",
+      "registration.document_uploaded",
       "registration.verified",
     ]);
 
@@ -176,6 +182,121 @@ describe("verification by admin hub", () => {
     });
     expect((await verify(lead.token, m.profileId)).status).toBe(409);
     expect(await auditActions()).toContain("registration.rejected");
+  });
+});
+
+describe("registration documents", () => {
+  it("needs the KTP and the motivation video before Admin Hub can verify", async () => {
+    const m = await t.member();
+    const reg = await t.register(m.token);
+    const profileId = reg.body.profileId as string;
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+
+    expect((await verify(admin.token, profileId)).body.code).toBe(
+      "DOCUMENTS_REQUIRED",
+    );
+    const ktp = await t.uploadDocument(m.token, "KTP");
+    expect(ktp.status).toBe(200);
+    expect(ktp.body).toMatchObject({
+      documentsComplete: false,
+      documents: [{ type: "KTP", fileName: "ktp.jpg", downloadUrl: null }],
+    });
+    const queue = await t.call("GET", "/v1/registrations", undefined, {
+      token: admin.token,
+    });
+    expect(queue.body.items[0].documentsComplete).toBe(false);
+
+    const video = await t.uploadDocument(m.token, "VIDEO_MOTIVASI");
+    expect(video.body.documentsComplete).toBe(true);
+    const detail = await t.call(
+      "GET",
+      `/v1/registrations/${profileId}`,
+      undefined,
+      { token: admin.token },
+    );
+    expect(
+      detail.body.documents.map((d: { downloadUrl: string }) => d.downloadUrl),
+    ).toEqual([
+      expect.stringMatching(/^memory:\/\/download\//),
+      expect.stringMatching(/^memory:\/\/download\//),
+    ]);
+
+    expect((await verify(admin.token, profileId)).status).toBe(200);
+    expect((await t.uploadDocument(m.token, "KTP")).status).toBe(409);
+  });
+
+  it("needs the video review and the KTP identity, and one NIK per member", async () => {
+    const first = await registered();
+    const second = await registered();
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+
+    const missing = await verify(admin.token, first.profileId, {});
+    expect(missing.status).toBe(400);
+    const unchecked = await verify(
+      admin.token,
+      first.profileId,
+      t.verifyReview({ identityMatches: false }),
+    );
+    expect(unchecked.status).toBe(400);
+    const badNik = await verify(
+      admin.token,
+      first.profileId,
+      t.verifyReview({ nik: "12345" }),
+    );
+    expect(badNik.status).toBe(400);
+
+    const review = t.verifyReview();
+    const ok = await verify(admin.token, first.profileId, review);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({
+      nik: review.nik,
+      motivationNote: review.motivationNote,
+    });
+    const duplicate = await verify(admin.token, second.profileId, {
+      ...t.verifyReview(),
+      nik: review.nik,
+    });
+    expect(duplicate.body.code).toBe("NIK_ALREADY_REGISTERED");
+  });
+
+  it("keeps the latest upload per type and confirms only stored files", async () => {
+    const m = await t.member();
+    await t.register(m.token);
+    await t.uploadDocument(m.token, "KTP");
+    const again = await t.uploadDocument(m.token, "KTP");
+    expect(again.body.documents).toHaveLength(1);
+
+    const target = await t.call(
+      "POST",
+      "/v1/me/registration/documents/upload-url",
+      {
+        type: "VIDEO_MOTIVASI",
+        fileName: "motivasi.mov",
+        contentType: "video/quicktime",
+        sizeBytes: 1000,
+      },
+      { token: m.token },
+    );
+    const confirm = await t.call(
+      "POST",
+      `/v1/me/registration/documents/${target.body.documentId}/confirm`,
+      undefined,
+      { token: m.token },
+    );
+    expect(confirm.body.code).toBe("DOCUMENT_NOT_UPLOADED");
+
+    const wrongType = await t.call(
+      "POST",
+      "/v1/me/registration/documents/upload-url",
+      {
+        type: "KTP",
+        fileName: "ktp.mp4",
+        contentType: "video/mp4",
+        sizeBytes: 1000,
+      },
+      { token: m.token },
+    );
+    expect(wrongType.status).toBe(400);
   });
 });
 

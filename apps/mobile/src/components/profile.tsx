@@ -4,7 +4,8 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Card, Row } from "@/components/card";
 import { StatusPill } from "@/components/status-pill";
-import { ageFrom, formatLocalDate, formatDate, formatDateTime, formatDueDate } from "@/lib/format";
+import { useMySchedules } from "@/hooks/use-my-schedules";
+import { ageFrom, formatLocalDate, formatDate, formatDateTime, formatDueDate, formatScheduleLong } from "@/lib/format";
 import { Button } from "@/components/button";
 import {
   COMMUNICATION_PREFERENCE_LABEL,
@@ -106,10 +107,12 @@ export function MemberIdCard({ profile }: { profile: Profile }) {
 export function ScreeningCard({
   screening,
   audience,
+  hubName,
   onFillHealthInfo,
 }: {
   screening: ScreeningView;
   audience: "member" | "staff";
+  hubName?: string | null;
   onFillHealthInfo?: () => void;
 }) {
   if (screening.status === "SELESAI") return <ScreeningResult screening={screening} />;
@@ -125,27 +128,52 @@ export function ScreeningCard({
           <StatusPill label="Informasi kesehatan terkirim" tone="success" />
         )}
       </View>
-      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Skrining awal oleh dokter</Text>
+      <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Skrining awal di Hub</Text>
       <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
         {audience === "staff"
-          ? "Skrining awal sudah dibuka untuk dokter Hub."
-          : needsHealthInfo
-            ? "Isi informasi kesehatan awal Anda agar dokter Hub dapat melakukan skrining."
-            : "Dokter Hub akan meninjau kondisi kesehatan Anda sebelum Anda mengikuti program."}
+          ? "Dokter Hub melakukan skrining saat member datang ke Hub."
+          : `Datang ke ${hubName ?? "Hub"} untuk diperiksa dokter. Bawa KTP asli serta daftar obat atau suplemen yang Anda konsumsi.`}
       </Text>
+      {audience === "member" && <ScreeningVisit />}
       <Row label="Tenggat" value={formatDueDate(screening.dueAt)} testID="screening-due" />
       <Text style={{ color: screening.overdue ? brand.warning : colors.secondaryLabel, fontSize: 13 }}>
         maks. 2 hari kerja sejak verifikasi
       </Text>
       {audience === "member" && onFillHealthInfo && (
-        <Button
-          testID="health-info-open"
-          label={needsHealthInfo ? "Isi informasi kesehatan" : "Ubah informasi kesehatan"}
-          variant={needsHealthInfo ? "primary" : "secondary"}
-          onPress={onFillHealthInfo}
-        />
+        <>
+          {needsHealthInfo && (
+            <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+              Isi informasi kesehatan sebelum datang agar dokter dapat bersiap.
+            </Text>
+          )}
+          <Button
+            testID="health-info-open"
+            label={needsHealthInfo ? "Isi informasi kesehatan" : "Ubah informasi kesehatan"}
+            variant={needsHealthInfo ? "primary" : "secondary"}
+            onPress={onFillHealthInfo}
+          />
+        </>
       )}
     </Card>
+  );
+}
+
+function ScreeningVisit() {
+  const visit = useMySchedules().data?.find((s) => s.type === "SKRINING" && s.status === "TERJADWAL");
+  return visit ? (
+    <View testID="screening-visit" style={{ gap: 4 }}>
+      <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>Jadwal kedatangan</Text>
+      <Text selectable style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
+        {formatScheduleLong(visit.startsAt)}
+      </Text>
+      <Text selectable style={{ color: colors.secondaryLabel, fontSize: 15 }}>
+        {`${visit.location} · ${visit.officer.name}`}
+      </Text>
+    </View>
+  ) : (
+    <Text testID="screening-visit-pending" style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
+      Admin Hub akan menghubungi Anda untuk menentukan jadwal kedatangan.
+    </Text>
   );
 }
 
