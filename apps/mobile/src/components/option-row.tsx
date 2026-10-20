@@ -31,6 +31,7 @@ export function OptionRow({ label, description, selected, onPress, disabled, tes
         backgroundColor: selected ? brand.primaryTint : colors.card,
         paddingHorizontal: 20,
         paddingVertical: 16,
+        opacity: disabled ? 0.45 : 1,
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
