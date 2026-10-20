@@ -37,6 +37,8 @@ export const useHubs = () =>
     staleTime: 10 * 60_000,
   });
 
+export const reapply = () => api.post<ProfileView>("/v1/me/registration/reapply");
+
 export type PickedDocument = PickedFile & Pick<DocumentUploadRequest, "type" | "contentType">;
 
 export const uploadDocument = async (file: PickedDocument, onStage: (stage: UploadStage) => void) => {

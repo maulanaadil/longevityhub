@@ -33,6 +33,7 @@ apps/mobile/src/app/
   mfa.tsx                             staff TOTP setup / verify
   (member)/(home)/home.tsx            Beranda: Member ID card, one focus card for the current step + journey checklist
   (member)/(home)/registration-documents.tsx   foto KTP + video perkenalan (kamera atau galeri) before verification
+  (member)/(home)/reapply.tsx                  ajukan ulang after DITOLAK, with an optional surat dokter
   (member)/(home)/agreements.tsx      ketentuan & persetujuan: one document per page, statements ticked in order
   (member)/account/                   Profil: data pribadi, Paspor Sehat & kontak darurat (edit), keanggotaan, keluar
   (staff)/(verify)/verifications.tsx  Verifikasi queue (Admin Hub: ADMIN_CRM, HUB_LEAD)

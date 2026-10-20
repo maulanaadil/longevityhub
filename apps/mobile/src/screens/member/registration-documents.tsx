@@ -33,12 +33,24 @@ const STAGE_LABEL: Record<UploadStage, string> = {
 
 type Source = "camera" | "library";
 
-const DOCUMENTS: {
+type DocumentGuide = {
   type: RegistrationDocumentType;
   title: string;
   points: string[];
   camera: string;
-}[] = [
+};
+
+export const HEALTH_DOCUMENT: DocumentGuide = {
+  type: "DOKUMEN_KESEHATAN",
+  title: "Surat dokter (opsional)",
+  points: [
+    "Lampirkan surat keterangan sehat dari dokter atau hasil pemeriksaan kesehatan terbaru.",
+    "Dokumen ini membantu Admin Hub meninjau ulang pendaftaran Anda.",
+  ],
+  camera: "Foto dokumen",
+};
+
+const DOCUMENTS: DocumentGuide[] = [
   {
     type: "KTP",
     title: "Foto KTP",
@@ -88,10 +100,11 @@ const pick = async (type: RegistrationDocumentType, source: Source): Promise<Pic
   if (video)
     return { type, uri: asset.uri, fileName: asset.fileName ?? "video-perkenalan.mp4", contentType: "video/mp4" };
   const contentType = asset.mimeType === "image/png" ? "image/png" : "image/jpeg";
+  const name = type === "KTP" ? "ktp" : "surat-dokter";
   return {
     type,
     uri: asset.uri,
-    fileName: asset.fileName ?? (contentType === "image/png" ? "ktp.png" : "ktp.jpg"),
+    fileName: asset.fileName ?? `${name}.${contentType === "image/png" ? "png" : "jpg"}`,
     contentType,
     fileSize: asset.fileSize,
   };
@@ -115,7 +128,7 @@ export function RegistrationDocuments() {
           <Title subtitle="Admin Hub memeriksa KTP dan video Anda sebelum menerbitkan Member ID.">
             KTP & video perkenalan
           </Title>
-          {DOCUMENTS.map((doc) => (
+          {[...DOCUMENTS, ...(profile.reappliedAt ? [HEALTH_DOCUMENT] : [])].map((doc) => (
             <DocumentCard
               key={doc.type}
               {...doc}
@@ -132,14 +145,14 @@ export function RegistrationDocuments() {
   );
 }
 
-function DocumentCard({
+export function DocumentCard({
   type,
   title,
   points,
   camera,
   uploaded,
   editable,
-}: (typeof DOCUMENTS)[number] & { uploaded: RegistrationDocumentView | undefined; editable: boolean }) {
+}: DocumentGuide & { uploaded: RegistrationDocumentView | undefined; editable: boolean }) {
   const setRegistration = useSetRegistration();
   const [stage, setStage] = useState<UploadStage>("preparing");
   const [compressing, setCompressing] = useState<number | null>(null);

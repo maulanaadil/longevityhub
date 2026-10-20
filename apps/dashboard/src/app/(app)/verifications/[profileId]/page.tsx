@@ -122,6 +122,23 @@ export default async function VerificationDetail({
             motivationNote={profile.motivationNote}
           />
 
+          {profile.status === "MENUNGGU_VERIFIKASI" && profile.reappliedAt && (
+            <Card title="Pengajuan ulang">
+              <dl>
+                <Field
+                  label="Diajukan ulang"
+                  value={formatDateTime(profile.reappliedAt)}
+                />
+                {profile.rejectionReason && (
+                  <Field
+                    label="Alasan penolakan sebelumnya"
+                    value={profile.rejectionReason}
+                  />
+                )}
+              </dl>
+            </Card>
+          )}
+
           {profile.status === "DITOLAK" && (
             <Card title="Alasan penolakan">
               <p className="text-[15px] leading-relaxed">
@@ -404,6 +421,7 @@ function DocumentsCard({
 }) {
   const ktp = documents.find((d) => d.type === "KTP");
   const video = documents.find((d) => d.type === "VIDEO_MOTIVASI");
+  const letter = documents.find((d) => d.type === "DOKUMEN_KESEHATAN");
   return (
     <Card title="KTP & video perkenalan">
       <div className="grid gap-6 md:grid-cols-2">
@@ -439,6 +457,21 @@ function DocumentsCard({
             <p className="text-[15px] text-muted">Belum diunggah</p>
           )}
         </figure>
+        {letter?.downloadUrl && (
+          <figure className="flex flex-col gap-2">
+            <figcaption className="text-[13px] font-semibold text-muted">
+              Surat dokter
+            </figcaption>
+            <a href={letter.downloadUrl} target="_blank" rel="noreferrer">
+              {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, not a static asset */}
+              <img
+                src={letter.downloadUrl}
+                alt="Surat dokter calon member"
+                className="max-h-[320px] w-auto rounded-2xl border border-line"
+              />
+            </a>
+          </figure>
+        )}
       </div>
       {motivationNote && (
         <p className="mt-5 rounded-2xl bg-fill px-5 py-4 text-[15px] leading-relaxed">

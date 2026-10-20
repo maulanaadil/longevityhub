@@ -6,7 +6,7 @@ import {
   type AgreementRecordView,
   type InvoiceView,
   type MembershipView,
-  RegistrationDocumentType,
+  REQUIRED_REGISTRATION_DOCUMENTS,
   type PaymentInstructions,
   type ProfileView,
   type RegistrationDocumentView,
@@ -266,7 +266,7 @@ export const latestDocuments = async (
 };
 
 export const documentsComplete = (documents: { type: string }[]) =>
-  RegistrationDocumentType.options.every((type) =>
+  REQUIRED_REGISTRATION_DOCUMENTS.every((type) =>
     documents.some((d) => d.type === type),
   );
 
@@ -304,6 +304,7 @@ export const profileView = async (
     createdAt: p.createdAt.toISOString(),
     verifiedAt: p.verifiedAt?.toISOString() ?? null,
     rejectionReason: p.rejectionReason,
+    reappliedAt: p.reappliedAt?.toISOString() ?? null,
     documents,
     documentsComplete: documentsComplete(documents),
     nik: p.nik,

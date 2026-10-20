@@ -186,7 +186,8 @@ function RejectedCard({ profile }: { profile: ProfileView }) {
       <RegistrationStatusPill profile={profile} testID="registration-status" />
       <Heading>Pendaftaran tidak dapat dilanjutkan</Heading>
       {profile.rejectionReason && <Body testID="rejection-reason">{profile.rejectionReason}</Body>}
-      <Body>Hubungi {profile.hubName ?? "Hub"} untuk informasi lebih lanjut.</Body>
+      <Body>Anda dapat mengajukan ulang kapan saja, dengan surat dokter bila ada.</Body>
+      <Button testID="reapply-start" label="Ajukan ulang" onPress={() => router.push("/reapply")} />
     </Card>
   );
 }

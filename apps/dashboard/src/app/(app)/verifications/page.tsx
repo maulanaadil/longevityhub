@@ -113,6 +113,10 @@ export default async function VerificationQueue({
                         !item.documentsComplete && (
                           <Badge tone="warning">KTP/video belum lengkap</Badge>
                         )}
+                      {item.status === "MENUNGGU_VERIFIKASI" &&
+                        item.reappliedAt && (
+                          <Badge tone="primary">Pengajuan ulang</Badge>
+                        )}
                     </span>
                   </td>
                 </tr>

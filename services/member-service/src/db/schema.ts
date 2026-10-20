@@ -25,6 +25,7 @@ export const sexEnum = pgEnum("jenis_kelamin", ["LAKI_LAKI", "PEREMPUAN"]);
 export const documentTypeEnum = pgEnum("jenis_dokumen", [
   "KTP",
   "VIDEO_MOTIVASI",
+  "DOKUMEN_KESEHATAN",
 ]);
 export const screeningStatusEnum = pgEnum("status_skrining", [
   "MENUNGGU_SKRINING",
@@ -121,6 +122,7 @@ export const profiles = pgTable(
     verifiedAt: tstz("diverifikasi_pada"),
     verifiedBy: uuid("diverifikasi_oleh"),
     rejectionReason: text("alasan_penolakan"),
+    reappliedAt: tstz("diajukan_ulang_pada"),
     nik: text("nik"),
     motivationNote: text("catatan_motivasi"),
     address: text("alamat"),

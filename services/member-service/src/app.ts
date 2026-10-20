@@ -202,6 +202,22 @@ export const buildApp = (deps: MemberAppDeps) => {
 
   app.openapi(
     createRoute({
+      method: "post",
+      path: "/v1/me/registration/reapply",
+      tags: ["registration"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await registration.reapply(deps, ctx(c), getPrincipal(c).userId),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
       method: "put",
       path: "/v1/me/screening/health-info",
       tags: ["screening"],

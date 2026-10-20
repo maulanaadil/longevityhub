@@ -68,8 +68,17 @@ export const Sex = z.enum(["LAKI_LAKI", "PEREMPUAN"]);
 export type Sex = z.infer<typeof Sex>;
 
 /** Uploaded by the Calon Member before Admin Hub verifies the registration. */
-export const RegistrationDocumentType = z.enum(["KTP", "VIDEO_MOTIVASI"]);
+export const RegistrationDocumentType = z.enum([
+  "KTP",
+  "VIDEO_MOTIVASI",
+  "DOKUMEN_KESEHATAN",
+]);
 export type RegistrationDocumentType = z.infer<typeof RegistrationDocumentType>;
+/** DOKUMEN_KESEHATAN (surat dokter) is optional, attached when re-applying after a rejection. */
+export const REQUIRED_REGISTRATION_DOCUMENTS = [
+  "KTP",
+  "VIDEO_MOTIVASI",
+] as const satisfies readonly RegistrationDocumentType[];
 
 export const ScreeningStatus = z.enum(["MENUNGGU_SKRINING", "SELESAI"]);
 export type ScreeningStatus = z.infer<typeof ScreeningStatus>;

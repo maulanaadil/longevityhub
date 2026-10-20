@@ -132,6 +132,12 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
               <Detail label="Alasan penolakan" value={profile.rejectionReason} />
             </Card>
           )}
+          {profile.status === "MENUNGGU_VERIFIKASI" && profile.reappliedAt && (
+            <Card title="Pengajuan ulang" testID="reapplied-card">
+              <Row label="Diajukan ulang" value={formatDateTime(profile.reappliedAt)} />
+              {profile.rejectionReason && <Detail label="Alasan penolakan sebelumnya" value={profile.rejectionReason} />}
+            </Card>
+          )}
 
           <ProfileSummary profile={profile} />
           <DocumentsCard profile={profile} />
@@ -204,6 +210,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
 function DocumentsCard({ profile }: { profile: ProfileView }) {
   const ktp = profile.documents.find((d) => d.type === "KTP");
   const video = profile.documents.find((d) => d.type === "VIDEO_MOTIVASI");
+  const letter = profile.documents.find((d) => d.type === "DOKUMEN_KESEHATAN");
   const open = (url: string) => WebBrowser.openBrowserAsync(reachableUploadUrl(url));
   return (
     <Card title="KTP & video perkenalan" testID="documents-card">
@@ -226,6 +233,9 @@ function DocumentsCard({ profile }: { profile: ProfileView }) {
         <Button testID="video-open" label="Putar video perkenalan" variant="secondary" onPress={() => open(video.downloadUrl!)} />
       ) : (
         <Row label="Video perkenalan" value="Belum diunggah" />
+      )}
+      {letter?.downloadUrl && (
+        <Button testID="letter-open" label="Buka surat dokter" variant="secondary" onPress={() => open(letter.downloadUrl!)} />
       )}
     </Card>
   );
