@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "@/lib/api";
 import { keys } from "@/lib/query";
-import { sendToStorage, type PickedFile, type UploadStage } from "@/lib/upload";
+import { sendToStorage, type PickedFile, type UploadProgress } from "@/lib/upload";
 
 /** `null` means the member signed up but has not submitted the profile yet. */
 export const useRegistration = () =>
@@ -39,7 +39,7 @@ export const useHubs = () =>
 
 export type PickedDocument = PickedFile & Pick<DocumentUploadRequest, "type" | "contentType">;
 
-export const uploadDocument = async (file: PickedDocument, onStage: (stage: UploadStage) => void) => {
+export const uploadDocument = async (file: PickedDocument, onProgress: (progress: UploadProgress) => void) => {
   const target = await sendToStorage(
     file,
     DOCUMENT_MAX_BYTES[file.type],
@@ -50,7 +50,7 @@ export const uploadDocument = async (file: PickedDocument, onStage: (stage: Uplo
         contentType: file.contentType,
         sizeBytes,
       }),
-    onStage,
+    onProgress,
   );
   return api.post<ProfileView>(`/v1/me/registration/documents/${target.documentId}/confirm`);
 };

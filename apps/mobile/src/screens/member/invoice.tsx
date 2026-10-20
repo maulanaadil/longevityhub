@@ -17,16 +17,11 @@ import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/
 import { useRegistration } from "@/hooks/use-registration";
 import { cancelInvoice, uploadProof, useSetInvoice, type PickedProof } from "@/hooks/use-invoice";
 import { formatDate, formatDueDate } from "@/lib/format";
-import type { UploadStage } from "@/lib/upload";
+import { uploadLabel, type UploadProgress } from "@/lib/upload";
 import { brand, colors } from "@/theme/colors";
 
 const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
 
-const STAGE_LABEL: Record<UploadStage, string> = {
-  preparing: "Menyiapkan berkas…",
-  uploading: "Mengunggah bukti…",
-  confirming: "Mengirim ke admin Hub…",
-};
 
 export function MemberInvoice() {
   const registration = useRegistration();
@@ -112,11 +107,11 @@ function InvoiceContent({ invoice }: { invoice: InvoiceView }) {
 
 function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   const setInvoice = useSetInvoice();
-  const [stage, setStage] = useState<UploadStage>("preparing");
+  const [progress, setProgress] = useState<UploadProgress>({ stage: "preparing" });
   const rejected = invoice.proofs[0]?.status === "DITOLAK" ? invoice.proofs[0] : undefined;
 
   const upload = useMutation({
-    mutationFn: (file: PickedProof) => uploadProof(invoice.invoiceId, file, setStage),
+    mutationFn: (file: PickedProof) => uploadProof(invoice.invoiceId, file, setProgress),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setInvoice(view);
@@ -166,7 +161,7 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
       <InlineError error={upload.error ?? cancel.error} />
       <Button
         testID="proof-upload"
-        label={upload.isPending ? STAGE_LABEL[stage] : rejected ? "Unggah ulang bukti transfer" : "Unggah bukti transfer"}
+        label={upload.isPending ? uploadLabel(progress) : rejected ? "Unggah ulang bukti transfer" : "Unggah bukti transfer"}
         loading={upload.isPending}
         disabled={cancel.isPending}
         onPress={pick}

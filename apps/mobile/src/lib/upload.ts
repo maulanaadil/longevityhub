@@ -9,7 +9,12 @@ export type PickedFile = {
   fileSize?: number;
 };
 
-export type UploadStage = "preparing" | "uploading" | "confirming";
+export type UploadProgress = { stage: "preparing" } | { stage: "uploading"; percent: number } | { stage: "confirming" };
+
+export const uploadLabel = (p: UploadProgress) =>
+  p.stage === "uploading" ? `Mengunggah ${p.percent}%` : p.stage === "preparing" ? "Menyiapkan berkas…" : "Mengirim ke Admin Hub…";
+
+const megabytes = (bytes: number) => `${Math.ceil(bytes / 1024 / 1024)} MB`;
 
 type UploadTarget = { uploadUrl: string; method: "PUT" | "POST"; headers: Record<string, string> };
 
@@ -18,27 +23,40 @@ export const sendToStorage = async <T extends UploadTarget>(
   file: PickedFile,
   maxBytes: number,
   requestTarget: (sizeBytes: number) => Promise<T>,
-  onStage: (stage: UploadStage) => void,
+  onProgress: (progress: UploadProgress) => void,
 ) => {
-  onStage("preparing");
+  onProgress({ stage: "preparing" });
   const blob = await (await fetch(file.uri)).blob();
   const sizeBytes = blob.size || file.fileSize || 0;
-  if (sizeBytes > maxBytes) throw new Error(`Ukuran berkas maksimal ${maxBytes / 1024 / 1024} MB.`);
+  if (sizeBytes > maxBytes)
+    throw new Error(
+      `Berkas ${megabytes(sizeBytes)}, batasnya ${megabytes(maxBytes)}. Ambil ulang dengan kamera atau pilih berkas yang lebih kecil.`,
+    );
 
   const target = await requestTarget(sizeBytes);
 
-  onStage("uploading");
-  let res: Response;
-  try {
-    res = await fetch(reachableUploadUrl(target.uploadUrl), { method: target.method, headers: target.headers, body: blob });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "Tidak dapat mengunggah berkas. Periksa koneksi Anda.");
-  }
-  if (!res.ok) throw new ApiError(res.status, "UPSTREAM_UNAVAILABLE", "Unggah berkas gagal, coba lagi.");
+  onProgress({ stage: "uploading", percent: 0 });
+  await putWithProgress(target, blob, (percent) => onProgress({ stage: "uploading", percent }));
 
-  onStage("confirming");
+  onProgress({ stage: "confirming" });
   return target;
 };
+
+/** fetch() in React Native cannot report upload progress; XMLHttpRequest can. */
+const putWithProgress = (target: UploadTarget, body: Blob, onPercent: (percent: number) => void) =>
+  new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(target.method, reachableUploadUrl(target.uploadUrl));
+    Object.entries(target.headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+    xhr.upload.onprogress = (e) => e.lengthComputable && onPercent(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new ApiError(xhr.status, "UPSTREAM_UNAVAILABLE", "Unggah berkas gagal. Coba unggah lagi."));
+    xhr.onerror = () =>
+      reject(new ApiError(0, "NETWORK_ERROR", "Koneksi terputus saat mengunggah. Periksa internet Anda, lalu coba unggah lagi."));
+    xhr.send(body);
+  });
 
 /** Phone cameras record 1080p+ (≈100 MB per minute); 720p at 1.5 Mbps keeps a 5-minute video around 60 MB. */
 export const compressVideo = async (file: PickedFile, onProgress: (progress: number) => void) => {
