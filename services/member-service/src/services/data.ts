@@ -279,9 +279,14 @@ export const passportDataComplete = (p: ProfileRow) =>
     p.emergencyContactPhone
   );
 
+/** UU PDP: only Admin Hub, who identifies the KTP, sees the full NIK; everyone else gets the first and last four digits. */
+export const maskNik = (nik: string | null) =>
+  nik && `${nik.slice(0, 4)}${"*".repeat(nik.length - 8)}${nik.slice(-4)}`;
+
 export const profileView = async (
   db: DbOrTx,
   p: ProfileRow,
+  { fullNik = false } = {},
 ): Promise<ProfileView> => {
   const hub = await getHub(db, p.hubId);
   const [screening] = await db
@@ -306,7 +311,7 @@ export const profileView = async (
     rejectionReason: p.rejectionReason,
     documents,
     documentsComplete: documentsComplete(documents),
-    nik: p.nik,
+    nik: fullNik ? p.nik : maskNik(p.nik),
     motivationNote: p.motivationNote,
     screening: screening ? screeningView(screening) : null,
     agreements: records,

@@ -85,6 +85,7 @@ export function ScheduleDetail({ scheduleId, newSchedulePath }: Props) {
             <Row label="Petugas" value={schedule.officer.name} />
             <Row label="Member ID" value={schedule.memberNumber} />
             {schedule.notes && <Detail label="Catatan" value={schedule.notes} />}
+            {schedule.motivationNote && <Detail label="Catatan motivasi" value={schedule.motivationNote} />}
           </Card>
 
           {schedule.status === "TERJADWAL" && (

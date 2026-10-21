@@ -161,7 +161,7 @@ export const getForStaff = async (
 ) => {
   const p = await getProfile(deps.db, profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
-  const view = await profileView(deps.db, p);
+  const view = await profileView(deps.db, p, { fullNik: true });
   return withDocumentUrls(deps, deps.db, withoutClinicalNotes(view));
 };
 
@@ -183,7 +183,7 @@ export const verify = async (
       return withDocumentUrls(
         deps,
         tx,
-        withoutClinicalNotes(await profileView(tx, p)),
+        withoutClinicalNotes(await profileView(tx, p, { fullNik: true })),
       );
     if (p.status !== "MENUNGGU_VERIFIKASI")
       throw new AppError("INVALID_STATUS_TRANSITION", {
@@ -245,7 +245,7 @@ export const verify = async (
     return withDocumentUrls(
       deps,
       tx,
-      withoutClinicalNotes(await profileView(tx, verified!)),
+      withoutClinicalNotes(await profileView(tx, verified!, { fullNik: true })),
     );
   });
 
@@ -281,5 +281,9 @@ export const reject = async (
       after: { status: "DITOLAK" },
       reason,
     });
-    return withDocumentUrls(deps, tx, await profileView(tx, rejected!));
+    return withDocumentUrls(
+      deps,
+      tx,
+      await profileView(tx, rejected!, { fullNik: true }),
+    );
   });

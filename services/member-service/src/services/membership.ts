@@ -195,7 +195,9 @@ export const assignCoach = async (
       after: { coachUserId: coach.userId },
     });
     return withoutClinicalNotes(
-      await profileView(tx, await getProfile(tx, current.profileId)),
+      await profileView(tx, await getProfile(tx, current.profileId), {
+        fullNik: true,
+      }),
     );
   });
 };

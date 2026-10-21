@@ -228,13 +228,25 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     );
     const res = await create(admin.token, visit);
     expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ type: "SKRINING", status: "TERJADWAL" });
+    expect(res.body).toMatchObject({
+      type: "SKRINING",
+      status: "TERJADWAL",
+      motivationNote: t.verifyReview().motivationNote,
+    });
+    const coach = await t.staff("HEALTH_COACH", [t.hubA]);
+    const listed = await t.call("GET", "/v1/schedules", undefined, {
+      token: coach.token,
+    });
+    expect(listed.body.items[0].motivationNote).toBe(
+      t.verifyReview().motivationNote,
+    );
     const mine = await t.call("GET", "/v1/me/schedules", undefined, {
       token: m.token,
     });
     expect(mine.body.items.map((s: { type: string }) => s.type)).toEqual([
       "SKRINING",
     ]);
+    expect(mine.body.items[0].motivationNote).toBeNull();
     expect(
       (await create(admin.token, { ...visit, type: "BASELINE" })).body.code,
     ).toBe("MEMBERSHIP_NOT_ACTIVE");
