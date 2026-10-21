@@ -202,8 +202,13 @@ export function DocumentCard({
         <Image
           testID={`document-${type}-preview`}
           source={{ uri: preview }}
-          contentFit="cover"
-          style={{ width: "100%", aspectRatio: 85.6 / 53.98, borderRadius: 12, backgroundColor: colors.fill }}
+          contentFit={type === "KTP" ? "cover" : "contain"}
+          style={{
+            width: "100%",
+            aspectRatio: type === "KTP" ? 85.6 / 53.98 : 3 / 4,
+            borderRadius: 12,
+            backgroundColor: colors.fill,
+          }}
         />
       )}
       {uploaded && (
