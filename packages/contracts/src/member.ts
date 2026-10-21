@@ -139,7 +139,10 @@ export const ProfileView = z.object({
     .array(RegistrationDocumentView)
     .describe("Latest uploaded file per type"),
   documentsComplete: z.boolean(),
-  nik: z.string().nullable().describe("Recorded by Admin Hub from the KTP"),
+  nik: z
+    .string()
+    .nullable()
+    .describe("Recorded by Admin Hub from the KTP; masked for everyone else"),
   motivationNote: z
     .string()
     .nullable()

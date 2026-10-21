@@ -38,6 +38,10 @@ export const ScheduleView = z.object({
   location: z.string(),
   officer: z.object({ userId: z.uuid(), name: z.string() }),
   notes: z.string().nullable(),
+  motivationNote: z
+    .string()
+    .nullable()
+    .describe("Admin Hub's note on why the member joined; null for the member"),
   status: ScheduleStatus,
   createdAt: z.string(),
 });

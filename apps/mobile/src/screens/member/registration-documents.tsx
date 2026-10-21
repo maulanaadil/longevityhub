@@ -6,6 +6,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import * as Device from "expo-device";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -20,16 +21,10 @@ import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { uploadDocument, useRegistration, useSetRegistration, type PickedDocument } from "@/hooks/use-registration";
 import { formatDateTime } from "@/lib/format";
-import { compressVideo, type UploadStage } from "@/lib/upload";
+import { compressVideo, uploadLabel, type UploadProgress } from "@/lib/upload";
 import { colors } from "@/theme/colors";
 
 const VIDEO_MAX_MINUTES = MOTIVATION_VIDEO_MAX_SECONDS / 60;
-
-const STAGE_LABEL: Record<UploadStage, string> = {
-  preparing: "Menyiapkan berkas…",
-  uploading: "Mengunggah…",
-  confirming: "Mengirim ke Admin Hub…",
-};
 
 type Source = "camera" | "library";
 
@@ -154,27 +149,29 @@ export function DocumentCard({
   editable,
 }: DocumentGuide & { uploaded: RegistrationDocumentView | undefined; editable: boolean }) {
   const setRegistration = useSetRegistration();
-  const [stage, setStage] = useState<UploadStage>("preparing");
+  const [progress, setProgress] = useState<UploadProgress>({ stage: "preparing" });
   const [compressing, setCompressing] = useState<number | null>(null);
   const [source, setSource] = useState<Source>("camera");
   const [framing, setFraming] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
 
   const upload = useMutation({
     mutationFn: async (file: PickedDocument) => {
       const ready = file.type === "VIDEO_MOTIVASI" ? { ...file, ...(await compressVideo(file, setCompressing)) } : file;
       setCompressing(null);
-      return uploadDocument(ready, setStage);
+      return uploadDocument(ready, setProgress);
     },
     onSettled: () => setCompressing(null),
-    onSuccess: (profile) => {
+    onSuccess: (profile, file) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (file.contentType.startsWith("image/")) setPreview(file.uri);
       setRegistration(profile);
     },
     onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
   });
 
   const progressLabel =
-    compressing !== null ? `Mengompres video ${Math.round(compressing * 100)}%` : STAGE_LABEL[stage];
+    compressing !== null ? `Mengompres video ${Math.round(compressing * 100)}%` : uploadLabel(progress);
 
   const choose = async (from: Source) => {
     setSource(from);
@@ -201,12 +198,31 @@ export function DocumentCard({
           </View>
         ))}
       </View>
+      {uploaded && preview && (
+        <Image
+          testID={`document-${type}-preview`}
+          source={{ uri: preview }}
+          contentFit="cover"
+          style={{ width: "100%", aspectRatio: 85.6 / 53.98, borderRadius: 12, backgroundColor: colors.fill }}
+        />
+      )}
       {uploaded && (
         <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>
           {`${uploaded.fileName} · ${formatDateTime(uploaded.uploadedAt)}`}
         </Text>
       )}
       <InlineError error={upload.error} />
+      {upload.isError && upload.variables && (
+        <Button
+          testID={`document-${type}-retry`}
+          label="Coba unggah lagi"
+          variant="secondary"
+          onPress={() => upload.mutate(upload.variables!)}
+        />
+      )}
+      {upload.isPending && type === "VIDEO_MOTIVASI" && (
+        <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>Jangan tutup aplikasi sampai video selesai terunggah.</Text>
+      )}
       {type === "KTP" && (
         <KtpCamera
           visible={framing}

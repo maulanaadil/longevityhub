@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
-import { sendToStorage, type PickedFile, type UploadStage } from "@/lib/upload";
+import { sendToStorage, type PickedFile, type UploadProgress } from "@/lib/upload";
 
 export const isEligible = (profile: Pick<ProfileView, "screening">) =>
   profile.screening?.eligibility === "LAYAK" || profile.screening?.eligibility === "LAYAK_BERSYARAT";
@@ -35,7 +35,7 @@ export const cancelInvoice = (invoiceId: string) => api.post<InvoiceView>(`/v1/m
 
 export type PickedProof = PickedFile & { contentType: "image/jpeg" | "image/png" };
 
-export const uploadProof = async (invoiceId: string, file: PickedProof, onStage: (stage: UploadStage) => void) => {
+export const uploadProof = async (invoiceId: string, file: PickedProof, onProgress: (progress: UploadProgress) => void) => {
   const target = await sendToStorage(
     file,
     PROOF_MAX_BYTES,
@@ -45,7 +45,7 @@ export const uploadProof = async (invoiceId: string, file: PickedProof, onStage:
         contentType: file.contentType,
         sizeBytes,
       }),
-    onStage,
+    onProgress,
   );
   return api.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/proofs/${target.proofId}/confirm`);
 };
