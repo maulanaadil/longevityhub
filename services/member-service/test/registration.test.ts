@@ -259,6 +259,53 @@ describe("registration documents", () => {
     expect(duplicate.body.code).toBe("NIK_ALREADY_REGISTERED");
   });
 
+  it("re-applies after a rejection with an optional health document", async () => {
+    const m = await registered();
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const early = await t.call(
+      "POST",
+      "/v1/me/registration/reapply",
+      undefined,
+      {
+        token: m.token,
+      },
+    );
+    expect(early.body.code).toBe("INVALID_STATUS_TRANSITION");
+    await t.call(
+      "POST",
+      `/v1/registrations/${m.profileId}/reject`,
+      { reason: "Foto KTP tidak terbaca" },
+      { token: admin.token },
+    );
+
+    const ktp = await t.uploadDocument(m.token, "KTP");
+    expect(ktp.body.code).toBe("INVALID_STATUS_TRANSITION");
+    const letter = await t.uploadDocument(m.token, "DOKUMEN_KESEHATAN");
+    expect(letter.status).toBe(200);
+    expect(
+      letter.body.documents.map((d: { type: string }) => d.type),
+    ).toContain("DOKUMEN_KESEHATAN");
+
+    const res = await t.call("POST", "/v1/me/registration/reapply", undefined, {
+      token: m.token,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("MENUNGGU_VERIFIKASI");
+    expect(res.body.reappliedAt).not.toBeNull();
+    const queue = await t.call(
+      "GET",
+      "/v1/registrations?status=MENUNGGU_VERIFIKASI",
+      undefined,
+      { token: admin.token },
+    );
+    expect(queue.body.items[0]).toMatchObject({
+      profileId: m.profileId,
+      documentsComplete: true,
+    });
+    expect(queue.body.items[0].reappliedAt).not.toBeNull();
+    expect((await verify(admin.token, m.profileId)).status).toBe(200);
+  });
+
   it("shows the full NIK only to Admin Hub", async () => {
     const m = await registered();
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);

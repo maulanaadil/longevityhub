@@ -92,6 +92,13 @@
       "when": 1792473030531,
       "tag": "0012_registration_review",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792501052076,
+      "tag": "0013_registration_reapply",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import type {
   RegisterProfileRequest,
   RegistrationStatus,
@@ -111,7 +111,7 @@ export const listQueue = async (
     )
     .orderBy(
       q.status === "MENUNGGU_VERIFIKASI"
-        ? asc(profiles.createdAt)
+        ? asc(sql`coalesce(${profiles.reappliedAt}, ${profiles.createdAt})`)
         : q.status
           ? desc(profiles.updatedAt)
           : desc(profiles.createdAt),
@@ -148,6 +148,7 @@ export const listQueue = async (
       documentsComplete: documentsComplete(
         uploaded.filter((d) => d.profileId === p.id),
       ),
+      reappliedAt: p.reappliedAt?.toISOString() ?? null,
       createdAt: p.createdAt.toISOString(),
     })),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
@@ -286,4 +287,37 @@ export const reject = async (
       tx,
       await profileView(tx, rejected!, { fullNik: true }),
     );
+  });
+
+/** A rejected Calon Member may re-apply at any time; Admin Hub reviews the same profile again. */
+export const reapply = async (
+  deps: MemberDeps,
+  ctx: ActionContext,
+  userId: string,
+) =>
+  withTransaction(deps.db, async (tx) => {
+    const [p] = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .for("update");
+    if (!p) throw new AppError("REGISTRATION_NOT_FOUND");
+    if (p.status !== "DITOLAK")
+      throw new AppError("INVALID_STATUS_TRANSITION", {
+        extra: { status: p.status },
+      });
+    const [reapplied] = await tx
+      .update(profiles)
+      .set({ status: "MENUNGGU_VERIFIKASI", reappliedAt: new Date() })
+      .where(eq(profiles.id, p.id))
+      .returning();
+    await recordAudit(tx, ctx, {
+      action: "registration.reapplied",
+      entity: "profil_member",
+      entityId: p.id,
+      hubId: p.hubId,
+      before: { status: p.status },
+      after: { status: "MENUNGGU_VERIFIKASI" },
+    });
+    return profileView(tx, reapplied!);
   });

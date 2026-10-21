@@ -1,5 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import type { DocumentUploadRequest, ProfileView } from "@repo/contracts";
+import type {
+  DocumentUploadRequest,
+  ProfileView,
+  RegistrationDocumentType,
+} from "@repo/contracts";
 import {
   AppError,
   uuidv7,
@@ -11,19 +15,28 @@ import { objectKey } from "@repo/storage";
 import { profiles, registrationDocuments } from "../db/schema";
 import { profileView, recordAudit, SERVICE, type MemberDeps } from "./data";
 
-/** Documents can change only while the registration still waits for Admin Hub. */
-const ownWaitingProfile = async (db: DbOrTx, userId: string) => {
+const ownProfile = async (db: DbOrTx, userId: string) => {
   const [p] = await db
     .select()
     .from(profiles)
     .where(eq(profiles.userId, userId))
     .for("update");
   if (!p) throw new AppError("REGISTRATION_NOT_FOUND");
-  if (p.status !== "MENUNGGU_VERIFIKASI")
+  return p;
+};
+
+/** Documents change only while Admin Hub has not decided, except the health document a rejected member attaches to re-apply. */
+const assertDocumentsOpen = (
+  p: { status: string },
+  type: RegistrationDocumentType,
+) => {
+  const open =
+    p.status === "MENUNGGU_VERIFIKASI" ||
+    (p.status === "DITOLAK" && type === "DOKUMEN_KESEHATAN");
+  if (!open)
     throw new AppError("INVALID_STATUS_TRANSITION", {
       extra: { status: p.status },
     });
-  return p;
 };
 
 export const createDocumentUpload = async (
@@ -33,7 +46,8 @@ export const createDocumentUpload = async (
 ) => {
   const documentId = uuidv7();
   const key = await withTransaction(deps.db, async (tx) => {
-    const p = await ownWaitingProfile(tx, userId);
+    const p = await ownProfile(tx, userId);
+    assertDocumentsOpen(p, input.type);
     const key = objectKey({
       service: SERVICE,
       hubId: p.hubId,
@@ -71,7 +85,7 @@ export const confirmDocument = async (
   documentId: string,
 ) =>
   withTransaction(deps.db, async (tx) => {
-    const p = await ownWaitingProfile(tx, userId);
+    const p = await ownProfile(tx, userId);
     const [doc] = await tx
       .select()
       .from(registrationDocuments)
@@ -82,6 +96,7 @@ export const confirmDocument = async (
         ),
       );
     if (!doc || doc.uploadedAt) throw new AppError("DOCUMENT_NOT_FOUND");
+    assertDocumentsOpen(p, doc.type);
     const stored = await deps.storage.stat(doc.objectKey);
     if (!stored || stored.sizeBytes === 0)
       throw new AppError("DOCUMENT_NOT_UPLOADED");

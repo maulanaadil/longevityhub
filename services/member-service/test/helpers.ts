@@ -164,6 +164,12 @@ export const setupMember = async () => {
       contentType: "video/mp4",
       sizeBytes: 8_000_000,
     },
+    DOKUMEN_KESEHATAN: {
+      type: "DOKUMEN_KESEHATAN",
+      fileName: "surat-dokter.jpg",
+      contentType: "image/jpeg",
+      sizeBytes: 200_000,
+    },
   };
 
   /** Simulates the app: upload URL, the PUT to storage, then confirm. */

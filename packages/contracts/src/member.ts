@@ -27,6 +27,7 @@ export type RegisterProfileRequest = z.infer<typeof RegisterProfileRequest>;
 export const DOCUMENT_MAX_BYTES = {
   KTP: 10 * 1024 * 1024,
   VIDEO_MOTIVASI: 150 * 1024 * 1024,
+  DOKUMEN_KESEHATAN: 10 * 1024 * 1024,
 } as const satisfies Record<RegistrationDocumentType, number>;
 export const MOTIVATION_VIDEO_MAX_SECONDS = 5 * 60;
 
@@ -50,6 +51,16 @@ export const DocumentUploadRequest = z.discriminatedUnion("type", [
       .int()
       .positive()
       .max(DOCUMENT_MAX_BYTES.VIDEO_MOTIVASI),
+  }),
+  z.object({
+    type: z.literal("DOKUMEN_KESEHATAN"),
+    ...documentFile,
+    contentType: z.enum(["image/jpeg", "image/png"]),
+    sizeBytes: z
+      .number()
+      .int()
+      .positive()
+      .max(DOCUMENT_MAX_BYTES.DOKUMEN_KESEHATAN),
   }),
 ]);
 export type DocumentUploadRequest = z.infer<typeof DocumentUploadRequest>;
@@ -120,6 +131,10 @@ export const ProfileView = z.object({
   createdAt: z.string(),
   verifiedAt: z.string().nullable(),
   rejectionReason: z.string().nullable(),
+  reappliedAt: z
+    .string()
+    .nullable()
+    .describe("Latest re-application after a rejection"),
   documents: z
     .array(RegistrationDocumentView)
     .describe("Latest uploaded file per type"),
@@ -160,6 +175,7 @@ export const RegistrationQueueItem = z.object({
   status: RegistrationStatus,
   memberNumber: z.string().nullable(),
   documentsComplete: z.boolean(),
+  reappliedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type RegistrationQueueItem = z.infer<typeof RegistrationQueueItem>;
