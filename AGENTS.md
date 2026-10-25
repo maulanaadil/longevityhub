@@ -84,5 +84,6 @@ compatibility links to the same canonical files. This is a standalone-owner
 repository: use `solo-delivery` for end-to-end coordination and do not assume a
 team directory, parallel team capacity, Notion, or Tezy/TrustCoTech assets.
 
-Use `longevityhub-demo` when preparing or running the local product demo. Keep
+Use `longevityhub-demo` when preparing or running the local product demo, and
+`verify-longevityhub` to prove a change works in the running stack. Keep
 durable decisions in repository Markdown and tracked work in GitHub Issues.
