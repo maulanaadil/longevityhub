@@ -33,4 +33,6 @@ export const keys = {
   pendingBaseline: ["schedules", "pending-baseline"] as const,
   scheduleDetail: (scheduleId: string) => ["schedules", "detail", scheduleId] as const,
   mySchedules: ["schedules", "mine"] as const,
+  baseline: (profileId: string) => ["baseline", profileId] as const,
+  myBaseline: ["baseline", "me"] as const,
 };

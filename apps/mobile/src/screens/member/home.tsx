@@ -420,6 +420,7 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
           testID="membership-coach"
         />
         <ListRow label="Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
+        <ListRow label="Kondisi awal (baseline)" value="Lihat" testID="baseline-open" onPress={() => router.push("/baseline")} />
         {onboardedAt && (
           <ListRow
             testID="onboarding-review"

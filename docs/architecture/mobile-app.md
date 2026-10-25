@@ -34,6 +34,7 @@ apps/mobile/src/app/
   (member)/(home)/home.tsx            Beranda: Member ID card, one focus card for the current step + journey checklist
   (member)/(home)/registration-documents.tsx   foto KTP + video perkenalan (kamera atau galeri) before verification
   (member)/(home)/reapply.tsx                  ajukan ulang after DITOLAK, with an optional surat dokter
+  (member)/(home)/baseline.tsx                 kondisi awal: the 8 baseline domains, read-only
   (member)/(home)/agreements.tsx      ketentuan & persetujuan: one document per page, statements ticked in order
   (member)/account/                   Profil: data pribadi, Paspor Sehat & kontak darurat (edit), keanggotaan, keluar
   (staff)/(verify)/verifications.tsx  Verifikasi queue (Admin Hub: ADMIN_CRM, HUB_LEAD)
@@ -41,6 +42,8 @@ apps/mobile/src/app/
   (staff)/(verify)/reject/[profileId].tsx         reject sheet (reason)
   (staff)/(screening)/screenings.tsx  Skrining queue (DOKTER), overdue flag
   (staff)/(screening)/screening/[screeningId].tsx detail → decision (DOKTER only)
+  (staff)/(schedules)/baseline/[profileId].tsx        Health Coach: baseline per domain, Validasi (own members)
+  (staff)/(schedules)/baseline-domain/[profileId]/[domain].tsx   baseline form sheet (status, temuan, tanggal, sumber/alasan)
   (staff)/tasks/                      placeholder for other staff roles
   (staff)/account/                    Profil
 ```

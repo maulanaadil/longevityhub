@@ -17,33 +17,35 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 
 ## Statuses (stored values)
 
-| Concept                           | Code type                  | DB enum / column        | Values                                                                                                                             | SRS                             |
-| --------------------------------- | -------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Registration status               | `RegistrationStatus`       | `status_registrasi`     | `MENUNGGU_VERIFIKASI` (Calon Member), `TERVERIFIKASI`, `DITOLAK`                                                                   | A2, M2.3                        |
-| First screening status            | `ScreeningStatus`          | `status_skrining`       | `MENUNGGU_SKRINING`, `SELESAI`                                                                                                     | PO procedure step 5             |
-| Health status (screening)         | `HealthStatus`             | `status_kesehatan`      | `HIJAU`, `KUNING`, `MERAH`                                                                                                         | SOP Skrining §6                 |
-| Screening directive               | `ScreeningDirective`       | `arahan_skrining`       | `LANJUT_ASESMEN`, `LANJUT_DENGAN_MONITORING`, `TUNDA`, `RUJUK`, `TINDAK_LANJUT`                                                    | SOP Skrining Lampiran 1         |
-| Eligibility (derived, not stored) | `Eligibility`              | –                       | `LAYAK`, `LAYAK_BERSYARAT`, `DITUNDA`, `DIRUJUK`                                                                                   | SOP Registrasi §7               |
-| Red flag (`tanda_bahaya`)         | `RedFlag`                  | – (text[])              | `NYERI_DADA`, `SESAK_BERAT`, `PINGSAN`, `KELEMAHAN_MENDADAK`                                                                       | Paspor Sehat p.5                |
-| Sex                               | `Sex`                      | `jenis_kelamin`         | `LAKI_LAKI`, `PEREMPUAN`                                                                                                           | M2.2                            |
-| Registration document type        | `RegistrationDocumentType` | `jenis_dokumen`         | `KTP`, `VIDEO_MOTIVASI` (video perkenalan: kenapa ingin bergabung), `DOKUMEN_KESEHATAN` (surat dokter, optional when re-applying)  | Revisi alur registrasi Okt 2026 |
-| Billing period                    | `BillingPeriod`            | `periode_tagihan`       | `BULANAN`, `TAHUNAN`                                                                                                               | SOP Registrasi langkah 6        |
-| Agreement type                    | `AgreementType`            | `jenis_persetujuan`     | `HAK_KEWAJIBAN`, `PRIVASI_DATA`, `KEIKUTSERTAAN_PROGRAM`, `KANAL_KOMUNITAS`                                                        | SOP Registrasi langkah 7–8      |
-| Invoice status                    | `InvoiceStatus`            | `status_tagihan`        | `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `LUNAS`, `DIBATALKAN`                                                                | SOP Registrasi langkah 9        |
-| Payment proof status              | `ProofStatus`              | `status_bukti`          | `MENUNGGU_VERIFIKASI`, `DITERIMA`, `DITOLAK`                                                                                       | SOP Registrasi langkah 9        |
-| Communication preference          | `CommunicationPreference`  | `preferensi_komunikasi` | `WHATSAPP`, `TELEPON`, `EMAIL`                                                                                                     | Paspor Sehat p.3                |
-| Membership status (derived)       | `MembershipStatus`         | –                       | `AKTIF`, `BERAKHIR`                                                                                                                | SOP Registrasi langkah 10       |
-| Schedule type                     | `ScheduleType`             | `jenis_jadwal`          | `SKRINING` (kunjungan skrining awal di Hub), `BASELINE`, `MONITORING_MINGGU_6`, `MONITORING_MINGGU_12`, `ONBOARDING`, `KONSULTASI` | SOP Registrasi langkah 5 & 11   |
-| Schedule status                   | `ScheduleStatus`           | `status_jadwal`         | `TERJADWAL`, `SELESAI`, `DIBATALKAN`                                                                                               | SOP Registrasi langkah 11       |
-| Account status                    | `AccountStatus`            | `status_akun`           | `DIUNDANG` (staff), `AKTIF`, `TERKUNCI`, `NONAKTIF`                                                                                | X-R01                           |
-| Role                              | `Role`                     | `peran`                 | `SUPER_ADMIN_IT`, `HUB_LEAD`, `ADMIN_CRM`, `DOKTER`, `HEALTH_COACH`, `FINANCE`, `MEMBER`                                           | A2                              |
-| Clinical _(Phase 2)_              | `ClinicalStatus`           | `status_klinis`         | `HIJAU`, `KUNING`, `MERAH` (+ `BELUM_DISKRINING`)                                                                                  | A2                              |
-| Payment _(Phase 2)_               | `PaymentStatus`            | `status_pembayaran`     | `MENUNGGU_VERIFIKASI`, `VALID`, `DITOLAK`                                                                                          | M2.5                            |
-| Program _(Phase 4)_               | `ProgramStatus`            | `status_program`        | `PERSIAPAN`, `BERJALAN`, `JEDA`, `SELESAI`, `BERHENTI`, `DIHENTIKAN`, `DIRUJUK`                                                    | A2                              |
-| Daily record _(Phase 3)_          | `EntryStatus`              | `status_catatan`        | `DRAF`, `DIKIRIM`, `DITINJAU`, `PERLU_KOREKSI`, `DIKOREKSI`                                                                        | M1.6                            |
-| Participation _(Phase 5)_         | `ParticipationStatus`      | `status_partisipasi`    | `ADA_PARTISIPASI`, `BELUM_ADA_PARTISIPASI`, `NA`                                                                                   | A2, M4.4                        |
-| Attendance _(Phase 5)_            | `AttendanceStatus`         | `status_kehadiran`      | `BELUM_DIVERIFIKASI`, `HADIR`, `PARSIAL`, `IZIN`, `TIDAK_HADIR`                                                                    | M4.2                            |
-| Task _(Phase 2)_                  | `TaskStatus`               | `status_tugas`          | `TERBUKA`, `DIKERJAKAN`, `MENUNGGU`, `SELESAI`, `DIBATALKAN`                                                                       | B1                              |
+| Concept                           | Code type                  | DB enum / column        | Values                                                                                                                                            | SRS                             |
+| --------------------------------- | -------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Registration status               | `RegistrationStatus`       | `status_registrasi`     | `MENUNGGU_VERIFIKASI` (Calon Member), `TERVERIFIKASI`, `DITOLAK`                                                                                  | A2, M2.3                        |
+| First screening status            | `ScreeningStatus`          | `status_skrining`       | `MENUNGGU_SKRINING`, `SELESAI`                                                                                                                    | PO procedure step 5             |
+| Health status (screening)         | `HealthStatus`             | `status_kesehatan`      | `HIJAU`, `KUNING`, `MERAH`                                                                                                                        | SOP Skrining §6                 |
+| Screening directive               | `ScreeningDirective`       | `arahan_skrining`       | `LANJUT_ASESMEN`, `LANJUT_DENGAN_MONITORING`, `TUNDA`, `RUJUK`, `TINDAK_LANJUT`                                                                   | SOP Skrining Lampiran 1         |
+| Eligibility (derived, not stored) | `Eligibility`              | –                       | `LAYAK`, `LAYAK_BERSYARAT`, `DITUNDA`, `DIRUJUK`                                                                                                  | SOP Registrasi §7               |
+| Red flag (`tanda_bahaya`)         | `RedFlag`                  | – (text[])              | `NYERI_DADA`, `SESAK_BERAT`, `PINGSAN`, `KELEMAHAN_MENDADAK`                                                                                      | Paspor Sehat p.5                |
+| Sex                               | `Sex`                      | `jenis_kelamin`         | `LAKI_LAKI`, `PEREMPUAN`                                                                                                                          | M2.2                            |
+| Registration document type        | `RegistrationDocumentType` | `jenis_dokumen`         | `KTP`, `VIDEO_MOTIVASI` (video perkenalan: kenapa ingin bergabung), `DOKUMEN_KESEHATAN` (surat dokter, optional when re-applying)                 | Revisi alur registrasi Okt 2026 |
+| Billing period                    | `BillingPeriod`            | `periode_tagihan`       | `BULANAN`, `TAHUNAN`                                                                                                                              | SOP Registrasi langkah 6        |
+| Agreement type                    | `AgreementType`            | `jenis_persetujuan`     | `HAK_KEWAJIBAN`, `PRIVASI_DATA`, `KEIKUTSERTAAN_PROGRAM`, `KANAL_KOMUNITAS`                                                                       | SOP Registrasi langkah 7–8      |
+| Invoice status                    | `InvoiceStatus`            | `status_tagihan`        | `MENUNGGU_PEMBAYARAN`, `MENUNGGU_VERIFIKASI`, `LUNAS`, `DIBATALKAN`                                                                               | SOP Registrasi langkah 9        |
+| Payment proof status              | `ProofStatus`              | `status_bukti`          | `MENUNGGU_VERIFIKASI`, `DITERIMA`, `DITOLAK`                                                                                                      | SOP Registrasi langkah 9        |
+| Communication preference          | `CommunicationPreference`  | `preferensi_komunikasi` | `WHATSAPP`, `TELEPON`, `EMAIL`                                                                                                                    | Paspor Sehat p.3                |
+| Membership status (derived)       | `MembershipStatus`         | –                       | `AKTIF`, `BERAKHIR`                                                                                                                               | SOP Registrasi langkah 10       |
+| Baseline domain                   | `BaselineDomain`           | `domain_baseline`       | `INDEKS_TUBUH`, `AKTIVITAS_HARIAN`, `EXERCISE_KEMAMPUAN_FISIK`, `TIDUR`, `POLA_MAKAN`, `NUTRISI_KHUSUS`, `STATUS_PSIKOLOGIS`, `SOCIAL_ENGAGEMENT` | Paspor pp. 6–10, SRS M1.2       |
+| Baseline data status              | `BaselineDataStatus`       | `status_data_baseline`  | `TERSEDIA`, `BELUM_DIUKUR`, `TIDAK_BERLAKU` (N/A); the last two need `alasan`                                                                     | SRS M1.2                        |
+| Schedule type                     | `ScheduleType`             | `jenis_jadwal`          | `SKRINING` (kunjungan skrining awal di Hub), `BASELINE`, `MONITORING_MINGGU_6`, `MONITORING_MINGGU_12`, `ONBOARDING`, `KONSULTASI`                | SOP Registrasi langkah 5 & 11   |
+| Schedule status                   | `ScheduleStatus`           | `status_jadwal`         | `TERJADWAL`, `SELESAI`, `DIBATALKAN`                                                                                                              | SOP Registrasi langkah 11       |
+| Account status                    | `AccountStatus`            | `status_akun`           | `DIUNDANG` (staff), `AKTIF`, `TERKUNCI`, `NONAKTIF`                                                                                               | X-R01                           |
+| Role                              | `Role`                     | `peran`                 | `SUPER_ADMIN_IT`, `HUB_LEAD`, `ADMIN_CRM`, `DOKTER`, `HEALTH_COACH`, `FINANCE`, `MEMBER`                                                          | A2                              |
+| Clinical _(Phase 2)_              | `ClinicalStatus`           | `status_klinis`         | `HIJAU`, `KUNING`, `MERAH` (+ `BELUM_DISKRINING`)                                                                                                 | A2                              |
+| Payment _(Phase 2)_               | `PaymentStatus`            | `status_pembayaran`     | `MENUNGGU_VERIFIKASI`, `VALID`, `DITOLAK`                                                                                                         | M2.5                            |
+| Program _(Phase 4)_               | `ProgramStatus`            | `status_program`        | `PERSIAPAN`, `BERJALAN`, `JEDA`, `SELESAI`, `BERHENTI`, `DIHENTIKAN`, `DIRUJUK`                                                                   | A2                              |
+| Daily record _(Phase 3)_          | `EntryStatus`              | `status_catatan`        | `DRAF`, `DIKIRIM`, `DITINJAU`, `PERLU_KOREKSI`, `DIKOREKSI`                                                                                       | M1.6                            |
+| Participation _(Phase 5)_         | `ParticipationStatus`      | `status_partisipasi`    | `ADA_PARTISIPASI`, `BELUM_ADA_PARTISIPASI`, `NA`                                                                                                  | A2, M4.4                        |
+| Attendance _(Phase 5)_            | `AttendanceStatus`         | `status_kehadiran`      | `BELUM_DIVERIFIKASI`, `HADIR`, `PARSIAL`, `IZIN`, `TIDAK_HADIR`                                                                                   | M4.2                            |
+| Task _(Phase 2)_                  | `TaskStatus`               | `status_tugas`          | `TERBUKA`, `DIKERJAKAN`, `MENUNGGU`, `SELESAI`, `DIBATALKAN`                                                                                      | B1                              |
 
 ## Phase 1 tables
 
@@ -63,84 +65,88 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `registrationDocuments` | `dokumen_pendaftaran` | Foto KTP dan video perkenalan per unggahan (sebelum verifikasi)                                          |
 | `memberships`           | `periode_membership`  | Periode membership (dibuka otomatis saat lunas)                                                          |
 | `passports`             | `paspor_sehat`        | Paspor Sehat per periode membership                                                                      |
+| `baselineEntries`       | `baseline_paspor`     | Baseline 8 domain per Paspor, append-only per versi; divalidasi Health Coach member                      |
 | `schedules`             | `jadwal_member`       | Jadwal skrining di Hub/baseline/monitoring/onboarding per member (`membership_id` kosong untuk skrining) |
 | `auditLog`              | `log_audit`           | Audit (X-R03)                                                                                            |
 
 ## Selected Phase 1 columns
 
-| Code (TS)                                     | DB column                                    | Table                                                                         |
-| --------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
-| `memberNumber`                                | `nomor_member`                               | `profil_member`                                                               |
-| `fullName`                                    | `nama_lengkap`                               | `profil_member`                                                               |
-| `birthDate`                                   | `tanggal_lahir`                              | `profil_member`                                                               |
-| `sex`                                         | `jenis_kelamin`                              | `profil_member`                                                               |
-| `phone`                                       | `telepon`                                    | `profil_member` (from identity)                                               |
-| `hubId`                                       | `hub_id`                                     | `profil_member`, `skrining_awal`                                              |
-| `verifiedAt` / `verifiedBy`                   | `diverifikasi_pada` / `diverifikasi_oleh`    | `profil_member`                                                               |
-| `rejectionReason`                             | `alasan_penolakan`                           | `profil_member`                                                               |
-| `reappliedAt`                                 | `diajukan_ulang_pada`                        | `profil_member` (latest re-application after `DITOLAK`)                       |
-| `nik`                                         | `nik`                                        | `profil_member` (from the KTP, recorded by Admin Hub at verification; unique) |
-| `motivationNote`                              | `catatan_motivasi`                           | `profil_member` (Admin Hub summary of the motivation video)                   |
-| `profileId`                                   | `profil_id`                                  | `skrining_awal`                                                               |
-| `dueAt`                                       | `tenggat`                                    | `skrining_awal`                                                               |
-| `complaintsGoals`                             | `keluhan_tujuan`                             | `skrining_awal`                                                               |
-| `medicalHistory`                              | `riwayat_kesehatan`                          | `skrining_awal`                                                               |
-| `medicationsAllergies`                        | `obat_suplemen_alergi`                       | `skrining_awal`                                                               |
-| `activityLimitations`                         | `keterbatasan_aktivitas`                     | `skrining_awal`                                                               |
-| `redFlags`                                    | `tanda_bahaya`                               | `skrining_awal`                                                               |
-| `healthInfoSubmittedAt`                       | `diisi_member_pada`                          | `skrining_awal`                                                               |
-| `examination`                                 | `pemeriksaan_hasil`                          | `skrining_awal`                                                               |
-| `clinicalAssessment`                          | `pertimbangan_klinis`                        | `skrining_awal`                                                               |
-| `healthStatus`                                | `status_kesehatan`                           | `skrining_awal`                                                               |
-| `directive`                                   | `arahan`                                     | `skrining_awal`                                                               |
-| `directiveNotes`                              | `catatan_arahan`                             | `skrining_awal`                                                               |
-| `location`                                    | `lokasi`                                     | `skrining_awal`                                                               |
-| `code`                                        | `kode`                                       | `paket`                                                                       |
-| `name`                                        | `nama`                                       | `paket`                                                                       |
-| `description`                                 | `deskripsi`                                  | `paket`                                                                       |
-| `duration`                                    | `durasi`                                     | `paket`                                                                       |
-| `schedule`                                    | `jadwal`                                     | `paket`                                                                       |
-| `benefits`                                    | `manfaat`                                    | `paket`                                                                       |
-| `included`                                    | `termasuk`                                   | `paket`                                                                       |
-| `excluded`                                    | `tidak_termasuk`                             | `paket`                                                                       |
-| `active`                                      | `aktif`                                      | `paket`                                                                       |
-| `sortOrder`                                   | `urutan`                                     | `paket`                                                                       |
-| `packageId`                                   | `paket_id`                                   | `harga_paket`                                                                 |
-| `period`                                      | `periode`                                    | `harga_paket`                                                                 |
-| `price`                                       | `harga (rupiah)`                             | `harga_paket`                                                                 |
-| `discountPercent`                             | `diskon_persen`                              | `harga_paket`                                                                 |
-| `type`                                        | `jenis`                                      | `persetujuan_member`                                                          |
-| `version`                                     | `versi_dokumen`                              | `persetujuan_member`                                                          |
-| `accepted`                                    | `disetujui`                                  | `persetujuan_member`                                                          |
-| `items`                                       | `butir_disetujui`                            | `persetujuan_member`                                                          |
-| `notes`                                       | `catatan`                                    | `persetujuan_member`                                                          |
-| `decidedAt`                                   | `diputuskan_pada`                            | `persetujuan_member`                                                          |
-| `invoiceNumber`                               | `nomor_tagihan`                              | `tagihan`                                                                     |
-| `packageCode / packageName`                   | `kode_paket / nama_paket`                    | `tagihan`                                                                     |
-| `total`                                       | `total (rupiah)`                             | `tagihan`                                                                     |
-| `paymentInstructions`                         | `instruksi_pembayaran`                       | `tagihan`                                                                     |
-| `verificationDueAt`                           | `tenggat_verifikasi`                         | `tagihan`                                                                     |
-| `paidAt / paidVerifiedBy`                     | `lunas_pada / lunas_diverifikasi_oleh`       | `tagihan`                                                                     |
-| `cancelledAt`                                 | `dibatalkan_pada`                            | `tagihan`                                                                     |
-| `objectKey`                                   | `object_key`                                 | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
-| `fileName / contentType / sizeBytes`          | `nama_file / tipe_mime / ukuran_byte`        | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
-| `uploadedAt`                                  | `diunggah_pada`                              | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
-| `rejectionReason`                             | `alasan_penolakan`                           | `bukti_pembayaran`                                                            |
-| `reviewedBy / reviewedAt`                     | `diperiksa_oleh / diperiksa_pada`            | `bukti_pembayaran`                                                            |
-| `address`                                     | `alamat`                                     | `profil_member`                                                               |
-| `communicationPreference`                     | `preferensi_komunikasi`                      | `profil_member`                                                               |
-| `emergencyContactName / Relationship / Phone` | `kontak_darurat_nama / _hubungan / _telepon` | `profil_member`                                                               |
-| `startDate / endDate`                         | `mulai / berakhir`                           | `periode_membership`                                                          |
-| `coachUserId / coachName`                     | `coach_user_id / coach_nama`                 | `periode_membership`                                                          |
-| `onboardingCompletedAt / onboardingVersion`   | `onboarding_selesai_pada / versi_onboarding` | `periode_membership`                                                          |
-| `passportNumber`                              | `nomor_paspor`                               | `paspor_sehat`                                                                |
-| `membershipId`                                | `membership_id`                              | `paspor_sehat, jadwal_member`                                                 |
-| `issuedAt`                                    | `diterbitkan_pada`                           | `paspor_sehat`                                                                |
-| `startsAt / durationMinutes`                  | `mulai / durasi_menit`                       | `jadwal_member`                                                               |
-| `location`                                    | `lokasi`                                     | `jadwal_member`                                                               |
-| `officerUserId / officerName`                 | `petugas_user_id / petugas_nama`             | `jadwal_member`                                                               |
-| `createdBy`                                   | `dibuat_oleh`                                | `jadwal_member`                                                               |
-| `name (staff)`                                | `nama`                                       | `pengguna (identity)`                                                         |
-| `doctorId`                                    | `dokter_id`                                  | `skrining_awal`                                                               |
-| `decidedAt`                                   | `diputuskan_pada`                            | `skrining_awal`                                                               |
-| `timezone`                                    | `zona_waktu`                                 | `hub`, `hub_ref`                                                              |
+| Code (TS)                                     | DB column                                                    | Table                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `memberNumber`                                | `nomor_member`                                               | `profil_member`                                                               |
+| `fullName`                                    | `nama_lengkap`                                               | `profil_member`                                                               |
+| `birthDate`                                   | `tanggal_lahir`                                              | `profil_member`                                                               |
+| `sex`                                         | `jenis_kelamin`                                              | `profil_member`                                                               |
+| `phone`                                       | `telepon`                                                    | `profil_member` (from identity)                                               |
+| `hubId`                                       | `hub_id`                                                     | `profil_member`, `skrining_awal`                                              |
+| `verifiedAt` / `verifiedBy`                   | `diverifikasi_pada` / `diverifikasi_oleh`                    | `profil_member`                                                               |
+| `rejectionReason`                             | `alasan_penolakan`                                           | `profil_member`                                                               |
+| `reappliedAt`                                 | `diajukan_ulang_pada`                                        | `profil_member` (latest re-application after `DITOLAK`)                       |
+| `nik`                                         | `nik`                                                        | `profil_member` (from the KTP, recorded by Admin Hub at verification; unique) |
+| `motivationNote`                              | `catatan_motivasi`                                           | `profil_member` (Admin Hub summary of the motivation video)                   |
+| `profileId`                                   | `profil_id`                                                  | `skrining_awal`                                                               |
+| `dueAt`                                       | `tenggat`                                                    | `skrining_awal`                                                               |
+| `complaintsGoals`                             | `keluhan_tujuan`                                             | `skrining_awal`                                                               |
+| `medicalHistory`                              | `riwayat_kesehatan`                                          | `skrining_awal`                                                               |
+| `medicationsAllergies`                        | `obat_suplemen_alergi`                                       | `skrining_awal`                                                               |
+| `activityLimitations`                         | `keterbatasan_aktivitas`                                     | `skrining_awal`                                                               |
+| `redFlags`                                    | `tanda_bahaya`                                               | `skrining_awal`                                                               |
+| `healthInfoSubmittedAt`                       | `diisi_member_pada`                                          | `skrining_awal`                                                               |
+| `examination`                                 | `pemeriksaan_hasil`                                          | `skrining_awal`                                                               |
+| `clinicalAssessment`                          | `pertimbangan_klinis`                                        | `skrining_awal`                                                               |
+| `healthStatus`                                | `status_kesehatan`                                           | `skrining_awal`                                                               |
+| `directive`                                   | `arahan`                                                     | `skrining_awal`                                                               |
+| `directiveNotes`                              | `catatan_arahan`                                             | `skrining_awal`                                                               |
+| `location`                                    | `lokasi`                                                     | `skrining_awal`                                                               |
+| `code`                                        | `kode`                                                       | `paket`                                                                       |
+| `name`                                        | `nama`                                                       | `paket`                                                                       |
+| `description`                                 | `deskripsi`                                                  | `paket`                                                                       |
+| `duration`                                    | `durasi`                                                     | `paket`                                                                       |
+| `schedule`                                    | `jadwal`                                                     | `paket`                                                                       |
+| `benefits`                                    | `manfaat`                                                    | `paket`                                                                       |
+| `included`                                    | `termasuk`                                                   | `paket`                                                                       |
+| `excluded`                                    | `tidak_termasuk`                                             | `paket`                                                                       |
+| `active`                                      | `aktif`                                                      | `paket`                                                                       |
+| `sortOrder`                                   | `urutan`                                                     | `paket`                                                                       |
+| `packageId`                                   | `paket_id`                                                   | `harga_paket`                                                                 |
+| `period`                                      | `periode`                                                    | `harga_paket`                                                                 |
+| `price`                                       | `harga (rupiah)`                                             | `harga_paket`                                                                 |
+| `discountPercent`                             | `diskon_persen`                                              | `harga_paket`                                                                 |
+| `type`                                        | `jenis`                                                      | `persetujuan_member`                                                          |
+| `version`                                     | `versi_dokumen`                                              | `persetujuan_member`                                                          |
+| `accepted`                                    | `disetujui`                                                  | `persetujuan_member`                                                          |
+| `items`                                       | `butir_disetujui`                                            | `persetujuan_member`                                                          |
+| `notes`                                       | `catatan`                                                    | `persetujuan_member`                                                          |
+| `decidedAt`                                   | `diputuskan_pada`                                            | `persetujuan_member`                                                          |
+| `invoiceNumber`                               | `nomor_tagihan`                                              | `tagihan`                                                                     |
+| `packageCode / packageName`                   | `kode_paket / nama_paket`                                    | `tagihan`                                                                     |
+| `total`                                       | `total (rupiah)`                                             | `tagihan`                                                                     |
+| `paymentInstructions`                         | `instruksi_pembayaran`                                       | `tagihan`                                                                     |
+| `verificationDueAt`                           | `tenggat_verifikasi`                                         | `tagihan`                                                                     |
+| `paidAt / paidVerifiedBy`                     | `lunas_pada / lunas_diverifikasi_oleh`                       | `tagihan`                                                                     |
+| `cancelledAt`                                 | `dibatalkan_pada`                                            | `tagihan`                                                                     |
+| `objectKey`                                   | `object_key`                                                 | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
+| `fileName / contentType / sizeBytes`          | `nama_file / tipe_mime / ukuran_byte`                        | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
+| `uploadedAt`                                  | `diunggah_pada`                                              | `bukti_pembayaran`, `dokumen_pendaftaran`                                     |
+| `rejectionReason`                             | `alasan_penolakan`                                           | `bukti_pembayaran`                                                            |
+| `reviewedBy / reviewedAt`                     | `diperiksa_oleh / diperiksa_pada`                            | `bukti_pembayaran`                                                            |
+| `address`                                     | `alamat`                                                     | `profil_member`                                                               |
+| `communicationPreference`                     | `preferensi_komunikasi`                                      | `profil_member`                                                               |
+| `emergencyContactName / Relationship / Phone` | `kontak_darurat_nama / _hubungan / _telepon`                 | `profil_member`                                                               |
+| `startDate / endDate`                         | `mulai / berakhir`                                           | `periode_membership`                                                          |
+| `coachUserId / coachName`                     | `coach_user_id / coach_nama`                                 | `periode_membership`                                                          |
+| `onboardingCompletedAt / onboardingVersion`   | `onboarding_selesai_pada / versi_onboarding`                 | `periode_membership`                                                          |
+| `passportNumber`                              | `nomor_paspor`                                               | `paspor_sehat`                                                                |
+| `membershipId`                                | `membership_id`                                              | `paspor_sehat, jadwal_member`                                                 |
+| `issuedAt`                                    | `diterbitkan_pada`                                           | `paspor_sehat`                                                                |
+| `startsAt / durationMinutes`                  | `mulai / durasi_menit`                                       | `jadwal_member`                                                               |
+| `location`                                    | `lokasi`                                                     | `jadwal_member`                                                               |
+| `officerUserId / officerName`                 | `petugas_user_id / petugas_nama`                             | `jadwal_member`                                                               |
+| `createdBy`                                   | `dibuat_oleh`                                                | `jadwal_member`                                                               |
+| `name (staff)`                                | `nama`                                                       | `pengguna (identity)`                                                         |
+| `doctorId`                                    | `dokter_id`                                                  | `skrining_awal`                                                               |
+| `decidedAt`                                   | `diputuskan_pada`                                            | `skrining_awal`                                                               |
+| `timezone`                                    | `zona_waktu`                                                 | `hub`, `hub_ref`                                                              |
+| `version / changeReason`                      | `versi / alasan_perubahan`                                   | `baseline_paspor`                                                             |
+| `finding / measuredOn / source / reason`      | `temuan / tanggal_ukur / sumber / alasan`                    | `baseline_paspor`                                                             |
+| `recordedBy / validatedBy / validatedAt`      | `diisi_oleh / divalidasi_oleh / divalidasi_pada` (+ `_nama`) | `baseline_paspor`                                                             |

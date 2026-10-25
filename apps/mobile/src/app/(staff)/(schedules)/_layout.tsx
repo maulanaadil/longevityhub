@@ -10,6 +10,11 @@ export default function SchedulesStack() {
       <Stack.Screen name="schedules" />
       <Stack.Screen name="schedule/[scheduleId]" />
       <Stack.Screen name="new-schedule" />
+      <Stack.Screen name="baseline/[profileId]" />
+      <Stack.Screen
+        name="baseline-domain/[profileId]/[domain]"
+        options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }}
+      />
     </Stack>
   );
 }

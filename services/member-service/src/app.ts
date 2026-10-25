@@ -1,5 +1,8 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  BaselineDomain,
+  BaselineView,
+  RecordBaselineRequest,
   CompleteOnboardingRequest,
   CreateScheduleRequest,
   MyScheduleResponse,
@@ -57,6 +60,7 @@ import {
 import { SERVICE, type MemberDeps } from "./services/data";
 import { submitAgreements } from "./services/agreements";
 import * as documents from "./services/documents";
+import * as baseline from "./services/baseline";
 import * as billing from "./services/invoices";
 import * as membership from "./services/membership";
 import * as scheduling from "./services/schedules";
@@ -89,6 +93,7 @@ const PassportParam = z.object({ passportId: z.uuid() });
 const ScheduleParam = z.object({ scheduleId: z.uuid() });
 const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
 const DocumentParam = z.object({ documentId: z.uuid() });
+const BaselineParam = ProfileParam.extend({ domain: BaselineDomain });
 
 export const buildApp = (deps: MemberAppDeps) => {
   const app = createService({
@@ -111,6 +116,8 @@ export const buildApp = (deps: MemberAppDeps) => {
     "HEALTH_COACH",
   );
   const packageAdmins = requireRoles("SUPER_ADMIN_IT");
+  const baselineStaff = requireRoles("HEALTH_COACH", "DOKTER");
+  const coaches = requireRoles("HEALTH_COACH");
   const seesInactivePackages = (c: Parameters<typeof getPrincipal>[0]) =>
     hasAnyRole(getPrincipal(c), ["SUPER_ADMIN_IT"]);
 
@@ -919,6 +926,94 @@ export const buildApp = (deps: MemberAppDeps) => {
         ),
         200,
       ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/baseline",
+      tags: ["passport"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      responses: { 200: jsonContent(BaselineView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(await baseline.myBaseline(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/members/{profileId}/baseline",
+      tags: ["passport"],
+      security: bearerSecurity,
+      middleware: [baselineStaff],
+      request: { params: ProfileParam },
+      responses: { 200: jsonContent(BaselineView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await baseline.getBaseline(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").profileId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/members/{profileId}/baseline/{domain}",
+      tags: ["passport"],
+      security: bearerSecurity,
+      middleware: [baselineStaff],
+      summary:
+        "Record a baseline domain (SRS M1-R02); a recorded domain gets a new version with a change reason",
+      request: { params: BaselineParam, ...jsonBody(RecordBaselineRequest) },
+      responses: { 200: jsonContent(BaselineView), ...errorResponses },
+    }),
+    async (c) => {
+      const { profileId, domain } = c.req.valid("param");
+      return c.json(
+        await baseline.recordBaseline(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          profileId,
+          domain,
+          c.req.valid("json"),
+        ),
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/members/{profileId}/baseline/{domain}/validate",
+      tags: ["passport"],
+      security: bearerSecurity,
+      middleware: [coaches],
+      summary: "The member's Health Coach validates the latest version",
+      request: { params: BaselineParam },
+      responses: { 200: jsonContent(BaselineView), ...errorResponses },
+    }),
+    async (c) => {
+      const { profileId, domain } = c.req.valid("param");
+      return c.json(
+        await baseline.validateBaseline(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          profileId,
+          domain,
+        ),
+        200,
+      );
+    },
   );
 
   return app;

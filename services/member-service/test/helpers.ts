@@ -217,6 +217,39 @@ export const setupMember = async () => {
     return res;
   };
 
+  /** A verified member with an active membership and Paspor, inserted directly (activation is covered elsewhere). */
+  const activeMember = async (
+    opts: {
+      activatedDaysAgo?: number;
+      hubId?: string;
+      coach?: { userId: string; name: string };
+    } = {},
+  ) => {
+    const m = await member();
+    const hubId = opts.hubId ?? hubA;
+    const reg = await register(m.token, { hubId });
+    const profileId = reg.body.profileId as string;
+    await db.execute(
+      sql`update profil_member set status = 'TERVERIFIKASI' where id = ${profileId}`,
+    );
+    const pkg = randomUUID();
+    await db.execute(sql`insert into paket (id, kode, nama, durasi, manfaat, termasuk, tidak_termasuk)
+      values (${pkg}, ${`P-${pkg.slice(0, 6)}`}, 'Program 12 Minggu', '12 minggu', '{}', '{}', '{}')`);
+    const inv = randomUUID();
+    await db.execute(sql`insert into tagihan (id, nomor_tagihan, profil_id, hub_id, paket_id, kode_paket, nama_paket, periode, harga, diskon_persen, total, status, instruksi_pembayaran)
+      values (${inv}, ${`INV-${inv.slice(0, 8)}`}, ${profileId}, ${hubId}, ${pkg}, 'P', 'Program 12 Minggu', 'BULANAN', 1, 0, 1, 'LUNAS', '{}'::jsonb)`);
+    const activated = new Date(
+      Date.now() - (opts.activatedDaysAgo ?? 0) * 86_400_000,
+    );
+    const membershipId = randomUUID();
+    await db.execute(sql`insert into periode_membership (id, profil_id, hub_id, tagihan_id, paket_id, nama_paket, periode, mulai, berakhir, coach_user_id, coach_nama, dibuat_pada)
+      values (${membershipId}, ${profileId}, ${hubId}, ${inv}, ${pkg}, 'Program 12 Minggu', 'BULANAN', current_date, current_date + 30, ${opts.coach?.userId ?? null}, ${opts.coach?.name ?? null}, ${activated})`);
+    const passportId = randomUUID();
+    await db.execute(sql`insert into paspor_sehat (id, nomor_paspor, profil_id, membership_id)
+      values (${passportId}, ${`PS-${passportId.slice(0, 8)}`}, ${profileId}, ${membershipId})`);
+    return { ...m, profileId, membershipId, passportId };
+  };
+
   return {
     app,
     db,
@@ -227,6 +260,7 @@ export const setupMember = async () => {
     staff,
     register,
     registerReady,
+    activeMember,
     uploadDocument,
     verifyReview,
     storage,

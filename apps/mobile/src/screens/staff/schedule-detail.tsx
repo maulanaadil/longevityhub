@@ -16,6 +16,7 @@ import { StatusPill } from "@/components/status-pill";
 import { updateSchedule, useSchedule, useScheduleCache } from "@/hooks/use-schedules";
 import { formatDueDate, formatScheduleShort, formatTime } from "@/lib/format";
 import { SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, SCHEDULE_TYPE_LABEL } from "@/lib/labels";
+import { useRole } from "@/lib/session";
 import { colors } from "@/theme/colors";
 
 const NEXT_TYPE: Partial<Record<ScheduleType, ScheduleType>> = {
@@ -32,6 +33,7 @@ export function ScheduleDetail({ scheduleId, newSchedulePath }: Props) {
   const detail = useSchedule(scheduleId);
   const cache = useScheduleCache();
   const [newStart, setNewStart] = useState<Date | null>(null);
+  const { isCoach } = useRole();
 
   const update = useMutation({
     mutationFn: (body: UpdateScheduleRequest) => updateSchedule(scheduleId, body),
@@ -87,6 +89,15 @@ export function ScheduleDetail({ scheduleId, newSchedulePath }: Props) {
             {schedule.notes && <Detail label="Catatan" value={schedule.notes} />}
             {schedule.motivationNote && <Detail label="Catatan motivasi" value={schedule.motivationNote} />}
           </Card>
+
+          {isCoach && schedule.type !== "SKRINING" && (
+            <Button
+              testID="schedule-baseline"
+              label="Baseline Paspor Sehat"
+              variant="secondary"
+              onPress={() => router.push(`/baseline/${schedule.profileId}`)}
+            />
+          )}
 
           {schedule.status === "TERJADWAL" && (
             <View style={{ gap: 12 }}>
