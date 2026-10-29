@@ -30,6 +30,7 @@ import {
   getHub,
   getProfile,
   recordAudit,
+  staffName,
   type MemberDeps,
 } from "./data";
 import { coachesOfHub } from "./membership";
@@ -73,16 +74,6 @@ const joined = (db: DbOrTx) =>
     })
     .from(schedules)
     .innerJoin(profiles, eq(profiles.id, schedules.profileId));
-
-const staffName = async (deps: MemberDeps, userId: string) => {
-  if (!deps.identity) return "Petugas";
-  const me = await deps.identity
-    .client<{ name?: string | null; email?: string | null }>(
-      `${deps.identity.baseUrl}/internal/users/${userId}`,
-    )
-    .catch(() => ({ name: null, email: null }));
-  return me.name ?? me.email ?? "Petugas";
-};
 
 const activeMembership = async (
   db: DbOrTx,

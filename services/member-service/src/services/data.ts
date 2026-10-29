@@ -56,6 +56,16 @@ export interface MemberDeps {
 export type ProfileRow = typeof profiles.$inferSelect;
 export type ScreeningRow = typeof screenings.$inferSelect;
 
+export const staffName = async (deps: MemberDeps, userId: string) => {
+  if (!deps.identity) return "Petugas";
+  const me = await deps.identity
+    .client<{ name?: string | null; email?: string | null }>(
+      `${deps.identity.baseUrl}/internal/users/${userId}`,
+    )
+    .catch(() => ({ name: null, email: null }));
+  return me.name ?? me.email ?? "Petugas";
+};
+
 export const getHub = async (db: DbOrTx, hubId: string) => {
   const [h] = await db.select().from(hubRefs).where(eq(hubRefs.hubId, hubId));
   return h;

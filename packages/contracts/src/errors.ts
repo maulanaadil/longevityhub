@@ -37,6 +37,8 @@ export const ErrorCode = z.enum([
   "DOCUMENT_NOT_UPLOADED",
   "DOCUMENTS_REQUIRED",
   "NIK_ALREADY_REGISTERED",
+  "BASELINE_NOT_RECORDED",
+  "BASELINE_CHANGE_REASON_REQUIRED",
   "INVALID_STATUS_TRANSITION",
   "SELF_APPROVAL_FORBIDDEN",
   "SCREENING_NOT_FOUND",
@@ -101,6 +103,9 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   DOCUMENT_NOT_UPLOADED: "File dokumen belum terunggah",
   DOCUMENTS_REQUIRED: "Foto KTP dan video motivasi belum lengkap",
   NIK_ALREADY_REGISTERED: "NIK sudah terdaftar pada member lain",
+  BASELINE_NOT_RECORDED: "Baseline domain ini belum diisi",
+  BASELINE_CHANGE_REASON_REQUIRED:
+    "Tuliskan alasan perubahan baseline yang sudah tercatat",
   INVALID_STATUS_TRANSITION: "Status saat ini tidak memungkinkan tindakan ini",
   SELF_APPROVAL_FORBIDDEN:
     "Persetujuan tidak boleh dilakukan oleh pengaju yang sama",

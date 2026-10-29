@@ -181,3 +181,24 @@ export type ScheduleType = z.infer<typeof ScheduleType>;
 
 export const ScheduleStatus = z.enum(["TERJADWAL", "SELESAI", "DIBATALKAN"]);
 export type ScheduleStatus = z.infer<typeof ScheduleStatus>;
+
+/** The eight Paspor Sehat baseline domains (SRS M1.2, Paspor pp. 6–10), in print order. */
+export const BaselineDomain = z.enum([
+  "INDEKS_TUBUH",
+  "AKTIVITAS_HARIAN",
+  "EXERCISE_KEMAMPUAN_FISIK",
+  "TIDUR",
+  "POLA_MAKAN",
+  "NUTRISI_KHUSUS",
+  "STATUS_PSIKOLOGIS",
+  "SOCIAL_ENGAGEMENT",
+]);
+export type BaselineDomain = z.infer<typeof BaselineDomain>;
+
+/** Missing data is recorded with a reason, never estimated (SRS M1.2). */
+export const BaselineDataStatus = z.enum([
+  "TERSEDIA",
+  "BELUM_DIUKUR",
+  "TIDAK_BERLAKU",
+]);
+export type BaselineDataStatus = z.infer<typeof BaselineDataStatus>;

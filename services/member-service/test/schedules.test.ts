@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
 import { setupMember } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setupMember>>;
@@ -15,41 +14,13 @@ beforeEach(async () => {
   await t.reset();
 });
 
-/** A verified member with an active membership, inserted directly (activation is covered elsewhere). */
-const activeMember = async (
-  opts: { activatedDaysAgo?: number; hubId?: string } = {},
-) => {
-  const m = await t.member();
-  const reg = await t.register(m.token, { hubId: opts.hubId ?? t.hubA });
-  const profileId = reg.body.profileId as string;
-  const hubId = opts.hubId ?? t.hubA;
-  await t.db.execute(
-    sql`update profil_member set status = 'TERVERIFIKASI' where id = ${profileId}`,
-  );
-  const pkg = randomUUID();
-  await t.db
-    .execute(sql`insert into paket (id, kode, nama, durasi, manfaat, termasuk, tidak_termasuk)
-    values (${pkg}, ${`P-${pkg.slice(0, 6)}`}, 'Program 12 Minggu', '12 minggu', '{}', '{}', '{}')`);
-  const inv = randomUUID();
-  await t.db
-    .execute(sql`insert into tagihan (id, nomor_tagihan, profil_id, hub_id, paket_id, kode_paket, nama_paket, periode, harga, diskon_persen, total, status, instruksi_pembayaran)
-    values (${inv}, ${`INV-${inv.slice(0, 8)}`}, ${profileId}, ${hubId}, ${pkg}, 'P', 'Program 12 Minggu', 'BULANAN', 1, 0, 1, 'LUNAS', '{}'::jsonb)`);
-  const activated = new Date(
-    Date.now() - (opts.activatedDaysAgo ?? 0) * 86_400_000,
-  );
-  await t.db
-    .execute(sql`insert into periode_membership (id, profil_id, hub_id, tagihan_id, paket_id, nama_paket, periode, mulai, berakhir, dibuat_pada)
-    values (${randomUUID()}, ${profileId}, ${hubId}, ${inv}, ${pkg}, 'Program 12 Minggu', 'BULANAN', current_date, current_date + 30, ${activated})`);
-  return { ...m, profileId };
-};
-
 const create = (token: string, body: Record<string, unknown>) =>
   t.call("POST", "/v1/schedules", body, { token });
 
 describe("scheduling (SOP Registrasi langkah 11)", () => {
   it("lists members without a baseline and flags them after 3 business days", async () => {
-    const fresh = await activeMember();
-    const late = await activeMember({ activatedDaysAgo: 10 });
+    const fresh = await t.activeMember();
+    const late = await t.activeMember({ activatedDaysAgo: 10 });
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
     const pending = await t.call(
       "GET",
@@ -86,7 +57,7 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
   });
 
   it("lets a Health Coach schedule as themselves and Admin Hub assign a coach", async () => {
-    const m = await activeMember();
+    const m = await t.activeMember();
     const coach = await t.staff("HEALTH_COACH", [t.hubA]);
     t.staffNames.set(coach.userId, "Health Coach JKT01");
     t.coaches.push({
@@ -142,7 +113,7 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
   });
 
   it("reschedules, completes and then freezes a schedule", async () => {
-    const m = await activeMember();
+    const m = await t.activeMember();
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
     const s = await create(admin.token, {
       profileId: m.profileId,
@@ -181,7 +152,7 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
   });
 
   it("lists the schedules that start inside a calendar range", async () => {
-    const m = await activeMember();
+    const m = await t.activeMember();
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
     const day = 86_400_000;
     const at = (days: number) =>
@@ -264,7 +235,7 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     });
     expect(res.body.code).toBe("MEMBERSHIP_NOT_ACTIVE");
 
-    const other = await activeMember({ hubId: t.hubB });
+    const other = await t.activeMember({ hubId: t.hubB });
     const coachA = await t.staff("HEALTH_COACH", [t.hubA]);
     expect(
       (
