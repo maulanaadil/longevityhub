@@ -22,7 +22,7 @@ import {
   formatRupiah,
   formatScheduleTime,
 } from "@/lib/format";
-import { addDays, todayIn, wallToIso } from "@/lib/calendar";
+import { addDays, todayIn } from "@/lib/calendar";
 import { gateway, GatewayError, staffApi } from "@/lib/gateway";
 import {
   COMMUNICATION_PREFERENCE_LABEL,
@@ -100,7 +100,7 @@ export default async function VerificationDetail({
   const sessions = readyToSchedule
     ? (
         await staffApi<{ items: CommunityEventView[] }>(
-          `/v1/community-events?${new URLSearchParams({ hubId: profile.hubId, from: wallToIso(today, timezone) })}`,
+          `/v1/community-events?${new URLSearchParams({ hubId: profile.hubId, from: new Date().toISOString() })}`,
         )
       ).items.filter((e) => e.status === "TERJADWAL")
     : [];
@@ -501,11 +501,8 @@ export default async function VerificationDetail({
                   timezone={timezone}
                   membershipEnd={profile.membership?.endDate ?? null}
                   sessions={sessions.map((e) => ({
-                    seriesId: e.seriesId,
                     startsAt: e.startsAt,
                     educationTopic: e.educationTopic,
-                    exerciseFocus: e.exerciseFocus,
-                    location: e.location,
                   }))}
                 />
               )

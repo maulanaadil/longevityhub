@@ -5,6 +5,7 @@ import {
   MealTime,
   NotificationType,
   ProgramDecision,
+  Attendance,
   ProgramStatus,
   ScheduleStatus,
 } from "./enums";
@@ -214,10 +215,6 @@ export const ProgramQueueResponse = paginated(ProgramQueueItem);
 
 export const ImplementationRequest = z.object({
   startDate: LocalDate,
-  seriesId: z
-    .uuid()
-    .optional()
-    .describe("Weekly community series the member joins for the program weeks"),
 });
 export type ImplementationRequest = z.infer<typeof ImplementationRequest>;
 
@@ -243,11 +240,19 @@ export type CreateCommunityEventRequest = z.input<
   typeof CreateCommunityEventRequest
 >;
 
+export const ATTENDANCE_LABEL: Record<Attendance, string> = {
+  HADIR: "Hadir",
+  TIDAK_HADIR: "Tidak hadir",
+  IZIN: "Izin",
+};
+
 export const CommunityParticipant = z.object({
   profileId: z.uuid(),
   fullName: z.string(),
   memberNumber: z.string().nullable(),
   assignedAt: z.string(),
+  attendance: Attendance.nullable(),
+  attendanceRecordedAt: z.string().nullable(),
 });
 
 export const CommunityEventView = z.object({
@@ -267,6 +272,14 @@ export const CommunityEventView = z.object({
   participants: z
     .array(CommunityParticipant)
     .describe("Staff only; empty for members"),
+  attendanceLocksAt: z
+    .string()
+    .describe(
+      "Midnight after the session day in hub time; Health Coaches record attendance until then, Admin Hub later",
+    ),
+  myAttendance: Attendance.nullable()
+    .optional()
+    .describe("The signed-in member's own attendance"),
   createdAt: z.string(),
 });
 export type CommunityEventView = z.infer<typeof CommunityEventView>;
@@ -280,31 +293,13 @@ export const CommunityEventListResponse = z.object({
   items: z.array(CommunityEventView),
 });
 
-export const AssignParticipantsRequest = z.object({
-  profileIds: z.array(z.uuid()).min(1).max(50),
-  wholeSeries: z
-    .boolean()
-    .default(false)
-    .describe("Also add them to the later sessions of the same weekly series"),
+export const RecordAttendanceRequest = z.object({
+  items: z
+    .array(z.object({ profileId: z.uuid(), attendance: Attendance }))
+    .min(1)
+    .max(200),
 });
-export type AssignParticipantsRequest = z.input<
-  typeof AssignParticipantsRequest
->;
-
-export const CommunityCandidate = z.object({
-  profileId: z.uuid(),
-  fullName: z.string(),
-  memberNumber: z.string().nullable(),
-  coach: CoachRef.nullable(),
-  assigned: z.boolean(),
-  busyThatWeek: z
-    .boolean()
-    .describe("Already in another community session in the same week"),
-});
-export type CommunityCandidate = z.infer<typeof CommunityCandidate>;
-export const CommunityCandidateResponse = z.object({
-  items: z.array(CommunityCandidate),
-});
+export type RecordAttendanceRequest = z.infer<typeof RecordAttendanceRequest>;
 
 /** Weekly 1:1 with the chosen Health Coach, booked by the member, one per program week. */
 export const CoachingOptions = z.object({

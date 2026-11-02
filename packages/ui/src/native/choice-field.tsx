@@ -91,16 +91,53 @@ export function ChoiceField({
   );
 }
 
+export function ChoiceChips<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  disabled = false,
+  testID,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      {options.map((o) => (
+        <Option
+          key={o.value}
+          testID={testID && `${testID}-${o.value}`}
+          label={o.label}
+          selected={value === o.value}
+          disabled={disabled}
+          onPress={() => onChange(o.value)}
+        />
+      ))}
+    </View>
+  );
+}
+
 function Option({
   label,
   selected,
-  invalid,
+  invalid = false,
+  disabled = false,
   onPress,
   testID,
 }: {
   label: string;
   selected: boolean;
-  invalid: boolean;
+  invalid?: boolean;
+  disabled?: boolean;
   onPress: () => void;
   testID?: string;
 }) {
@@ -109,10 +146,12 @@ function Option({
       testID={testID}
       accessibilityRole="radio"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       containerStyle={{ flexGrow: 1 }}
       style={{
+        opacity: disabled ? 0.5 : 1,
         minHeight: 44,
         paddingHorizontal: 16,
         paddingVertical: 10,

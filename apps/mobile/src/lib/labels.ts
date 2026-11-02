@@ -1,4 +1,5 @@
 import type {
+  Attendance,
   BillingPeriod,
   CommunicationPreference,
   Eligibility,
@@ -200,6 +201,12 @@ export const SCHEDULE_STATUS_TONE: Record<ScheduleStatus, Tone> = {
   TERJADWAL: "primary",
   SELESAI: "success",
   DIBATALKAN: "neutral",
+};
+
+export const ATTENDANCE_TONE: Record<Attendance, Tone> = {
+  HADIR: "success",
+  TIDAK_HADIR: "danger",
+  IZIN: "warning",
 };
 
 export const PROGRAM_STATUS_LABEL: Record<ProgramStatus, string> = {

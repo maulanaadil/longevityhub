@@ -28,36 +28,20 @@ const longDay = new Intl.DateTimeFormat("id-ID", {
 });
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
 
-export type CommunitySession = {
-  seriesId: string;
-  startsAt: string;
-  educationTopic: string;
-  exerciseFocus: string;
-  location: string;
-};
+export type CommunitySession = { startsAt: string; educationTopic: string };
 
-type Series = { seriesId: string; first: CommunitySession; inPeriod: number };
-
-const seriesIn = (
+const firstSessionIn = (
   sessions: CommunitySession[],
   timezone: string,
   start: string,
   end: string,
-): Series[] => {
-  const groups = new Map<string, CommunitySession[]>();
-  for (const s of sessions)
-    groups.set(s.seriesId, [...(groups.get(s.seriesId) ?? []), s]);
-  return [...groups.entries()].map(([seriesId, list]) => {
-    const sorted = [...list].sort((a, b) =>
-      a.startsAt.localeCompare(b.startsAt),
-    );
-    const inPeriod = sorted.filter((s) => {
+) =>
+  sessions
+    .filter((s) => {
       const day = wallClock(s.startsAt, timezone).day;
       return day >= start && day <= end;
-    }).length;
-    return { seriesId, first: sorted[0]!, inPeriod };
-  });
-};
+    })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
 
 const sectionTitle = "text-[15px] font-semibold text-ink";
 
@@ -137,10 +121,8 @@ function ImplementationForm({
     {},
   );
   const [startDate, setStartDate] = useState(today);
-  const [seriesId, setSeriesId] = useState("");
   const endDate = addDays(startDate, PROGRAM_WEEKS * 7 - 1);
-  const series = seriesIn(sessions, timezone, startDate, endDate);
-  const chosen = series.find((s) => s.seriesId === seriesId);
+  const firstSession = firstSessionIn(sessions, timezone, startDate, endDate);
   const days = Array.from({ length: START_CHOICES }, (_, i) =>
     addDays(today, i),
   );
@@ -149,7 +131,6 @@ function ImplementationForm({
   return (
     <form action={action} className="flex min-h-0 flex-1 flex-col">
       <input type="hidden" name="startDate" value={startDate} />
-      <input type="hidden" name="seriesId" value={chosen ? seriesId : ""} />
       <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
         <fieldset className="flex flex-col gap-3">
           <legend className={`${sectionTitle} mb-1`}>
@@ -220,43 +201,35 @@ function ImplementationForm({
           )}
         </fieldset>
 
-        <fieldset className="flex flex-col gap-3">
-          <legend className={`${sectionTitle} mb-1`}>
-            2. Sesi komunitas mingguan (opsional)
-          </legend>
+        <section className="flex flex-col gap-3">
+          <h3 className={sectionTitle}>2. Sesi komunitas mingguan</h3>
           <p className="text-[14px] leading-snug text-muted">
             2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member
-            langsung terdaftar di setiap sesi seri ini selama periode program.
+            otomatis terdaftar di setiap sesi selama periode program, termasuk
+            sesi yang dibuat Health Coach nanti.
           </p>
-          <SeriesOption
-            label="Tanpa sesi komunitas"
-            description="Tambahkan member ke sesi komunitas nanti dari aplikasi, tab Jadwal."
-            checked={!chosen}
-            onSelect={() => setSeriesId("")}
-          />
-          {series.map((s) => (
-            <SeriesOption
-              key={s.seriesId}
-              label={s.first.educationTopic}
-              description={
-                s.inPeriod > 0
-                  ? `${formatScheduleTime(s.first.startsAt)} · ${s.first.location} · ${s.inPeriod} sesi dalam periode program`
-                  : "Tidak ada sesi dalam periode program ini"
-              }
-              detail={`Latihan: ${s.first.exerciseFocus}`}
-              disabled={s.inPeriod === 0}
-              checked={seriesId === s.seriesId}
-              onSelect={() => setSeriesId(s.seriesId)}
-            />
-          ))}
-          {series.length === 0 && (
+          {firstSession ? (
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-[14px]">
+              <div>
+                <dt className="text-muted">Sesi pertama</dt>
+                <dd className="font-semibold text-ink">
+                  {formatScheduleTime(firstSession.startsAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Topik</dt>
+                <dd className="font-semibold text-ink">
+                  {firstSession.educationTopic}
+                </dd>
+              </div>
+            </dl>
+          ) : (
             <p className="rounded-2xl border border-dashed border-field px-4 py-3 text-[14px] leading-snug text-muted">
-              Belum ada sesi komunitas mendatang di Hub ini. Buat seri mingguan
-              di aplikasi (tab Jadwal → Sesi komunitas), atau lanjutkan tanpa
-              sesi komunitas.
+              Belum ada sesi komunitas dalam periode ini. Member otomatis
+              terdaftar begitu Health Coach membuat sesi mingguan di aplikasi.
             </p>
           )}
-        </fieldset>
+        </section>
 
         <section className="flex flex-col gap-2">
           <h3 className={sectionTitle}>Setelah disimpan</h3>
@@ -270,9 +243,8 @@ function ImplementationForm({
               {coachName ? ` bersama ${coachName}` : ""} di aplikasi.
             </Outcome>
             <Outcome>
-              {chosen
-                ? `Member terdaftar di ${chosen.inPeriod} sesi komunitas "${chosen.first.educationTopic}".`
-                : "Member belum terdaftar di sesi komunitas."}
+              Member terdaftar di sesi komunitas mingguan di Hub selama periode
+              program.
             </Outcome>
             <Outcome>Member dan Health Coach mendapat notifikasi.</Outcome>
           </ul>
@@ -295,48 +267,6 @@ function ImplementationForm({
         </div>
       </footer>
     </form>
-  );
-}
-
-function SeriesOption({
-  label,
-  description,
-  detail,
-  checked,
-  disabled,
-  onSelect,
-}: {
-  label: string;
-  description: string;
-  detail?: string;
-  checked: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <label
-      className={`flex gap-3 rounded-2xl border px-4 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
-        disabled
-          ? "cursor-not-allowed border-line opacity-50"
-          : checked
-            ? "cursor-pointer border-brand bg-brand-tint/50"
-            : "cursor-pointer border-field hover:border-brand/50"
-      }`}
-    >
-      <input
-        type="radio"
-        name="series"
-        checked={checked}
-        disabled={disabled}
-        onChange={onSelect}
-        className="mt-1 size-4 accent-[var(--color-brand)]"
-      />
-      <span className="flex flex-col gap-0.5">
-        <span className="text-[15px] font-semibold text-ink">{label}</span>
-        <span className="text-[13px] text-muted">{description}</span>
-        {detail && <span className="text-[13px] text-muted">{detail}</span>}
-      </span>
-    </label>
   );
 }
 

@@ -95,11 +95,10 @@ export async function startProgram(
   form: FormData,
 ): Promise<ActionState> {
   const startDate = String(form.get("startDate") ?? "");
-  const seriesId = String(form.get("seriesId") ?? "");
   if (!startDate) return { error: "Pilih tanggal mulai program." };
   try {
     await staffApi(`/v1/programs/${programId}/implementation`, {
-      body: { startDate, ...(seriesId ? { seriesId } : {}) },
+      body: { startDate },
     });
   } catch (error) {
     return failure(error);

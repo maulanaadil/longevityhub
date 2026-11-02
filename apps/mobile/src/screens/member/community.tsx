@@ -1,4 +1,4 @@
-import { COMMUNITY_SESSION } from "@repo/contracts";
+import { ATTENDANCE_LABEL, COMMUNITY_SESSION } from "@repo/contracts";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { useMyCommunityEvents } from "@/hooks/use-community";
 import { formatScheduleLong, formatTime } from "@/lib/format";
+import { ATTENDANCE_TONE } from "@/lib/labels";
 import { colors } from "@/theme/colors";
 
 const endOf = (startsAt: string, minutes: number) => new Date(new Date(startsAt).getTime() + minutes * 60_000);
@@ -36,7 +37,7 @@ export function MemberCommunityScreen() {
           <EmptyState
             testID="member-community-empty"
             title="Belum ada sesi untuk Anda"
-            message="Admin Hub atau Health Coach akan mendaftarkan Anda. Kami kirim pemberitahuan saat terdaftar."
+            message="Setelah program 12 minggu Anda dimulai, Anda otomatis terdaftar di sesi komunitas mingguan di Hub. Kami kirim pemberitahuan."
           />
         ) : (
           items.map((e) => {
@@ -46,7 +47,17 @@ export function MemberCommunityScreen() {
             const educationEnd = endOf(e.startsAt, e.educationMinutes);
             return (
               <Card key={e.eventId} testID={`member-community-${e.eventId}`} style={{ opacity: past || cancelled ? 0.6 : 1 }}>
-                {(cancelled || past) && <StatusPill label={cancelled ? "Dibatalkan" : "Sudah lewat"} />}
+                {cancelled ? (
+                  <StatusPill label="Dibatalkan" />
+                ) : e.myAttendance ? (
+                  <StatusPill
+                    label={ATTENDANCE_LABEL[e.myAttendance]}
+                    tone={ATTENDANCE_TONE[e.myAttendance]}
+                    testID={`member-community-attendance-${e.eventId}`}
+                  />
+                ) : past ? (
+                  <StatusPill label="Sudah lewat" />
+                ) : null}
                 <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
                   {`${formatScheduleLong(e.startsAt)}–${formatTime(end)}`}
                 </Text>

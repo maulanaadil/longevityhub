@@ -66,7 +66,8 @@ export const ErrorCode = z.enum([
   "PROGRAM_NOT_FOUND",
   "COMMUNITY_EVENT_NOT_FOUND",
   "COACHING_WEEK_TAKEN",
-  "COMMUNITY_WEEK_TAKEN",
+  "ATTENDANCE_NOT_OPEN",
+  "ATTENDANCE_LOCKED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -143,8 +144,9 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   COMMUNITY_EVENT_NOT_FOUND: "Sesi komunitas tidak ditemukan",
   COACHING_WEEK_TAKEN:
     "Sesi coaching minggu ini sudah selesai. Pilih minggu lain.",
-  COMMUNITY_WEEK_TAKEN:
-    "Member sudah terdaftar di sesi komunitas lain pada minggu yang sama",
+  ATTENDANCE_NOT_OPEN: "Kehadiran bisa dicatat setelah sesi dimulai",
+  ATTENDANCE_LOCKED:
+    "Kehadiran sesi ini sudah dikunci. Minta Admin Hub untuk mengubahnya.",
 };
 
 /** RFC 9457 problem details. */

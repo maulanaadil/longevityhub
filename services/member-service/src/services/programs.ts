@@ -23,7 +23,6 @@ import {
 } from "@repo/service-kit";
 import {
   communityEvents,
-  communityParticipants,
   hubRefs,
   memberships,
   profiles,
@@ -44,7 +43,7 @@ import {
   type MemberDeps,
   type ProgramRow,
 } from "./data";
-import { assertCommunityWeekFree } from "./community";
+import { enrolMembers, lockHubCommunity } from "./community";
 import { coachesOfHub } from "./membership";
 import { hubStaffIds, notify, NOTIFICATION_COPY } from "./notifications";
 import { activeMembership, memberProfile } from "./schedules";
@@ -465,7 +464,7 @@ export const afterMembershipActivated = async (
     await notifyReadyForImplementation(deps, p);
 };
 
-/** Admin Hub sets the 12-week period and, optionally, the weekly community series the member joins. */
+/** Admin Hub sets the 12-week period; the member joins every weekly sesi komunitas at the Hub inside it. */
 export const scheduleImplementation = async (
   deps: MemberDeps,
   ctx: ActionContext,
@@ -495,44 +494,27 @@ export const scheduleImplementation = async (
       "yyyy-MM-dd",
     );
 
-    const joined: { id: string; startsAt: Date; location: string }[] = [];
-    if (input.seriesId) {
-      const events = await tx
-        .select()
-        .from(communityEvents)
-        .where(
-          and(
-            eq(communityEvents.seriesId, input.seriesId),
-            eq(communityEvents.hubId, p.hubId),
-            eq(communityEvents.status, "TERJADWAL"),
-            gte(communityEvents.startsAt, new Date()),
-          ),
-        )
-        .orderBy(asc(communityEvents.startsAt));
-      if (!events.length) throw new AppError("COMMUNITY_EVENT_NOT_FOUND");
-      for (const e of events) {
-        const day = localDate(e.startsAt, timezone);
-        if (day < input.startDate || day > endDate) continue;
-        try {
-          const added = await tx.transaction(async (sp) => {
-            await assertCommunityWeekFree(sp, p.profileId, e, timezone);
-            return sp
-              .insert(communityParticipants)
-              .values({
-                eventId: e.id,
-                profileId: p.profileId,
-                assignedBy: actor.userId,
-              })
-              .onConflictDoNothing()
-              .returning();
-          });
-          if (added.length) joined.push(e);
-        } catch (err) {
-          if (!(err instanceof AppError && err.code === "COMMUNITY_WEEK_TAKEN"))
-            throw err;
-        }
-      }
-    }
+    await lockHubCommunity(tx, p.hubId);
+    const upcoming = await tx
+      .select()
+      .from(communityEvents)
+      .where(
+        and(
+          eq(communityEvents.hubId, p.hubId),
+          eq(communityEvents.status, "TERJADWAL"),
+          gte(communityEvents.startsAt, new Date()),
+        ),
+      );
+    const joined = (
+      await enrolMembers(tx, {
+        events: upcoming,
+        members: [
+          { profileId: p.profileId, startDate: input.startDate, endDate },
+        ],
+        timezone,
+        assignedBy: actor.userId,
+      })
+    ).map((j) => j.event);
 
     const [updated] = await tx
       .update(programs)

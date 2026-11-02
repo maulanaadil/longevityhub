@@ -127,6 +127,20 @@
       "when": 1793602027469,
       "tag": "0017_program_order_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793612574678,
+      "tag": "0018_community_attendance",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793613157096,
+      "tag": "0019_community_enrolment_backfill",
+      "breakpoints": true
     }
   ]
 }

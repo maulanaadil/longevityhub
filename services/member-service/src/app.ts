@@ -15,12 +15,10 @@ import {
   ScheduleView,
   UpdateScheduleRequest,
   VerifyRegistrationRequest,
-  AssignParticipantsRequest,
   BookCoachingRequest,
   ChooseCoachRequest,
   CoachingOptions,
   CoachListResponse,
-  CommunityCandidateResponse,
   CommunityEventListQuery,
   CommunityEventListResponse,
   CommunityEventView,
@@ -59,6 +57,7 @@ import {
   RegisterProfileRequest,
   RegistrationQueueQuery,
   RegistrationQueueResponse,
+  RecordAttendanceRequest,
   RejectRequest,
   ScreeningDetailView,
   ScreeningQueueQuery,
@@ -1295,9 +1294,9 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/community-events",
       tags: ["community"],
       security: bearerSecurity,
-      middleware: [hubAdmins],
+      middleware: [schedulers],
       summary:
-        "Create the weekly sesi komunitas (2 jam: 1 jam edukasi, 1 jam latihan), optionally for several weeks",
+        "Health Coach or Admin Hub sets the weekly sesi komunitas (2 jam: 1 jam edukasi, 1 jam latihan); every member with a running program joins",
       request: jsonBody(CreateCommunityEventRequest),
       responses: {
         201: jsonContent(CommunityEventListResponse),
@@ -1343,7 +1342,7 @@ export const buildApp = (deps: MemberAppDeps) => {
       path: "/v1/community-events/{eventId}/cancel",
       tags: ["community"],
       security: bearerSecurity,
-      middleware: [hubAdmins],
+      middleware: [schedulers],
       request: { params: EventParam },
       responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
     }),
@@ -1361,45 +1360,19 @@ export const buildApp = (deps: MemberAppDeps) => {
 
   app.openapi(
     createRoute({
-      method: "get",
-      path: "/v1/community-events/{eventId}/candidates",
+      method: "put",
+      path: "/v1/community-events/{eventId}/attendance",
       tags: ["community"],
       security: bearerSecurity,
       middleware: [schedulers],
       summary:
-        "Members with a chosen coach who can join; a Health Coach sees only their own members",
-      request: { params: EventParam },
-      responses: {
-        200: jsonContent(CommunityCandidateResponse),
-        ...errorResponses,
-      },
-    }),
-    async (c) =>
-      c.json(
-        await community.candidates(
-          deps,
-          getPrincipal(c),
-          c.req.valid("param").eventId,
-        ),
-        200,
-      ),
-  );
-
-  app.openapi(
-    createRoute({
-      method: "post",
-      path: "/v1/community-events/{eventId}/participants",
-      tags: ["community"],
-      security: bearerSecurity,
-      middleware: [schedulers],
-      summary:
-        "Admin Hub or the member's Health Coach adds members to the session",
-      request: { params: EventParam, ...jsonBody(AssignParticipantsRequest) },
+        "Health Coach records attendance on the session day; Admin Hub may correct it later",
+      request: { params: EventParam, ...jsonBody(RecordAttendanceRequest) },
       responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
     }),
     async (c) =>
       c.json(
-        await community.assignParticipants(
+        await community.recordAttendance(
           deps,
           ctx(c),
           getPrincipal(c),
@@ -1408,31 +1381,6 @@ export const buildApp = (deps: MemberAppDeps) => {
         ),
         200,
       ),
-  );
-
-  app.openapi(
-    createRoute({
-      method: "delete",
-      path: "/v1/community-events/{eventId}/participants/{profileId}",
-      tags: ["community"],
-      security: bearerSecurity,
-      middleware: [schedulers],
-      request: { params: ParticipantParam },
-      responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
-    }),
-    async (c) => {
-      const { eventId, profileId } = c.req.valid("param");
-      return c.json(
-        await community.removeParticipant(
-          deps,
-          ctx(c),
-          getPrincipal(c),
-          eventId,
-          profileId,
-        ),
-        200,
-      );
-    },
   );
 
   app.openapi(

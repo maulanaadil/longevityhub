@@ -94,6 +94,11 @@ export const scheduleStatusEnum = pgEnum("status_jadwal", [
   "SELESAI",
   "DIBATALKAN",
 ]);
+export const attendanceEnum = pgEnum("kehadiran", [
+  "HADIR",
+  "TIDAK_HADIR",
+  "IZIN",
+]);
 export const billingPeriodEnum = pgEnum("periode_tagihan", [
   "BULANAN",
   "TAHUNAN",
@@ -557,6 +562,9 @@ export const communityParticipants = pgTable(
       .references(() => profiles.id),
     assignedBy: uuid("ditugaskan_oleh").notNull(),
     assignedAt: tstz("ditugaskan_pada").notNull().defaultNow(),
+    attendance: attendanceEnum("kehadiran"),
+    attendanceRecordedBy: uuid("kehadiran_dicatat_oleh"),
+    attendanceRecordedAt: tstz("kehadiran_dicatat_pada"),
   },
   (t) => [
     uniqueIndex("peserta_acara_uq").on(t.eventId, t.profileId),
