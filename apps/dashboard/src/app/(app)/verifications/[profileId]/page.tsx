@@ -3,6 +3,7 @@ import {
   AgreementType,
   ScheduleType,
   type CoachView,
+  type CommunityEventView,
   type HubView,
   type ProfileView,
   type RegistrationDocumentView,
@@ -21,7 +22,7 @@ import {
   formatRupiah,
   formatScheduleTime,
 } from "@/lib/format";
-import { addDays, todayIn } from "@/lib/calendar";
+import { addDays, todayIn, wallToIso } from "@/lib/calendar";
 import { gateway, GatewayError, staffApi } from "@/lib/gateway";
 import {
   COMMUNICATION_PREFERENCE_LABEL,
@@ -41,6 +42,7 @@ import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 import { newScheduleHref } from "@/lib/schedules";
 
 import { DecisionPanel } from "./decision-panel";
+import { ImplementationDrawer } from "./implementation-drawer";
 import { RegistrationTimeline } from "./registration-timeline";
 import { ScheduleDrawer } from "./schedule-drawer";
 
@@ -93,6 +95,15 @@ export default async function VerificationDetail({
   const timezone = hub?.timezone ?? "Asia/Jakarta";
   const today = todayIn(timezone);
   const screeningVisit = schedules.find((s) => s.type === "SKRINING");
+  const readyToSchedule =
+    profile.program?.status === "MENUNGGU_JADWAL" && !!profile.membership;
+  const sessions = readyToSchedule
+    ? (
+        await staffApi<{ items: CommunityEventView[] }>(
+          `/v1/community-events?${new URLSearchParams({ hubId: profile.hubId, from: wallToIso(today, timezone) })}`,
+        )
+      ).items.filter((e) => e.status === "TERJADWAL")
+    : [];
 
   return (
     <>
@@ -479,6 +490,26 @@ export default async function VerificationDetail({
           <RegistrationTimeline
             profile={profile}
             screeningVisit={screeningVisit}
+            implementationAction={
+              readyToSchedule &&
+              profile.program && (
+                <ImplementationDrawer
+                  programId={profile.program.programId}
+                  memberName={profile.fullName}
+                  coachName={profile.program.coach?.name ?? null}
+                  today={today}
+                  timezone={timezone}
+                  membershipEnd={profile.membership?.endDate ?? null}
+                  sessions={sessions.map((e) => ({
+                    seriesId: e.seriesId,
+                    startsAt: e.startsAt,
+                    educationTopic: e.educationTopic,
+                    exerciseFocus: e.exerciseFocus,
+                    location: e.location,
+                  }))}
+                />
+              )
+            }
           />
         </aside>
       </div>

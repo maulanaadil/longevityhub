@@ -5,6 +5,8 @@ import {
   type ScheduleView,
 } from "@repo/contracts";
 
+import type { ReactNode } from "react";
+
 import { Card } from "@/components/ui";
 import {
   formatBirthDate,
@@ -26,6 +28,8 @@ type Event = { label: string; at?: string | null; problem?: boolean };
 
 type Step = {
   title: string;
+  blocked?: string | null;
+  action?: ReactNode;
   state: State;
   at?: string | null;
   detail?: string | null;
@@ -55,7 +59,23 @@ const latest = (dates: (string | null | undefined)[]) =>
 const stateOf = (done: boolean, ready: boolean, attention = false): State =>
   done ? "done" : !ready ? "upcoming" : attention ? "attention" : "active";
 
-function buildSteps(p: ProfileView, screeningVisit?: ScheduleView): Step[] {
+const implementationBlocked = (p: ProfileView) => {
+  const program = p.program;
+  if (!program) return null;
+  if (!APPROVED.includes(program.status))
+    return "Bisa dibuat setelah member menyetujui program dan memilih Health Coach.";
+  if (program.status === "PILIH_COACH")
+    return "Bisa dibuat setelah member memilih Health Coach.";
+  if (!p.membership)
+    return "Bisa dibuat setelah pembayaran lunas dan membership aktif.";
+  return null;
+};
+
+function buildSteps(
+  p: ProfileView,
+  screeningVisit?: ScheduleView,
+  implementationAction?: ReactNode,
+): Step[] {
   const s = p.screening;
   const program = p.program;
   const invoice = p.invoice;
@@ -270,9 +290,14 @@ function buildSteps(p: ProfileView, screeningVisit?: ScheduleView): Step[] {
       at: program?.scheduledAt,
       detail:
         program?.startDate && program.endDate
-          ? `${formatBirthDate(program.startDate)} – ${formatBirthDate(program.endDate)} · 12 minggu`
+          ? `${formatBirthDate(program.startDate)} – ${formatBirthDate(program.endDate)} · 12 minggu${program.coach ? `\nCoaching 1× per minggu bersama ${program.coach.name}` : ""}`
           : null,
-      waiting: { owner: "Admin Hub", note: "Menetapkan tanggal mulai" },
+      waiting: {
+        owner: "Admin Hub",
+        note: `Tetapkan tanggal mulai program 12 minggu${program?.coach ? ` bersama ${program.coach.name}` : ""}. Member lalu memilih jam coaching mingguan sendiri.`,
+      },
+      blocked: implementationBlocked(p),
+      action: implementationAction,
     },
   ];
 }
@@ -351,11 +376,15 @@ function Marker({ state }: { state: State }) {
 export function RegistrationTimeline({
   profile,
   screeningVisit,
+  implementationAction,
 }: {
   profile: ProfileView;
   screeningVisit?: ScheduleView;
+  implementationAction?: ReactNode;
 }) {
-  const steps = withStart(buildSteps(profile, screeningVisit));
+  const steps = withStart(
+    buildSteps(profile, screeningVisit, implementationAction),
+  );
   const doneCount = steps.filter((s) => s.state === "done").length;
 
   return (
@@ -432,18 +461,24 @@ export function RegistrationTimeline({
                   </p>
                 )}
                 {open && step.waiting && (
-                  <p
+                  <div
                     className={`mt-1.5 rounded-xl px-3 py-2 text-[13px] leading-snug ${step.state === "attention" ? "bg-danger-tint text-danger" : "bg-brand-tint text-brand"}`}
                   >
-                    <span className="font-semibold">
+                    <p className="font-semibold">
                       Menunggu {step.waiting.owner}
                       {since ? ` · ${elapsed(since)}` : ""}
-                    </span>
+                    </p>
                     {step.waiting.note && (
-                      <span className="block [overflow-wrap:anywhere]">
+                      <p className="[overflow-wrap:anywhere]">
                         {step.waiting.note}
-                      </span>
+                      </p>
                     )}
+                    {step.action}
+                  </div>
+                )}
+                {step.state === "upcoming" && step.blocked && (
+                  <p className="text-[13px] leading-snug text-muted">
+                    {step.blocked}
                   </p>
                 )}
                 {step.events && step.events.length > 0 && (
