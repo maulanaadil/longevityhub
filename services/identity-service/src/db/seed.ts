@@ -13,8 +13,9 @@ import {
 } from "@repo/service-kit";
 import { hashPassword } from "../domain/password";
 import { currentTotp, generateTotpSecret } from "../domain/totp";
-import { createHub } from "../services/admin";
-import { hubs, roleAssignments, users } from "./schema";
+import { createHub } from "../modules/hubs/service";
+import { hubs } from "../modules/hubs/schema";
+import { roleAssignments, users } from "../modules/users/schema";
 
 if (process.env.NODE_ENV === "production")
   throw new Error("Seed is for development only");

@@ -18,7 +18,8 @@ import { buildApp } from "../src/app";
 import { loadSigningKeys } from "../src/domain/keys";
 import { hashPassword } from "../src/domain/password";
 import { currentTotp, generateTotpSecret } from "../src/domain/totp";
-import { hubs, roleAssignments, users } from "../src/db/schema";
+import { hubs } from "../src/modules/hubs/schema";
+import { roleAssignments, users } from "../src/modules/users/schema";
 
 export const PASSWORD = "Sangat-Rahasia-2026";
 

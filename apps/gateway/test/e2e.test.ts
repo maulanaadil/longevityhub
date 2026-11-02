@@ -20,7 +20,8 @@ import {
   generateTotpSecret,
   hashPassword,
   loadSigningKeys,
-  schema,
+  roleAssignments,
+  users,
 } from "identity-service/internals";
 import { buildApp as buildMember } from "member-service/app";
 import { buildGateway } from "../src/app";
@@ -125,14 +126,14 @@ beforeAll(async () => {
 
   const { secret } = generateTotpSecret("owner@test.local");
   const ownerId = uuidv7();
-  await identityDb.db.insert(schema.users).values({
+  await identityDb.db.insert(users).values({
     id: ownerId,
     email: "owner@test.local",
     passwordHash: await hashPassword(PASSWORD),
     status: "AKTIF",
   });
   await identityDb.db
-    .insert(schema.roleAssignments)
+    .insert(roleAssignments)
     .values({ userId: ownerId, role: "SUPER_ADMIN_IT" });
   ownerSecret = secret;
 });
