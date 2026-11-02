@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Title } from "@/components/header";
 import { InvoiceStatusPills } from "@/components/invoice";
 import { Segmented } from "@/components/segmented";
-import { useInvoiceQueue } from "@/hooks/use-payments";
+import { useInvoiceQueue } from "@/hooks/invoices/use-payments";
 import { formatDate, formatDueDate, formatRupiah } from "@/lib/format";
 import { INVOICE_FILTERS, PERIOD_LABEL } from "@/lib/labels";
 

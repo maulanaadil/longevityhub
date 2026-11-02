@@ -9,9 +9,10 @@ import { Title, TopBar } from "@/components/header";
 import { OptionRow } from "@/components/option-row";
 import { ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useRegistration } from "@/hooks/use-registration";
-import { chooseCoach, useMemberProgramCache, useProgramCoaches } from "@/hooks/use-program";
+import { useRegistration } from "@/hooks/registration/use-registration";
+import { useMemberProgramCache, useProgramCoaches } from "@/hooks/program/use-program";
 import { colors } from "@/theme/colors";
+import { api } from "@/services";
 
 export function ChooseCoachScreen() {
   const coaches = useProgramCoaches();
@@ -22,7 +23,7 @@ export function ChooseCoachScreen() {
   const selected = picked ?? current;
 
   const save = useMutation({
-    mutationFn: () => chooseCoach(selected!),
+    mutationFn: () => api.member.v1.program.chooseCoach(selected!),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);

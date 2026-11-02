@@ -3,7 +3,7 @@ import { SymbolView } from "expo-symbols";
 import { Text, View } from "react-native";
 
 import { PressableScale } from "@/components/pressable-scale";
-import { useNotifications } from "@/hooks/use-notifications";
+import { useNotifications } from "@/hooks/notifications/use-notifications";
 import { brand, colors } from "@/theme/colors";
 
 export function NotificationBell({ onBrand = false }: { onBrand?: boolean }) {

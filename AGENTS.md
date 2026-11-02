@@ -27,6 +27,7 @@ Write code that explains itself through names, types and small functions. **Do n
   - workarounds for library/platform behaviour, with the reason.
 - Keep any comment to one or two lines; prefer renaming or extracting a function over explaining code.
 - When editing existing code, remove comments made stale by your change; do not add new ones to code you did not change.
+- Before finishing, run `/no-comments` (pstack) over your diff and act on its accepted findings.
 
 ## Branches, commits and pull requests
 
@@ -55,6 +56,23 @@ Extend the workspace that already owns a concern before writing new code; one me
 - Uploads and signed URLs: `@repo/storage`. Outbox and event delivery: `@repo/events`.
 - UI: `apps/mobile/src/components` and `apps/dashboard/src/components/ui.tsx`; formatting and labels in each app's `src/lib`.
 - A new package or service only when no existing workspace fits. A new dependency at the version another workspace already pins.
+
+## Module layout
+
+A **module** is one backend OpenAPI tag (`registration`, `verification`, `screening`, `schedules`, `invoices`, …) and keeps that name in every tier, so a feature lives in the same-named folder everywhere. Keep modules **deep**: apply the **deletion test** to every function you add, and inline anything that only forwards a call.
+
+Mobile app (`apps/mobile/src`):
+
+- `config/http.ts` is the only HTTP seam: the axios instance, bearer token, `Idempotency-Key` on writes, one shared refresh on `401`, problem+json → `ApiError`. Options: `anonymous` for public endpoints, `accessToken` to call with a token before it is stored.
+- `services/<service>/v1/<module>.ts` holds one function per endpoint, typed from `@repo/contracts`. Everything else calls `api.<service>.v1.<module>.<action>()` from `@/services`, e.g. `api.member.v1.screening.decide(id, body)`.
+- `hooks/<module>/use-*.ts` holds React Query hooks, cache updates and multi-call flows such as uploads. Mutations call the service function inline in `useMutation`.
+- `test/` runs on vitest with `@` mapped to `src`; test `config/http.ts` through a fake axios adapter.
+
+## TypeScript
+
+- Take request, response and query types from `@repo/contracts`. When a schema has no `export type`, add `export type X = z.infer<typeof X>` beside it.
+- Model variants as discriminated unions and narrow on the discriminant; use `satisfies` to check a value and narrowing to drop `null`. An `as` cast or `!` belongs only right after a runtime check that proves it.
+- Treat external data as `unknown` until a zod schema parses it at the boundary.
 
 ## Conventions
 

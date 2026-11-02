@@ -19,7 +19,7 @@ import { KtpCamera } from "@/components/ktp-camera";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { uploadDocument, useRegistration, useSetRegistration, type PickedDocument } from "@/hooks/use-registration";
+import { uploadDocument, useRegistration, useSetRegistration, type PickedDocument } from "@/hooks/registration/use-registration";
 import { formatDateTime } from "@/lib/format";
 import { compressVideo, uploadLabel, type UploadProgress } from "@/lib/upload";
 import { colors } from "@/theme/colors";

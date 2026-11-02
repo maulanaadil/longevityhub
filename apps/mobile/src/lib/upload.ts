@@ -1,6 +1,9 @@
 import { Video } from "react-native-compressor";
 
-import { ApiError, reachableUploadUrl } from "@/lib/api";
+import { API_URL, ApiError } from "@/config/http";
+
+/** Local fake-gcs URLs say `localhost`; on a physical device that host is the dev machine. */
+export const reachableUploadUrl = (url: string) => url.replace("//localhost:", `//${new URL(API_URL).hostname}:`);
 
 export type PickedFile = {
   uri: string;

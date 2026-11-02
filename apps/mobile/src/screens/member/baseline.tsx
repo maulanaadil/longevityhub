@@ -5,7 +5,7 @@ import { BaselineDomainCard } from "@/components/baseline";
 import { Title, TopBar } from "@/components/header";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, LoadingState } from "@/components/states";
-import { useMyBaseline } from "@/hooks/use-baseline";
+import { useMyBaseline } from "@/hooks/passport/use-baseline";
 import { colors } from "@/theme/colors";
 
 export function MemberBaseline() {

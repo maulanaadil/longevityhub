@@ -7,8 +7,9 @@ import { ScrollView, Text } from "react-native";
 import { Button } from "@/components/button";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { decideProgram, useMemberProgramCache } from "@/hooks/use-program";
+import { useMemberProgramCache } from "@/hooks/program/use-program";
 import { colors, type } from "@/theme/colors";
+import { api } from "@/services";
 
 const MIN = 10;
 
@@ -17,7 +18,7 @@ export function ProgramRejectSheet() {
   const cache = useMemberProgramCache();
   const length = reason.trim().length;
   const reject = useMutation({
-    mutationFn: () => decideProgram({ decision: "DITOLAK", reason: reason.trim() }),
+    mutationFn: () => api.member.v1.program.decide({ decision: "DITOLAK", reason: reason.trim() }),
     onSuccess: (profile) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       cache(profile);

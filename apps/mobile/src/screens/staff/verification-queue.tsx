@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Title } from "@/components/header";
 import { RegistrationStatusPill } from "@/components/profile";
 import { Segmented } from "@/components/segmented";
-import { useRegistrationQueue } from "@/hooks/use-verification";
+import { useRegistrationQueue } from "@/hooks/verification/use-verification";
 import { formatDate } from "@/lib/format";
 import { STATUS_FILTERS } from "@/lib/labels";
 

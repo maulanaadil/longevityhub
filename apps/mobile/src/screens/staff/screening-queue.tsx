@@ -20,7 +20,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { Segmented } from "@/components/segmented";
 import { toneColors, type Tone } from "@/components/status-pill";
 import { EmptyState, InlineError, LoadingState } from "@/components/states";
-import { useScreeningQueue } from "@/hooks/use-screening";
+import { useScreeningQueue } from "@/hooks/screening/use-screening";
 import { formatDayMonth, formatRelativeDay, formatTime } from "@/lib/format";
 import { HEALTH_STATUS_LABEL, HEALTH_STATUS_TONE, SCREENING_FILTERS } from "@/lib/labels";
 import { useRole } from "@/lib/session";

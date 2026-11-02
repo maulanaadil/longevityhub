@@ -72,6 +72,7 @@ export const PackageListQuery = z.object({
 });
 
 export const PackageListResponse = z.object({ items: z.array(PackageView) });
+export type PackageListResponse = z.infer<typeof PackageListResponse>;
 
 export const finalPrice = (price: number, discountPercent: number) =>
   Math.round((price * (100 - discountPercent)) / 100);

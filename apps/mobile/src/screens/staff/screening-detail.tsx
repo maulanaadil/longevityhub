@@ -1,10 +1,4 @@
-import {
-  DIRECTIVES_BY_STATUS,
-  type DecideScreeningRequest,
-  type HealthStatus,
-  type ScreeningDetailView,
-  type ScreeningDirective,
-} from "@repo/contracts";
+import { DIRECTIVES_BY_STATUS, type DecideScreeningRequest, type HealthStatus, type ScreeningDirective } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -20,8 +14,8 @@ import { Refresh, ScreenScroll } from "@/components/screen";
 import { StatusPill } from "@/components/status-pill";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useScreeningCache, useScreeningDetail } from "@/hooks/use-screening";
-import { api } from "@/lib/api";
+import { useScreeningCache, useScreeningDetail } from "@/hooks/screening/use-screening";
+import { api } from "@/services";
 import { formatDueDate } from "@/lib/format";
 import { DIRECTIVE_LABEL, HEALTH_STATUS_OPTIONS, SCREENING_STATUS_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
@@ -145,7 +139,7 @@ function ResultForm({ screeningId }: { screeningId: string }) {
         ...(directiveNotes.trim() ? { directiveNotes: directiveNotes.trim() } : {}),
         ...(location.trim() ? { location: location.trim() } : {}),
       };
-      return api.post<ScreeningDetailView>(`/v1/screenings/${screeningId}/decision`, body);
+      return api.member.v1.screening.decide(screeningId, body);
     },
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

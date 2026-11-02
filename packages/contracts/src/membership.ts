@@ -59,6 +59,7 @@ export const CoachView = z.object({
 });
 export type CoachView = z.infer<typeof CoachView>;
 export const CoachListResponse = z.object({ items: z.array(CoachView) });
+export type CoachListResponse = z.infer<typeof CoachListResponse>;
 
 export const AssignCoachRequest = z.object({ coachUserId: z.uuid() });
 

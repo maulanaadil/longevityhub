@@ -1,4 +1,4 @@
-import type { ProfileView, RegisterProfileRequest, TokenResponse } from "@repo/contracts";
+import type { RegisterProfileRequest } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -10,8 +10,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/button";
 import { TopBar } from "@/components/header";
 import { InlineError } from "@/components/states";
-import { useSetRegistration } from "@/hooks/use-registration";
-import { api, ApiError } from "@/lib/api";
+import { useSetRegistration } from "@/hooks/registration/use-registration";
+import { ApiError } from "@/config/http";
+import { api } from "@/services";
 import { keys, queryClient } from "@/lib/query";
 import { useSession } from "@/lib/session";
 import { useOnboarding, type OnboardingDraft } from "@/stores/onboarding";
@@ -78,7 +79,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
       const d = useOnboarding.getState();
       let tokens = d.pendingTokens;
       if (!tokens) {
-        tokens = await api.public<TokenResponse>("/v1/auth/sign-up", {
+        tokens = await api.identity.v1.auth.signUp({
           phone: normalizePhone(d.phone),
           password: d.password,
           ...(d.email.trim() ? { email: d.email.trim() } : {}),
@@ -86,7 +87,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
         d.set({ pendingTokens: tokens });
       }
       try {
-        const profile = await api.post<ProfileView>("/v1/me/registration", profileBody(d), {
+        const profile = await api.member.v1.registration.register(profileBody(d), {
           accessToken: tokens.accessToken,
         });
         return { tokens, profile };
@@ -111,7 +112,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
   });
 
   const completeProfile = useMutation({
-    mutationFn: () => api.post<ProfileView>("/v1/me/registration", profileBody(useOnboarding.getState())),
+    mutationFn: () => api.member.v1.registration.register(profileBody(useOnboarding.getState())),
     onSuccess: (profile) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setRegistration(profile);

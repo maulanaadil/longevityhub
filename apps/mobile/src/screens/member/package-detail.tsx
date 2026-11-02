@@ -11,13 +11,14 @@ import { Title, TopBar } from "@/components/header";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
-import { createInvoice, isEligible, isOpenInvoice, useSetInvoice } from "@/hooks/use-invoice";
-import { usePackage } from "@/hooks/use-packages";
-import { useRegistration } from "@/hooks/use-registration";
+import { isEligible, isOpenInvoice, useSetInvoice } from "@/hooks/invoices/use-invoice";
+import { usePackage } from "@/hooks/packages/use-packages";
+import { useRegistration } from "@/hooks/registration/use-registration";
 import { formatRupiah } from "@/lib/format";
 import { PERIOD_LABEL } from "@/lib/labels";
 import { PriceTag } from "@/screens/member/packages";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 function Bullets({ items, mark, tone }: { items: string[]; mark: string; tone: string }) {
   return (
@@ -106,7 +107,7 @@ function ChoosePackage({ pkg, period }: { pkg: PackageView; period: BillingPerio
   const price = pkg.prices.find((p) => p.period === period);
 
   const create = useMutation({
-    mutationFn: () => createInvoice(pkg.packageId, period),
+    mutationFn: () => api.member.v1.invoices.create({ packageId: pkg.packageId, period }),
     onSuccess: (invoice) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setInvoice(invoice);

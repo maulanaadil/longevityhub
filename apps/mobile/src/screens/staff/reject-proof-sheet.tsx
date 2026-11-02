@@ -1,4 +1,3 @@
-import type { StaffInvoiceView } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -8,15 +7,15 @@ import { ScrollView, Text } from "react-native";
 import { Button } from "@/components/button";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { usePaymentCache } from "@/hooks/use-payments";
-import { api } from "@/lib/api";
+import { usePaymentCache } from "@/hooks/invoices/use-payments";
+import { api } from "@/services";
 import { colors, type } from "@/theme/colors";
 
 export function RejectProofSheet({ invoiceId }: { invoiceId: string }) {
   const [reason, setReason] = useState("");
   const cache = usePaymentCache();
   const reject = useMutation({
-    mutationFn: () => api.post<StaffInvoiceView>(`/v1/invoices/${invoiceId}/reject-proof`, { reason: reason.trim() }),
+    mutationFn: () => api.member.v1.invoices.rejectProof(invoiceId, { reason: reason.trim() }),
     onSuccess: (view) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       cache(view);

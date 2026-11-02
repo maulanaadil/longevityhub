@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { OptionRow } from "@/components/option-row";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useHubs } from "@/hooks/use-registration";
+import { useHubs } from "@/hooks/hubs/use-hubs";
 import { formatLocalDate, parseLocalDate, toIsoDate } from "@/lib/format";
 import { SEX_OPTIONS } from "@/lib/labels";
 import type { OnboardingDraft } from "@/stores/onboarding";

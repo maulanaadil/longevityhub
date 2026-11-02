@@ -180,17 +180,20 @@ export const ProgramDecisionRequest = z.discriminatedUnion("decision", [
 export type ProgramDecisionRequest = z.infer<typeof ProgramDecisionRequest>;
 
 export const ChooseCoachRequest = z.object({ coachUserId: z.uuid() });
+export type ChooseCoachRequest = z.infer<typeof ChooseCoachRequest>;
 
 /** Hub coaches for the member's choice: names only. */
 export const ProgramCoachOptions = z.object({
   items: z.array(CoachRef),
 });
+export type ProgramCoachOptions = z.infer<typeof ProgramCoachOptions>;
 
 export const ProgramQueueQuery = PaginationQuery.extend({
   status: ProgramStatus.optional().describe(
     "Omit for the actor's default: doctors see orders and revisions, Admin Hub sees MENUNGGU_JADWAL",
   ),
 });
+export type ProgramQueueQuery = z.infer<typeof ProgramQueueQuery>;
 
 export const ProgramQueueItem = z.object({
   programId: z.uuid(),
@@ -212,6 +215,7 @@ export const ProgramQueueItem = z.object({
 });
 export type ProgramQueueItem = z.infer<typeof ProgramQueueItem>;
 export const ProgramQueueResponse = paginated(ProgramQueueItem);
+export type ProgramQueueResponse = z.infer<typeof ProgramQueueResponse>;
 
 export const ImplementationRequest = z.object({
   startDate: LocalDate,
@@ -292,6 +296,9 @@ export const CommunityEventListQuery = z.object({
 export const CommunityEventListResponse = z.object({
   items: z.array(CommunityEventView),
 });
+export type CommunityEventListResponse = z.infer<
+  typeof CommunityEventListResponse
+>;
 
 export const RecordAttendanceRequest = z.object({
   items: z
@@ -353,6 +360,7 @@ export const NotificationListResponse = z.object({
   items: z.array(NotificationView),
   unreadCount: z.number().int(),
 });
+export type NotificationListResponse = z.infer<typeof NotificationListResponse>;
 
 export const MarkNotificationsReadRequest = z.object({
   notificationIds: z
@@ -361,6 +369,9 @@ export const MarkNotificationsReadRequest = z.object({
     .optional()
     .describe("Omit to mark everything read"),
 });
+export type MarkNotificationsReadRequest = z.infer<
+  typeof MarkNotificationsReadRequest
+>;
 
 export const RegisterDeviceRequest = z.object({
   token: z

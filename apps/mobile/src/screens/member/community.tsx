@@ -8,7 +8,7 @@ import { Title, TopBar } from "@/components/header";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { useMyCommunityEvents } from "@/hooks/use-community";
+import { useMyCommunityEvents } from "@/hooks/community/use-community";
 import { formatScheduleLong, formatTime } from "@/lib/format";
 import { ATTENDANCE_TONE } from "@/lib/labels";
 import { colors } from "@/theme/colors";

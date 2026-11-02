@@ -1,4 +1,3 @@
-import type { TokenResponse } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
@@ -10,7 +9,7 @@ import { Card } from "@/components/card";
 import { Title } from "@/components/header";
 import { InlineError, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { api } from "@/lib/api";
+import { api } from "@/services";
 import { useSession } from "@/lib/session";
 import { colors } from "@/theme/colors";
 
@@ -20,10 +19,10 @@ export function MfaSetup() {
   const insets = useSafeAreaInsets();
 
   const enroll = useMutation({
-    mutationFn: () => api.post<{ secret: string; otpauthUrl: string }>("/v1/auth/mfa/enroll"),
+    mutationFn: () => api.identity.v1.auth.enrollMfa(),
   });
   const verify = useMutation({
-    mutationFn: () => api.post<TokenResponse>("/v1/auth/mfa/verify", { code }),
+    mutationFn: () => api.identity.v1.auth.verifyMfa(code),
     onSuccess: async (tokens) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await setTokens(tokens);

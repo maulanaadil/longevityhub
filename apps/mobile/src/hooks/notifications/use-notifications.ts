@@ -1,22 +1,19 @@
-import type { NotificationView } from "@repo/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
-
-type Inbox = { items: NotificationView[]; unreadCount: number };
+import { api } from "@/services";
 
 export const useNotifications = () =>
   useQuery({
     queryKey: keys.notifications,
-    queryFn: () => api.get<Inbox>("/v1/me/notifications"),
+    queryFn: () => api.member.v1.notifications.inbox(),
     refetchInterval: 60_000,
   });
 
 export const useMarkNotificationsRead = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (notificationIds?: string[]) => api.post<Inbox>("/v1/me/notifications/read", { notificationIds }),
+    mutationFn: (notificationIds?: string[]) => api.member.v1.notifications.markRead(notificationIds),
     onSuccess: (inbox) => client.setQueryData(keys.notifications, inbox),
   });
 };

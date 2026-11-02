@@ -5,7 +5,7 @@ import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Card, Row } from "@/components/card";
 import { StatusPill } from "@/components/status-pill";
-import { useMySchedules } from "@/hooks/use-my-schedules";
+import { useMySchedules } from "@/hooks/schedules/use-my-schedules";
 import { ageFrom, formatLocalDate, formatDate, formatDateTime, formatDueDate, formatScheduleLong } from "@/lib/format";
 import { Button } from "@/components/button";
 import {

@@ -1,15 +1,9 @@
-import {
-  PROOF_MAX_BYTES,
-  type BillingPeriod,
-  type InvoiceView,
-  type ProfileView,
-  type ProofUploadResponse,
-} from "@repo/contracts";
+import { PROOF_MAX_BYTES, type InvoiceView, type ProfileView } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
 import { sendToStorage, type PickedFile, type UploadProgress } from "@/lib/upload";
+import { api } from "@/services";
 
 export const isEligible = (profile: Pick<ProfileView, "screening">) =>
   profile.screening?.eligibility === "LAYAK" || profile.screening?.eligibility === "LAYAK_BERSYARAT";
@@ -28,11 +22,6 @@ export const useSetInvoice = () => {
   };
 };
 
-export const createInvoice = (packageId: string, period: BillingPeriod) =>
-  api.post<InvoiceView>("/v1/me/invoices", { packageId, period });
-
-export const cancelInvoice = (invoiceId: string) => api.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/cancel`);
-
 export type PickedProof = PickedFile & { contentType: "image/jpeg" | "image/png" };
 
 export const uploadProof = async (invoiceId: string, file: PickedProof, onProgress: (progress: UploadProgress) => void) => {
@@ -40,12 +29,12 @@ export const uploadProof = async (invoiceId: string, file: PickedProof, onProgre
     file,
     PROOF_MAX_BYTES,
     (sizeBytes) =>
-      api.post<ProofUploadResponse>(`/v1/me/invoices/${invoiceId}/proofs/upload-url`, {
+      api.member.v1.invoices.requestProofUpload(invoiceId, {
         fileName: file.fileName,
         contentType: file.contentType,
         sizeBytes,
       }),
     onProgress,
   );
-  return api.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/proofs/${target.proofId}/confirm`);
+  return api.member.v1.invoices.confirmProof(invoiceId, target.proofId);
 };

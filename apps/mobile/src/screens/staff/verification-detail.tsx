@@ -1,4 +1,4 @@
-import type { MembershipView, ProfileView, ScheduleType } from "@repo/contracts";
+import type { MembershipView, ProfileView, ScheduleType, VerifyRegistrationRequest } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import * as Haptics from "expo-haptics";
@@ -26,9 +26,10 @@ import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { TextField } from "@/components/text-field";
-import { useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
-import { useRegistrationDetail, useVerificationCache } from "@/hooks/use-verification";
-import { api, reachableUploadUrl } from "@/lib/api";
+import { useScheduleCache, useScheduleQueue } from "@/hooks/schedules/use-schedules";
+import { useRegistrationDetail, useVerificationCache } from "@/hooks/verification/use-verification";
+import { reachableUploadUrl } from "@/lib/upload";
+import { api } from "@/services";
 import { ageFrom, formatDate, formatDateTime, formatLocalDate } from "@/lib/format";
 import { MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_STATUS_TONE, PERIOD_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
@@ -47,12 +48,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
   const reviewDone = motivationNote.trim().length >= 10 && /^\d{16}$/.test(nik) && identityMatches;
 
   const verify = useMutation({
-    mutationFn: () =>
-      api.post<ProfileView>(`/v1/registrations/${profileId}/verify`, {
-        motivationNote: motivationNote.trim(),
-        nik,
-        identityMatches,
-      }),
+    mutationFn: (review: VerifyRegistrationRequest) => api.member.v1.verification.verify(profileId, review),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);
@@ -66,7 +62,11 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
       "Member ID akan diterbitkan dan skrining awal di Hub dibuka (maks. 2 hari kerja).",
       [
         { text: "Batal", style: "cancel" },
-        { text: "Ya, verifikasi", onPress: () => verify.mutate() },
+        {
+          text: "Ya, verifikasi",
+          onPress: () =>
+            identityMatches && verify.mutate({ motivationNote: motivationNote.trim(), nik, identityMatches }),
+        },
       ],
     );
 

@@ -14,13 +14,14 @@ import { ScheduleDatePicker } from "@/components/schedule";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useCoaches, useDoctors } from "@/hooks/use-coaches";
-import { createSchedule, useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
-import { useRegistrationDetail } from "@/hooks/use-verification";
+import { useCoaches, useDoctors } from "@/hooks/membership/use-coaches";
+import { useScheduleCache, useScheduleQueue } from "@/hooks/schedules/use-schedules";
+import { useRegistrationDetail } from "@/hooks/verification/use-verification";
 import { formatScheduleShort } from "@/lib/format";
 import { SCHEDULE_TYPE_OPTIONS } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const DURATIONS = [30, 60, 90];
 
@@ -79,7 +80,7 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
 
   const submit = useMutation({
     mutationFn: () =>
-      createSchedule({
+      api.member.v1.schedules.create({
         profileId,
         type,
         startsAt: startsAt.toISOString(),

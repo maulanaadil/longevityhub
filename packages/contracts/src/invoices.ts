@@ -76,6 +76,7 @@ export type InvoiceView = z.infer<typeof InvoiceView>;
 export const InvoiceQueueQuery = PaginationQuery.extend({
   status: InvoiceStatus.default("MENUNGGU_VERIFIKASI"),
 });
+export type InvoiceQueueQuery = z.infer<typeof InvoiceQueueQuery>;
 
 export const InvoiceQueueItem = z.object({
   invoiceId: z.uuid(),
@@ -94,6 +95,7 @@ export const InvoiceQueueItem = z.object({
 });
 export type InvoiceQueueItem = z.infer<typeof InvoiceQueueItem>;
 export const InvoiceQueueResponse = paginated(InvoiceQueueItem);
+export type InvoiceQueueResponse = z.infer<typeof InvoiceQueueResponse>;
 
 export const StaffInvoiceView = InvoiceView.extend({
   fullName: z.string(),
@@ -109,3 +111,4 @@ export type StaffInvoiceView = z.infer<typeof StaffInvoiceView>;
 export const RejectProofRequest = z.object({
   reason: z.string().trim().min(5).max(500),
 });
+export type RejectProofRequest = z.infer<typeof RejectProofRequest>;

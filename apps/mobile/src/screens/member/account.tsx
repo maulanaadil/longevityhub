@@ -8,7 +8,7 @@ import { BrandHeader, BrandScreen, SummaryCard } from "@/components/brand-header
 import { ListRow, ListSection, type Symbol } from "@/components/list";
 import { MemberIdCard } from "@/components/profile";
 import { AboutRow, SignOutButton } from "@/components/sign-out";
-import { useRegistration } from "@/hooks/use-registration";
+import { useRegistration } from "@/hooks/registration/use-registration";
 import { formatLocalDate } from "@/lib/format";
 import { COMMUNICATION_PREFERENCE_LABEL, PERIOD_LABEL, SEX_LABEL, STATUS_LABEL } from "@/lib/labels";
 import { useSession } from "@/lib/session";

@@ -17,9 +17,10 @@ import { Button } from "@/components/button";
 import { Segmented } from "@/components/segmented";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { recordBaseline, useBaseline, useSetBaseline } from "@/hooks/use-baseline";
+import { useBaseline, useSetBaseline } from "@/hooks/passport/use-baseline";
 import { parseLocalDate, toIsoDate } from "@/lib/format";
 import { brand, colors, type } from "@/theme/colors";
+import { api } from "@/services";
 
 const STATUS_OPTIONS = BaselineDataStatus.options.map((value) => ({ value, label: BASELINE_DATA_STATUS_LABEL[value] }));
 
@@ -43,7 +44,7 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
 
   const save = useMutation({
     mutationFn: () =>
-      recordBaseline(profileId, domain, current ? { ...body, changeReason: changeReason.trim() } : body),
+      api.member.v1.passport.recordBaseline(profileId, domain, current ? { ...body, changeReason: changeReason.trim() } : body),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setBaseline(view);

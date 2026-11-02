@@ -245,6 +245,7 @@ export type VerifyRegistrationRequest = z.infer<
 export const RejectRequest = z.object({
   reason: z.string().trim().min(5).max(500),
 });
+export type RejectRequest = z.infer<typeof RejectRequest>;
 
 export const ScreeningQueueFilter = z.enum([
   "SEMUA",
@@ -297,6 +298,7 @@ export const ScreeningQueueItem = z.object({
 });
 export type ScreeningQueueItem = z.infer<typeof ScreeningQueueItem>;
 export const ScreeningQueueResponse = paginated(ScreeningQueueItem);
+export type ScreeningQueueResponse = z.infer<typeof ScreeningQueueResponse>;
 
 export const ScreeningDetailView = ScreeningView.extend({
   profile: ProfileView.omit({ screening: true }),

@@ -13,7 +13,7 @@ import { ProgramContentView, VersionCaption } from "@/components/program";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { StatusPill } from "@/components/status-pill";
 import { ErrorState, LoadingState } from "@/components/states";
-import { useProgramDetail } from "@/hooks/use-program";
+import { useProgramDetail } from "@/hooks/program/use-program";
 import { ageFrom, formatDateShort, formatDateTime, formatLocalDate } from "@/lib/format";
 import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SEX_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
