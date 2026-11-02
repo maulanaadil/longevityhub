@@ -40,6 +40,35 @@ export const PROGRAM_SUGGESTIONS = {
   ],
 } as const;
 
+/** Choices in the program builder; values stay free text, so the doctor can write another under Lainnya. */
+export const PROGRAM_OPTIONS = {
+  exerciseUnits: [
+    "menit",
+    "kali",
+    "detik",
+    "kali / 30 detik",
+    "set",
+    "langkah",
+  ],
+  frequencies: [
+    "Setiap hari",
+    "5× seminggu",
+    "3× seminggu",
+    "2× seminggu",
+    "1× seminggu",
+  ],
+  mealUnits: ["sendok / 1x makan", "piring", "porsi", "centong", "gram"],
+  nutritionTimings: [
+    "Sebelum sarapan",
+    "Setelah sarapan",
+    "Sebelum makan siang",
+    "Setelah makan siang",
+    "Setelah makan malam",
+    "Sebelum tidur",
+  ],
+  nutritionUnits: ["kali", "tablet", "kapsul", "sachet", "sendok"],
+} as const;
+
 const amount = z.number().positive().max(10_000);
 const unit = z.string().trim().min(1).max(40);
 

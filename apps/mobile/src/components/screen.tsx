@@ -19,10 +19,11 @@ type Props = {
   children: ReactNode;
   testID?: string;
   hasTopBar?: boolean;
+  contentGap?: number;
   refreshControl?: ReactElement<RefreshControlProps>;
 };
 
-export function ScreenScroll({ children, testID, hasTopBar, refreshControl }: Props) {
+export function ScreenScroll({ children, testID, hasTopBar, contentGap, refreshControl }: Props) {
   const padding = useScreenPadding(hasTopBar);
   return (
     <ScrollView
@@ -32,7 +33,7 @@ export function ScreenScroll({ children, testID, hasTopBar, refreshControl }: Pr
       keyboardDismissMode="interactive"
       automaticallyAdjustKeyboardInsets
       style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={padding}
+      contentContainerStyle={[padding, contentGap === undefined ? undefined : { gap: contentGap }]}
       refreshControl={refreshControl}>
       {children}
     </ScrollView>
