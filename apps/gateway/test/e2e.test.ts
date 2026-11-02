@@ -73,6 +73,7 @@ beforeAll(async () => {
       note: "",
     },
     storage: storage.driver,
+    push: { send: async () => ({ invalidTokens: [] }) },
     identity: {
       baseUrl: "http://identity",
       client: async <T>(

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useState, type ReactElement } from "react";
 
 import { Title } from "@/components/header";
+import { ListRow, ListSection } from "@/components/list";
 import { Segmented } from "@/components/segmented";
 import { StatusPill } from "@/components/status-pill";
 import { usePendingBaseline, useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
@@ -36,6 +37,15 @@ export function ScheduleQueue() {
   const header = (
     <>
       <Title subtitle="Baseline maks. 3 hari kerja setelah membership aktif, lalu monitoring minggu 6 dan 12.">Jadwal</Title>
+      <ListSection>
+        <ListRow
+          testID="schedule-community-open"
+          icon={{ ios: "person.3.fill", android: "groups", web: "groups" }}
+          label="Sesi komunitas"
+          subtitle="Edukasi & latihan bersama tiap minggu"
+          onPress={() => router.push("/community")}
+        />
+      </ListSection>
       <Segmented value={filter} options={FILTERS} onChange={setFilter} testIDPrefix="schedule-filter" />
     </>
   );

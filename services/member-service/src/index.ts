@@ -10,6 +10,7 @@ import { gcsDriver } from "@repo/storage";
 import { fileURLToPath } from "node:url";
 import { buildApp, createVerifier } from "./app";
 import { SERVICE } from "./services/data";
+import { expoPush, logPush } from "./services/push";
 import { syncHubs } from "./services/hubs";
 import { loadMemberEnv } from "./env";
 
@@ -57,6 +58,10 @@ const deps = {
     }),
     baseUrl: env.IDENTITY_URL,
   },
+  push:
+    env.PUSH_TRANSPORT === "expo"
+      ? expoPush({ accessToken: env.EXPO_ACCESS_TOKEN, logger })
+      : logPush(logger),
   verifier: createVerifier({
     issuer: env.JWT_ISSUER,
     audience: env.JWT_AUDIENCE,

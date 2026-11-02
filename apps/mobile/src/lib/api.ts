@@ -103,7 +103,8 @@ export const api = {
     request<T>(path, { ...opts, method: "PUT", body }),
   patch: <T>(path: string, body: unknown, opts: Omit<Init, "body" | "method"> = {}) =>
     request<T>(path, { ...opts, method: "PATCH", body }),
-  del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+  del: <T>(path: string, body?: unknown, opts: Omit<Init, "body" | "method"> = {}) =>
+    request<T>(path, { ...opts, method: "DELETE", body }),
   public: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: body === undefined ? "GET" : "POST", body, auth: false }),
 };

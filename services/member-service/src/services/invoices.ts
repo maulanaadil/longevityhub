@@ -30,6 +30,7 @@ import {
 } from "../db/schema";
 import { nextInvoiceNumber } from "../domain/member-number";
 import { activateMembership } from "./membership";
+import { afterMembershipActivated } from "./programs";
 import {
   assertSameHub,
   cursorOffset,
@@ -406,8 +407,9 @@ export const verifyInvoice = async (
   ctx: ActionContext,
   actor: Principal,
   invoiceId: string,
-) =>
-  withTransaction(deps.db, async (tx) => {
+) => {
+  let activatedProfileId: string | null = null;
+  const view = await withTransaction(deps.db, async (tx) => {
     const row = await staffRow(tx, actor, invoiceId, { lock: true });
     if (row.inv.status === "LUNAS") return staffView(deps, tx, row);
     const proof = await latestWaitingProof(tx, row.inv.id);
@@ -432,8 +434,13 @@ export const verifyInvoice = async (
       before: { status: row.inv.status },
       after: { status: "LUNAS", proofId: proof.id, total: row.inv.total },
     });
+    activatedProfileId = row.inv.profileId;
     return staffView(deps, tx, { ...row, inv: updated! });
   });
+  if (activatedProfileId)
+    await afterMembershipActivated(deps, activatedProfileId);
+  return view;
+};
 
 export const rejectProof = async (
   deps: MemberDeps,

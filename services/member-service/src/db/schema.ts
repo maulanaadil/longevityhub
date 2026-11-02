@@ -11,7 +11,14 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import type { PaymentInstructions, RedFlag } from "@repo/contracts";
+import type {
+  NotificationTarget,
+  PaymentInstructions,
+  ProgramExercise,
+  ProgramMealPattern,
+  ProgramNutrition,
+  RedFlag,
+} from "@repo/contracts";
 import { tstz, uuidv7 } from "@repo/service-kit";
 
 export { auditLog } from "@repo/service-kit";
@@ -80,6 +87,7 @@ export const scheduleTypeEnum = pgEnum("jenis_jadwal", [
   "MONITORING_MINGGU_12",
   "ONBOARDING",
   "KONSULTASI",
+  "SESI_COACHING",
 ]);
 export const scheduleStatusEnum = pgEnum("status_jadwal", [
   "TERJADWAL",
@@ -96,6 +104,28 @@ export const screeningDirectiveEnum = pgEnum("arahan_skrining", [
   "TUNDA",
   "RUJUK",
   "TINDAK_LANJUT",
+]);
+
+export const programStatusEnum = pgEnum("status_program", [
+  "MENUNGGU_PROGRAM",
+  "MENUNGGU_PERSETUJUAN",
+  "PERLU_REVISI",
+  "PILIH_COACH",
+  "MENUNGGU_JADWAL",
+  "BERJALAN",
+]);
+export const programDecisionEnum = pgEnum("keputusan_program", [
+  "DISETUJUI",
+  "DITOLAK",
+]);
+export const notificationTypeEnum = pgEnum("jenis_notifikasi", [
+  "ORDER_PROGRAM",
+  "PROGRAM_SIAP_DITINJAU",
+  "PROGRAM_DITOLAK",
+  "PROGRAM_DISETUJUI",
+  "PERLU_JADWAL_PELAKSANAAN",
+  "PROGRAM_BERJALAN",
+  "SESI_KOMUNITAS",
 ]);
 
 /** Copy of identity-service hubs, loaded at startup and refreshed when an unknown hub is requested. */
@@ -440,5 +470,128 @@ export const schedules = pgTable(
   (t) => [
     index("jadwal_member_hub_idx").on(t.hubId, t.status, t.startsAt),
     index("jadwal_member_profil_idx").on(t.profileId),
+  ],
+);
+
+/** Order program: opened when the agreements are complete, built by the doctor, approved by the member, then scheduled. */
+export const programs = pgTable(
+  "program_member",
+  {
+    id: id(),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    hubId: uuid("hub_id").notNull(),
+    status: programStatusEnum("status").notNull().default("MENUNGGU_PROGRAM"),
+    orderedAt: tstz("dipesan_pada").notNull().defaultNow(),
+    coachUserId: uuid("coach_user_id"),
+    coachName: text("coach_nama"),
+    coachChosenAt: tstz("coach_dipilih_pada"),
+    startDate: date("mulai", { mode: "string" }),
+    endDate: date("berakhir", { mode: "string" }),
+    scheduledBy: uuid("dijadwalkan_oleh"),
+    scheduledAt: tstz("dijadwalkan_pada"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("program_member_profil_uq").on(t.profileId),
+    index("program_member_status_idx").on(t.status, t.hubId),
+  ],
+);
+
+/** Append-only: every program the doctor sends is a new version; the member's decision is recorded on it. */
+export const programVersions = pgTable(
+  "versi_program",
+  {
+    id: id(),
+    programId: uuid("program_id")
+      .notNull()
+      .references(() => programs.id),
+    version: integer("versi").notNull(),
+    exercises: jsonb("latihan").$type<ProgramExercise[]>().notNull(),
+    mealPattern: jsonb("pola_makan").$type<ProgramMealPattern>().notNull(),
+    nutrition: jsonb("nutrisi_khusus").$type<ProgramNutrition[]>().notNull(),
+    notes: text("catatan"),
+    createdBy: uuid("dibuat_oleh").notNull(),
+    createdByName: text("dibuat_oleh_nama").notNull(),
+    createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+    decision: programDecisionEnum("keputusan_member"),
+    rejectionReason: text("alasan_penolakan"),
+    decidedAt: tstz("diputuskan_pada"),
+  },
+  (t) => [uniqueIndex("versi_program_uq").on(t.programId, t.version)],
+);
+
+/** Weekly sesi komunitas at the hub (2 jam: 1 jam edukasi, 1 jam latihan bersama), created by Admin Hub. */
+export const communityEvents = pgTable(
+  "acara_komunitas",
+  {
+    id: id(),
+    hubId: uuid("hub_id").notNull(),
+    seriesId: uuid("seri_id").notNull(),
+    startsAt: tstz("mulai").notNull(),
+    durationMinutes: integer("durasi_menit").notNull(),
+    location: text("lokasi").notNull(),
+    educationTopic: text("topik_edukasi").notNull(),
+    exerciseFocus: text("latihan_bersama").notNull(),
+    notes: text("catatan"),
+    status: scheduleStatusEnum("status").notNull().default("TERJADWAL"),
+    createdBy: uuid("dibuat_oleh").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    index("acara_komunitas_hub_idx").on(t.hubId, t.startsAt),
+    index("acara_komunitas_seri_idx").on(t.seriesId, t.startsAt),
+  ],
+);
+
+export const communityParticipants = pgTable(
+  "peserta_acara",
+  {
+    id: id(),
+    eventId: uuid("acara_id")
+      .notNull()
+      .references(() => communityEvents.id),
+    profileId: uuid("profil_id")
+      .notNull()
+      .references(() => profiles.id),
+    assignedBy: uuid("ditugaskan_oleh").notNull(),
+    assignedAt: tstz("ditugaskan_pada").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("peserta_acara_uq").on(t.eventId, t.profileId),
+    index("peserta_acara_profil_idx").on(t.profileId),
+  ],
+);
+
+/** In-app inbox; push messages mirror it without any health content. */
+export const notifications = pgTable(
+  "notifikasi",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull(),
+    hubId: uuid("hub_id"),
+    type: notificationTypeEnum("jenis").notNull(),
+    title: text("judul").notNull(),
+    body: text("isi").notNull(),
+    target: jsonb("tautan").$type<NotificationTarget>(),
+    readAt: tstz("dibaca_pada"),
+    createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+  },
+  (t) => [index("notifikasi_user_idx").on(t.userId, t.createdAt)],
+);
+
+export const pushDevices = pgTable(
+  "perangkat_push",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull(),
+    token: text("token").notNull(),
+    platform: text("platform").notNull(),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("perangkat_push_token_uq").on(t.token),
+    index("perangkat_push_user_idx").on(t.userId),
   ],
 );

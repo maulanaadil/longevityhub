@@ -15,8 +15,27 @@ import {
   ScheduleView,
   UpdateScheduleRequest,
   VerifyRegistrationRequest,
-  AssignCoachRequest,
+  AssignParticipantsRequest,
+  BookCoachingRequest,
+  ChooseCoachRequest,
+  CoachingOptions,
   CoachListResponse,
+  CommunityCandidateResponse,
+  CommunityEventListQuery,
+  CommunityEventListResponse,
+  CommunityEventView,
+  CreateCommunityEventRequest,
+  ImplementationRequest,
+  MarkNotificationsReadRequest,
+  NotificationListResponse,
+  ProgramCoachOptions,
+  ProgramContent,
+  ProgramDecisionRequest,
+  ProgramDetailView,
+  ProgramQueueQuery,
+  ProgramQueueResponse,
+  ProgramView,
+  RegisterDeviceRequest,
   CreateInvoiceRequest,
   PassportDataRequest,
   PassportPrintView,
@@ -68,6 +87,10 @@ import * as billing from "./services/invoices";
 import * as membership from "./services/membership";
 import * as scheduling from "./services/schedules";
 import * as catalogue from "./services/packages";
+import * as coaching from "./services/coaching";
+import * as community from "./services/community";
+import * as inbox from "./services/notifications";
+import * as programs from "./services/programs";
 import * as registration from "./services/registration";
 import * as screening from "./services/screening";
 
@@ -91,12 +114,14 @@ const ProfileParam = z.object({ profileId: z.uuid() });
 const ScreeningParam = z.object({ screeningId: z.uuid() });
 const PackageParam = z.object({ packageId: z.uuid() });
 const InvoiceParam = z.object({ invoiceId: z.uuid() });
-const MembershipParam = z.object({ membershipId: z.uuid() });
 const PassportParam = z.object({ passportId: z.uuid() });
 const ScheduleParam = z.object({ scheduleId: z.uuid() });
 const ProofParam = InvoiceParam.extend({ proofId: z.uuid() });
 const DocumentParam = z.object({ documentId: z.uuid() });
 const BaselineParam = ProfileParam.extend({ domain: BaselineDomain });
+const ProgramParam = z.object({ programId: z.uuid() });
+const EventParam = z.object({ eventId: z.uuid() });
+const ParticipantParam = EventParam.extend({ profileId: z.uuid() });
 
 export const buildApp = (deps: MemberAppDeps) => {
   const app = createService({
@@ -121,6 +146,13 @@ export const buildApp = (deps: MemberAppDeps) => {
   const packageAdmins = requireRoles("SUPER_ADMIN_IT");
   const baselineStaff = requireRoles("HEALTH_COACH", "DOKTER");
   const coaches = requireRoles("HEALTH_COACH");
+  const programStaff = requireRoles(
+    "DOKTER",
+    "ADMIN_CRM",
+    "HUB_LEAD",
+    "SUPER_ADMIN_IT",
+    "HEALTH_COACH",
+  );
   const seesInactivePackages = (c: Parameters<typeof getPrincipal>[0]) =>
     hasAnyRole(getPrincipal(c), ["SUPER_ADMIN_IT"]);
 
@@ -788,29 +820,6 @@ export const buildApp = (deps: MemberAppDeps) => {
 
   app.openapi(
     createRoute({
-      method: "put",
-      path: "/v1/memberships/{membershipId}/coach",
-      tags: ["membership"],
-      security: bearerSecurity,
-      middleware: [hubAdmins],
-      request: { params: MembershipParam, ...jsonBody(AssignCoachRequest) },
-      responses: { 200: jsonContent(ProfileView), ...errorResponses },
-    }),
-    async (c) =>
-      c.json(
-        await membership.assignCoach(
-          deps,
-          ctx(c),
-          getPrincipal(c),
-          c.req.valid("param").membershipId,
-          c.req.valid("json").coachUserId,
-        ),
-        200,
-      ),
-  );
-
-  app.openapi(
-    createRoute({
       method: "get",
       path: "/v1/passports/{passportId}",
       tags: ["membership"],
@@ -1087,6 +1096,476 @@ export const buildApp = (deps: MemberAppDeps) => {
         ),
         200,
       );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/program",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary: "The member's Order program with every version the doctor sent",
+      responses: { 200: jsonContent(ProgramView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(await programs.myProgram(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/program/decision",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Approve the latest program, or reject it with a reason so the doctor revises it",
+      request: jsonBody(ProgramDecisionRequest),
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.decideProgram(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/program/coaches",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary: "Health Coaches of the member's hub to choose from (names only)",
+      responses: { 200: jsonContent(ProgramCoachOptions), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(await programs.coachOptions(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/me/program/coach",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "The member chooses a Health Coach after approving the program; changeable until scheduled",
+      request: jsonBody(ChooseCoachRequest),
+      responses: { 200: jsonContent(ProfileView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.chooseCoach(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json").coachUserId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/programs",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [programStaff],
+      summary:
+        "Order program queue: doctors see new orders and revisions, Admin Hub sees members waiting for a schedule",
+      request: { query: ProgramQueueQuery },
+      responses: { 200: jsonContent(ProgramQueueResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.listPrograms(
+          deps,
+          getPrincipal(c),
+          c.req.valid("query"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/programs/{programId}",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [programStaff],
+      request: { params: ProgramParam },
+      responses: { 200: jsonContent(ProgramDetailView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.programDetail(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").programId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/programs/{programId}/versions",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [doctors],
+      summary:
+        "Send the program (3–5 latihan, pola makan, nutrisi khusus) to the member for approval",
+      request: { params: ProgramParam, ...jsonBody(ProgramContent) },
+      responses: { 201: jsonContent(ProgramDetailView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.submitVersion(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").programId,
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/programs/{programId}/implementation",
+      tags: ["program"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary:
+        "Jadwal pelaksanaan: 12-week start date and the weekly community series; needs an active membership",
+      request: { params: ProgramParam, ...jsonBody(ImplementationRequest) },
+      responses: { 200: jsonContent(ProgramDetailView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await programs.scheduleImplementation(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").programId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/community-events",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      request: { query: CommunityEventListQuery },
+      responses: {
+        200: jsonContent(CommunityEventListResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await community.listEvents(deps, getPrincipal(c), c.req.valid("query")),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/community-events",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary:
+        "Create the weekly sesi komunitas (2 jam: 1 jam edukasi, 1 jam latihan), optionally for several weeks",
+      request: jsonBody(CreateCommunityEventRequest),
+      responses: {
+        201: jsonContent(CommunityEventListResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await community.createEvents(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("json"),
+        ),
+        201,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/community-events/{eventId}",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      request: { params: EventParam },
+      responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await community.eventDetail(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").eventId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/community-events/{eventId}/cancel",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      request: { params: EventParam },
+      responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await community.cancelEvent(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").eventId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/community-events/{eventId}/candidates",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      summary:
+        "Members with a chosen coach who can join; a Health Coach sees only their own members",
+      request: { params: EventParam },
+      responses: {
+        200: jsonContent(CommunityCandidateResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await community.candidates(
+          deps,
+          getPrincipal(c),
+          c.req.valid("param").eventId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/community-events/{eventId}/participants",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      summary:
+        "Admin Hub or the member's Health Coach adds members to the session",
+      request: { params: EventParam, ...jsonBody(AssignParticipantsRequest) },
+      responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await community.assignParticipants(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          c.req.valid("param").eventId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/v1/community-events/{eventId}/participants/{profileId}",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [schedulers],
+      request: { params: ParticipantParam },
+      responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
+    }),
+    async (c) => {
+      const { eventId, profileId } = c.req.valid("param");
+      return c.json(
+        await community.removeParticipant(
+          deps,
+          ctx(c),
+          getPrincipal(c),
+          eventId,
+          profileId,
+        ),
+        200,
+      );
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/community-events",
+      tags: ["community"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      responses: {
+        200: jsonContent(CommunityEventListResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(await community.myEvents(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/coaching/options",
+      tags: ["coaching"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Program weeks, the booked session per week and the coach's free 15-minute slots",
+      responses: { 200: jsonContent(CoachingOptions), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(await coaching.coachingOptions(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/me/coaching/session",
+      tags: ["coaching"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Book the week's 1:1 coaching (15 min), or move it while it is not done",
+      request: jsonBody(BookCoachingRequest),
+      responses: { 200: jsonContent(ScheduleView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await coaching.bookCoaching(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/notifications",
+      tags: ["notifications"],
+      security: bearerSecurity,
+      summary: "Latest 50 notifications of the signed-in user, any role",
+      responses: {
+        200: jsonContent(NotificationListResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(await inbox.listMine(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/v1/me/notifications/read",
+      tags: ["notifications"],
+      security: bearerSecurity,
+      request: jsonBody(MarkNotificationsReadRequest),
+      responses: {
+        200: jsonContent(NotificationListResponse),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await inbox.markRead(
+          deps,
+          getPrincipal(c).userId,
+          c.req.valid("json").notificationIds,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/me/devices",
+      tags: ["notifications"],
+      security: bearerSecurity,
+      summary: "Register this phone's Expo push token for the signed-in user",
+      request: jsonBody(RegisterDeviceRequest),
+      responses: { 204: { description: "Registered" }, ...errorResponses },
+    }),
+    async (c) => {
+      await inbox.registerDevice(
+        deps,
+        getPrincipal(c).userId,
+        c.req.valid("json"),
+      );
+      return c.body(null, 204);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "delete",
+      path: "/v1/me/devices",
+      tags: ["notifications"],
+      security: bearerSecurity,
+      summary: "Forget this phone's push token, on sign-out",
+      request: jsonBody(RegisterDeviceRequest.pick({ token: true })),
+      responses: { 204: { description: "Removed" }, ...errorResponses },
+    }),
+    async (c) => {
+      await inbox.unregisterDevice(
+        deps,
+        getPrincipal(c).userId,
+        c.req.valid("json").token,
+      );
+      return c.body(null, 204);
     },
   );
 

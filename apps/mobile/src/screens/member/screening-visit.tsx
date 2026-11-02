@@ -2,14 +2,14 @@ import type { ScreeningVisitOptions } from "@repo/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Card, Row, SectionLabel } from "@/components/card";
+import { Chip } from "@/components/chip";
 import { Title, TopBar } from "@/components/header";
 import { OptionRow } from "@/components/option-row";
-import { PressableScale } from "@/components/pressable-scale";
 import { ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { bookScreeningVisit, useScreeningVisitOptions } from "@/hooks/use-my-schedules";
@@ -200,44 +200,5 @@ function Slots({
       </View>
       <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>Jam yang sudah terisi tidak ditampilkan.</Text>
     </>
-  );
-}
-
-function Chip({
-  label,
-  selected,
-  onPress,
-  testID,
-  children,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  testID?: string;
-  children: ReactNode;
-}) {
-  return (
-    <PressableScale
-      testID={testID}
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={{
-        minWidth: 76,
-        minHeight: 48,
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 2,
-        borderRadius: 14,
-        borderCurve: "continuous",
-        borderWidth: 1,
-        borderColor: selected ? brand.primary : colors.border,
-        backgroundColor: selected ? brand.primary : colors.card,
-      }}>
-      {children}
-    </PressableScale>
   );
 }

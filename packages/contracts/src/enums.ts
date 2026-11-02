@@ -168,7 +168,7 @@ export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
 export const MembershipStatus = z.enum(["AKTIF", "BERAKHIR"]);
 export type MembershipStatus = z.infer<typeof MembershipStatus>;
 
-/** SKRINING is the in-person screening visit at the hub; the rest follow SOP Registrasi langkah 11 and the 12-week program. */
+/** SKRINING is the in-person screening visit at the hub; SESI_COACHING is the weekly 1:1 the member books; the rest follow SOP Registrasi langkah 11. */
 export const ScheduleType = z.enum([
   "SKRINING",
   "BASELINE",
@@ -176,6 +176,7 @@ export const ScheduleType = z.enum([
   "MONITORING_MINGGU_12",
   "ONBOARDING",
   "KONSULTASI",
+  "SESI_COACHING",
 ]);
 export type ScheduleType = z.infer<typeof ScheduleType>;
 
@@ -202,3 +203,35 @@ export const BaselineDataStatus = z.enum([
   "TIDAK_BERLAKU",
 ]);
 export type BaselineDataStatus = z.infer<typeof BaselineDataStatus>;
+
+/**
+ * Order program, from the completed agreements to the running program. PERLU_REVISI means the member
+ * rejected the doctor's program with a reason; MENUNGGU_JADWAL waits for Admin Hub's implementation schedule.
+ */
+export const ProgramStatus = z.enum([
+  "MENUNGGU_PROGRAM",
+  "MENUNGGU_PERSETUJUAN",
+  "PERLU_REVISI",
+  "PILIH_COACH",
+  "MENUNGGU_JADWAL",
+  "BERJALAN",
+]);
+export type ProgramStatus = z.infer<typeof ProgramStatus>;
+
+export const ProgramDecision = z.enum(["DISETUJUI", "DITOLAK"]);
+export type ProgramDecision = z.infer<typeof ProgramDecision>;
+
+/** Pola makan in the program follows the baseline rows Pagi, Siang and Malam. */
+export const MealTime = z.enum(["PAGI", "SIANG", "MALAM"]);
+export type MealTime = z.infer<typeof MealTime>;
+
+export const NotificationType = z.enum([
+  "ORDER_PROGRAM",
+  "PROGRAM_SIAP_DITINJAU",
+  "PROGRAM_DITOLAK",
+  "PROGRAM_DISETUJUI",
+  "PERLU_JADWAL_PELAKSANAAN",
+  "PROGRAM_BERJALAN",
+  "SESI_KOMUNITAS",
+]);
+export type NotificationType = z.infer<typeof NotificationType>;

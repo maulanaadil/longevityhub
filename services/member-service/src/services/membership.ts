@@ -4,6 +4,7 @@ import { ONBOARDING_GUIDE } from "@repo/contracts";
 import type {
   BillingPeriod,
   CoachView,
+  Role,
   PassportDataRequest,
   PassportPrintView,
 } from "@repo/contracts";
@@ -21,6 +22,7 @@ import {
   memberships,
   passports,
   profiles,
+  programs,
   screenings,
 } from "../db/schema";
 import { nextPassportNumber } from "../domain/member-number";
@@ -102,6 +104,13 @@ export const activateMembership = async (
   const hub = await getHub(tx, inv.hubId);
   if (!hub) throw new AppError("HUB_NOT_FOUND");
   const startDate = localDate(new Date(), hub.timezone);
+  const [program] = await tx
+    .select({
+      coachUserId: programs.coachUserId,
+      coachName: programs.coachName,
+    })
+    .from(programs)
+    .where(eq(programs.profileId, inv.profileId));
   const [membership] = await tx
     .insert(memberships)
     .values({
@@ -113,6 +122,8 @@ export const activateMembership = async (
       period: inv.period,
       startDate,
       endDate: membershipEndDate(startDate, inv.period),
+      coachUserId: program?.coachUserId ?? null,
+      coachName: program?.coachName ?? null,
     })
     .returning();
   const [passport] = await tx
@@ -139,9 +150,9 @@ export const activateMembership = async (
 
 type IdentityStaff = { userId: string; name: string; email: string | null };
 
-const staffOfHub = async (
+export const staffOfHub = async (
   deps: MemberDeps,
-  role: "HEALTH_COACH" | "DOKTER",
+  role: Role,
   hubId: string,
 ) => {
   if (!deps.identity) return [];
@@ -187,45 +198,6 @@ export const listCoaches = async (
       email: c.email,
     })),
   };
-};
-
-export const assignCoach = async (
-  deps: MemberDeps,
-  ctx: ActionContext,
-  actor: Principal,
-  membershipId: string,
-  coachUserId: string,
-) => {
-  const [current] = await deps.db
-    .select()
-    .from(memberships)
-    .where(eq(memberships.id, membershipId));
-  if (!current) throw new AppError("MEMBERSHIP_NOT_FOUND");
-  assertSameHub(actor, current.hubId, "MEMBERSHIP_NOT_FOUND");
-  const coach = (await coachesOfHub(deps, current.hubId)).find(
-    (c) => c.userId === coachUserId,
-  );
-  if (!coach) throw new AppError("COACH_NOT_FOUND");
-
-  return withTransaction(deps.db, async (tx) => {
-    await tx
-      .update(memberships)
-      .set({ coachUserId: coach.userId, coachName: coach.name })
-      .where(eq(memberships.id, membershipId));
-    await recordAudit(tx, ctx, {
-      action: "membership.coach_assigned",
-      entity: "periode_membership",
-      entityId: membershipId,
-      hubId: current.hubId,
-      before: { coachUserId: current.coachUserId },
-      after: { coachUserId: coach.userId },
-    });
-    return withoutClinicalNotes(
-      await profileView(tx, await getProfile(tx, current.profileId), {
-        fullNik: true,
-      }),
-    );
-  });
 };
 
 export const passportForPrint = async (

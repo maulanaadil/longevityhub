@@ -118,6 +118,30 @@ Base path through the gateway is `/v1`.
 
 Error codes: `REGISTRATION_NOT_FOUND`, `REGISTRATION_ALREADY_EXISTS`, `INVALID_STATUS_TRANSITION`, `SELF_APPROVAL_FORBIDDEN`, `SCREENING_NOT_FOUND` (+ shared `HUB_NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED`).
 
+## Program order (after Ketentuan & persetujuan)
+
+```mermaid
+flowchart TD
+  A["Member menyetujui semua ketentuan wajib"] --> B["program_member MENUNGGU_PROGRAM (Order program)<br/>notifikasi + push ke Dokter Hub"]
+  B --> C["Dokter: versi_program (3–5 latihan, pola makan Pagi/Siang/Malam, nutrisi khusus)"]
+  C --> D["MENUNGGU_PERSETUJUAN, notifikasi ke member"]
+  D -- "DITOLAK + alasan (min. 10 karakter)" --> E["PERLU_REVISI, notifikasi ke dokter"] --> C
+  D -- "DISETUJUI" --> F["PILIH_COACH: member memilih Health Coach Hub"]
+  F --> G["MENUNGGU_JADWAL"]
+  G -- "coach dipilih + membership aktif" --> H["notifikasi ke Admin Hub / Hub Lead"]
+  H --> I["Admin Hub: tanggal mulai (12 minggu) + seri sesi komunitas opsional → BERJALAN"]
+  I --> J["Member memesan SESI_COACHING 15 menit, satu per minggu program"]
+```
+
+- **One program per member** (`program_member.profil_id` unique). Opened inside the agreements transaction; migration `0017` backfills it for members who had already accepted every required agreement.
+- **Versions are append-only**: the doctor may submit while `MENUNGGU_PROGRAM`, `PERLU_REVISI` or `MENUNGGU_PERSETUJUAN`; the member decides only the latest undecided version. Status changes lock the program row (`FOR UPDATE`).
+- **Coach is chosen by the member** (`PUT /v1/me/program/coach`); Admin Hub no longer assigns it. It can change until the implementation is scheduled. The choice is copied to the active `periode_membership`, and to the membership opened later at payment.
+- **Admin Hub is told once** both conditions hold: coach chosen and membership active, from whichever happens second (coach choice or invoice verification). Payment is not blocked by the program state; the app orders the journey.
+- **Privacy**: Admin Hub sees status, coach and period, never the program content or clinical notes; another Health Coach gets `404`. Notification text is lock-screen safe: no names or program details.
+- **Sesi komunitas** (`acara_komunitas`): Admin Hub creates weekly 2-hour sessions (1 jam edukasi, 1 jam latihan bersama), optionally as a series of up to 12 weeks. Admin Hub or the member's coach assigns members in `MENUNGGU_JADWAL`/`BERJALAN`. A member attends at most one session per Monday–Sunday week in hub time (advisory lock per member); series joins skip taken weeks.
+- **Sesi coaching**: one `SESI_COACHING` per program week, 15 minutes with the chosen coach, booked or moved by the member within the program period; a week with a `SELESAI` session is closed. Staff cannot create this type. The coach is locked (`officer:` advisory lock) against double booking.
+- **Notifications** are written after the business transaction commits and never fail the request. Push goes through Expo (`PUSH_TRANSPORT=expo`, optional `EXPO_ACCESS_TOKEN`); unregistered tokens are deleted. `PUSH_TRANSPORT=log` only logs.
+
 ## Business rules & invariants
 
 - **Hub isolation** (X-R01): staff see only their own hubs. Another hub's profile or screening returns `404`, so existence does not leak.

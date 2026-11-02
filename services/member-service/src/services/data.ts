@@ -9,6 +9,7 @@ import {
   REQUIRED_REGISTRATION_DOCUMENTS,
   type PaymentInstructions,
   type ProfileView,
+  type ProgramView,
   type RegistrationDocumentView,
   type ScreeningView,
 } from "@repo/contracts";
@@ -35,9 +36,12 @@ import {
   passports,
   paymentProofs,
   profiles,
+  programs,
+  programVersions,
   registrationDocuments,
   screenings,
 } from "../db/schema";
+import type { PushSender } from "./push";
 
 export const SERVICE = "member-service";
 
@@ -50,11 +54,59 @@ export interface MemberDeps {
   paymentInstructions: PaymentInstructions;
   storage: StorageDriver;
   identity: { client: InternalClient; baseUrl: string } | null;
+  push: PushSender;
   logger: Logger;
 }
 
 export type ProfileRow = typeof profiles.$inferSelect;
 export type ScreeningRow = typeof screenings.$inferSelect;
+export type ProgramRow = typeof programs.$inferSelect;
+
+export const programView = async (
+  db: DbOrTx,
+  p: ProgramRow,
+  { content = true } = {},
+): Promise<ProgramView> => {
+  const versions = content
+    ? await db
+        .select()
+        .from(programVersions)
+        .where(eq(programVersions.programId, p.id))
+        .orderBy(desc(programVersions.version))
+    : [];
+  return {
+    programId: p.id,
+    profileId: p.profileId,
+    status: p.status,
+    orderedAt: p.orderedAt.toISOString(),
+    coach:
+      p.coachUserId && p.coachName
+        ? { userId: p.coachUserId, name: p.coachName }
+        : null,
+    coachChosenAt: p.coachChosenAt?.toISOString() ?? null,
+    startDate: p.startDate,
+    endDate: p.endDate,
+    scheduledAt: p.scheduledAt?.toISOString() ?? null,
+    versions: versions.map((v) => ({
+      version: v.version,
+      content: {
+        exercises: v.exercises,
+        mealPattern: v.mealPattern,
+        nutrition: v.nutrition,
+        ...(v.notes ? { notes: v.notes } : {}),
+      },
+      author: { userId: v.createdBy, name: v.createdByName },
+      createdAt: v.createdAt.toISOString(),
+      decision: v.decision
+        ? {
+            decision: v.decision,
+            reason: v.rejectionReason,
+            decidedAt: v.decidedAt!.toISOString(),
+          }
+        : null,
+    })),
+  };
+};
 
 export const staffName = async (deps: MemberDeps, userId: string) => {
   if (!deps.identity) return "Petugas";
@@ -312,6 +364,10 @@ export const profileView = async (
     .where(eq(screenings.profileId, p.id));
   const records = await latestAgreements(db, p.id);
   const documents = await latestDocuments(db, p.id);
+  const [program] = await db
+    .select()
+    .from(programs)
+    .where(eq(programs.profileId, p.id));
   return {
     profileId: p.id,
     userId: p.userId,
@@ -353,24 +409,23 @@ export const profileView = async (
       p.id,
       hub?.timezone ?? "Asia/Jakarta",
     ),
+    program: program ? await programView(db, program) : null,
   };
 };
 
-/** Clinical details stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); Admin Hub sees status only. */
-export const withoutClinicalNotes = (view: ProfileView): ProfileView =>
-  view.screening
-    ? {
-        ...view,
-        screening: {
-          ...view.screening,
-          healthInfo: null,
-          anamnesis: null,
-          examination: null,
-          clinicalAssessment: null,
-          directiveNotes: null,
-        },
-      }
-    : view;
+/** Clinical details and the program body stay with the doctor (SOP Skrining: rekam skrining dibatasi sesuai kewenangan); Admin Hub sees status only. */
+export const withoutClinicalNotes = (view: ProfileView): ProfileView => ({
+  ...view,
+  screening: view.screening && {
+    ...view.screening,
+    healthInfo: null,
+    anamnesis: null,
+    examination: null,
+    clinicalAssessment: null,
+    directiveNotes: null,
+  },
+  program: view.program && { ...view.program, versions: [] },
+});
 
 export const cursorOffset = (cursor: string | undefined) =>
   cursor ? Number.parseInt(cursor, 10) || 0 : 0;

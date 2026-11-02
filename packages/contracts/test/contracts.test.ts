@@ -8,6 +8,9 @@ import {
   eligibilityOf,
   finalPrice,
   PackageInput,
+  ProgramContent,
+  ProgramDecisionRequest,
+  PROGRAM_SUGGESTIONS,
 } from "../src";
 
 /** Field names that would mean PII is leaving a service through an event. */
@@ -124,5 +127,54 @@ describe("package DTOs", () => {
 
   it("applies the discount to the final price", () => {
     expect(finalPrice(6_000_000, 15)).toBe(5_100_000);
+  });
+});
+
+describe("program", () => {
+  const portion = { amount: 15, unit: PROGRAM_SUGGESTIONS.mealUnit };
+  const content = (exercises: number) => ({
+    exercises: PROGRAM_SUGGESTIONS.exercises
+      .concat(PROGRAM_SUGGESTIONS.exercises)
+      .slice(0, exercises)
+      .map((e) => ({ name: e.name, amount: 10, unit: e.unit })),
+    mealPattern: {
+      portions: { PAGI: portion, SIANG: portion, MALAM: portion },
+    },
+    nutrition: [],
+  });
+
+  it("takes 3 to 5 exercises", () => {
+    expect(ProgramContent.safeParse(content(2)).success).toBe(false);
+    expect(ProgramContent.safeParse(content(3)).success).toBe(true);
+    expect(ProgramContent.safeParse(content(5)).success).toBe(true);
+    expect(ProgramContent.safeParse(content(6)).success).toBe(false);
+  });
+
+  it("leaves pola makan optional per meal", () => {
+    const { mealPattern: _, ...withoutMeals } = content(3);
+    expect(ProgramContent.parse(withoutMeals).mealPattern).toEqual({
+      portions: {},
+    });
+    expect(
+      ProgramContent.safeParse({
+        ...content(3),
+        mealPattern: { portions: { PAGI: portion } },
+      }).success,
+    ).toBe(true);
+  });
+
+  it("needs a reason to reject a program", () => {
+    expect(
+      ProgramDecisionRequest.safeParse({ decision: "DITOLAK" }).success,
+    ).toBe(false);
+    expect(
+      ProgramDecisionRequest.safeParse({
+        decision: "DITOLAK",
+        reason: "Lutut sakit saat naik tangga",
+      }).success,
+    ).toBe(true);
+    expect(
+      ProgramDecisionRequest.safeParse({ decision: "DISETUJUI" }).success,
+    ).toBe(true);
   });
 });

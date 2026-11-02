@@ -16,6 +16,7 @@ import type { Symbol } from "@/components/list";
 import { PressableScale } from "@/components/pressable-scale";
 import { Refresh } from "@/components/screen";
 import { SearchField } from "@/components/search-field";
+import { NotificationBell } from "@/components/notification-bell";
 import { Segmented } from "@/components/segmented";
 import { toneColors, type Tone } from "@/components/status-pill";
 import { EmptyState, InlineError, LoadingState } from "@/components/states";
@@ -153,6 +154,7 @@ export function ScreeningQueue() {
               onPress={toggleSort}
             />
           )}
+          <NotificationBell />
         </View>
         <Segmented value={status} options={SCREENING_FILTERS} onChange={setStatus} testIDPrefix="screening-filter" />
         <SearchField

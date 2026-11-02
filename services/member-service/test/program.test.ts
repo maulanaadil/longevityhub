@@ -1,0 +1,626 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
+import { hubWeek } from "../src/services/community";
+import { programWeek } from "../src/services/coaching";
+import { setupMember } from "./helpers";
+
+let t: Awaited<ReturnType<typeof setupMember>>;
+
+beforeAll(async () => {
+  t = await setupMember();
+});
+afterAll(async () => {
+  await t.close();
+});
+beforeEach(async () => {
+  await t.reset();
+});
+
+const JAKARTA = "Asia/Jakarta";
+const EXERCISES = [
+  "Jalan kaki",
+  "Dorong tembok",
+  "Duduk berdiri",
+  "Naik turun tangga",
+  "Plank",
+  "Squat",
+];
+const portion = { amount: 15, unit: "sendok / 1x makan" };
+const content = (exercises = 3) => ({
+  exercises: EXERCISES.slice(0, exercises).map((name) => ({
+    name,
+    amount: 10,
+    unit: "kali / 30 detik",
+    frequency: "Setiap hari",
+  })),
+  mealPattern: { portions: { PAGI: portion, SIANG: portion, MALAM: portion } },
+  nutrition: [
+    {
+      name: "Tablet Energi",
+      timing: "Setelah sarapan",
+      amount: 1,
+      unit: "kali",
+    },
+  ],
+});
+
+const hubStaff = async (
+  role: "DOKTER" | "ADMIN_CRM" | "HEALTH_COACH",
+  name: string,
+  hubId = t.hubA,
+) => {
+  const s = await t.staff(role, [hubId]);
+  t.staffNames.set(s.userId, name);
+  t.coaches.push({
+    userId: s.userId,
+    name,
+    email: `${s.userId}@x`,
+    hubId,
+    role,
+  });
+  return s;
+};
+
+const device = async (token: string) => {
+  const pushToken = `ExponentPushToken[${randomUUID()}]`;
+  const res = await t.call(
+    "PUT",
+    "/v1/me/devices",
+    { token: pushToken, platform: "ios" },
+    { token },
+  );
+  expect(res.status).toBe(204);
+  return pushToken;
+};
+
+const inbox = async (token: string) =>
+  (await t.call("GET", "/v1/me/notifications", undefined, { token })).body;
+
+const myProgram = async (token: string) =>
+  (await t.call("GET", "/v1/me/program", undefined, { token })).body;
+
+const submit = (token: string, programId: string, body: unknown) =>
+  t.call("POST", `/v1/programs/${programId}/versions`, body, { token });
+
+const decide = (token: string, body: unknown) =>
+  t.call("POST", "/v1/me/program/decision", body, { token });
+
+const approvedMember = async (doctor: { token: string }) => {
+  const m = await t.consentedMember();
+  const { programId } = await myProgram(m.token);
+  await submit(doctor.token, programId, content());
+  await decide(m.token, { decision: "DISETUJUI" });
+  return { ...m, programId: programId as string };
+};
+
+const runningMember = async (
+  doctor: { token: string },
+  coach: { userId: string },
+  seriesId?: string,
+) => {
+  const m = await approvedMember(doctor);
+  await t.call(
+    "PUT",
+    "/v1/me/program/coach",
+    { coachUserId: coach.userId },
+    { token: m.token },
+  );
+  await t.payInFull(m);
+  const startDate = localDate(new Date(), JAKARTA);
+  const res = await t.call(
+    "POST",
+    `/v1/programs/${m.programId}/implementation`,
+    { startDate, seriesId },
+    { token: m.admin.token },
+  );
+  expect(res.status).toBe(200);
+  return { ...m, startDate };
+};
+
+const inDays = (days: number, time: string) =>
+  atLocalTime(
+    localDate(new Date(Date.now() + days * 86_400_000), JAKARTA),
+    time,
+    JAKARTA,
+  ).toISOString();
+
+describe("program week helpers", () => {
+  it("counts program weeks from the start date", () => {
+    expect(programWeek("2026-11-04", "2026-11-04")).toBe(1);
+    expect(programWeek("2026-11-04", "2026-11-10")).toBe(1);
+    expect(programWeek("2026-11-04", "2026-11-11")).toBe(2);
+  });
+
+  it("starts the community week on Monday in hub time", () => {
+    const sundayNight = new Date("2026-11-08T16:30:00Z");
+    expect(hubWeek(sundayNight, "Asia/Jakarta").start.toISOString()).toBe(
+      "2026-11-01T17:00:00.000Z",
+    );
+    expect(hubWeek(sundayNight, "Asia/Makassar").start.toISOString()).toBe(
+      "2026-11-08T16:00:00.000Z",
+    );
+  });
+});
+
+describe("Order program (after Ketentuan & Persetujuan)", () => {
+  it("opens the order once every agreement is accepted and tells the hub's doctors", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    await hubStaff("DOKTER", "dr. Bali", t.hubB);
+    const pushToken = await device(doctor.token);
+
+    const m = await t.consentedMember();
+    const mine = await t.call("GET", "/v1/me/registration", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.program).toMatchObject({
+      status: "MENUNGGU_PROGRAM",
+      versions: [],
+      coach: null,
+    });
+
+    const notes = await inbox(doctor.token);
+    expect(notes.unreadCount).toBe(1);
+    expect(notes.items[0]).toMatchObject({
+      type: "ORDER_PROGRAM",
+      target: { kind: "PROGRAM", id: mine.body.program.programId },
+    });
+    expect(notes.items[0].body).not.toContain("Siti");
+    expect(t.pushes).toEqual([
+      expect.objectContaining({ to: pushToken, title: "Order program baru" }),
+    ]);
+
+    const queue = await t.call("GET", "/v1/programs", undefined, {
+      token: doctor.token,
+    });
+    expect(queue.body.items).toEqual([
+      expect.objectContaining({
+        profileId: m.profileId,
+        status: "MENUNGGU_PROGRAM",
+        healthStatus: "HIJAU",
+        membershipActive: false,
+      }),
+    ]);
+    const otherHub = await t.staff("DOKTER", [t.hubB]);
+    expect(
+      (
+        await t.call("GET", "/v1/programs", undefined, {
+          token: otherHub.token,
+        })
+      ).body.items,
+    ).toEqual([]);
+
+    const read = await t.call(
+      "POST",
+      "/v1/me/notifications/read",
+      {},
+      { token: doctor.token },
+    );
+    expect(read.body.unreadCount).toBe(0);
+  });
+
+  it("takes 3 to 5 exercises, then lets the member reject with a reason and approve the revision", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const m = await t.consentedMember();
+    const { programId } = await myProgram(m.token);
+
+    for (const n of [2, 6]) {
+      const bad = await submit(doctor.token, programId, content(n));
+      expect(bad.body.code).toBe("VALIDATION_FAILED");
+    }
+    const notYet = await decide(m.token, { decision: "DISETUJUI" });
+    expect(notYet.body.code).toBe("INVALID_STATUS_TRANSITION");
+
+    const first = await submit(doctor.token, programId, content(3));
+    expect(first.status).toBe(201);
+    expect(first.body).toMatchObject({
+      status: "MENUNGGU_PERSETUJUAN",
+      versions: [{ version: 1, author: { name: "dr. Rina" }, decision: null }],
+    });
+    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_SIAP_DITINJAU");
+
+    const review = await myProgram(m.token);
+    expect(review.versions[0].content.exercises).toHaveLength(3);
+    expect(review.versions[0].content.mealPattern.portions.PAGI).toEqual(
+      portion,
+    );
+
+    for (const body of [
+      { decision: "DITOLAK" },
+      { decision: "DITOLAK", reason: "terlalu" },
+    ]) {
+      const bad = await decide(m.token, body);
+      expect(bad.body.code).toBe("VALIDATION_FAILED");
+    }
+    const reason = "Lutut saya sakit kalau naik turun tangga";
+    const rejected = await decide(m.token, { decision: "DITOLAK", reason });
+    expect(rejected.body.program).toMatchObject({
+      status: "PERLU_REVISI",
+      versions: [{ decision: { decision: "DITOLAK", reason } }],
+    });
+    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DITOLAK");
+    const queue = await t.call("GET", "/v1/programs", undefined, {
+      token: doctor.token,
+    });
+    expect(queue.body.items[0]).toMatchObject({
+      status: "PERLU_REVISI",
+      rejectionReason: reason,
+    });
+
+    const second = await submit(doctor.token, programId, content(5));
+    expect(
+      second.body.versions.map((v: { version: number }) => v.version),
+    ).toEqual([2, 1]);
+    const approved = await decide(m.token, { decision: "DISETUJUI" });
+    expect(approved.body.program).toMatchObject({
+      status: "PILIH_COACH",
+      versions: [
+        { version: 2, decision: { decision: "DISETUJUI" } },
+        { version: 1 },
+      ],
+    });
+    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DISETUJUI");
+    expect((await decide(m.token, { decision: "DISETUJUI" })).body.code).toBe(
+      "INVALID_STATUS_TRANSITION",
+    );
+    expect((await submit(doctor.token, programId, content())).body.code).toBe(
+      "INVALID_STATUS_TRANSITION",
+    );
+
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const seenByAdmin = await t.call(
+      "GET",
+      `/v1/programs/${programId}`,
+      undefined,
+      { token: admin.token },
+    );
+    expect(seenByAdmin.body.versions).toEqual([]);
+    expect(seenByAdmin.body.profile.screening.clinicalAssessment).toBeNull();
+    const otherCoach = await t.staff("HEALTH_COACH", [t.hubA]);
+    expect(
+      (
+        await t.call("GET", `/v1/programs/${programId}`, undefined, {
+          token: otherCoach.token,
+        })
+      ).status,
+    ).toBe(404);
+  });
+
+  it("lets the member choose a coach and tells Admin Hub once the membership is active", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const baliCoach = await hubStaff("HEALTH_COACH", "Coach Bali", t.hubB);
+    const m = await approvedMember(doctor);
+    t.coaches.push({
+      userId: m.admin.userId,
+      name: "Admin JKT",
+      email: "a@x",
+      hubId: t.hubA,
+      role: "ADMIN_CRM",
+    });
+
+    const options = await t.call("GET", "/v1/me/program/coaches", undefined, {
+      token: m.token,
+    });
+    expect(options.body.items).toEqual([
+      { userId: coach.userId, name: "Coach Andi" },
+    ]);
+    const wrongHub = await t.call(
+      "PUT",
+      "/v1/me/program/coach",
+      { coachUserId: baliCoach.userId },
+      { token: m.token },
+    );
+    expect(wrongHub.body.code).toBe("COACH_NOT_FOUND");
+    const chosen = await t.call(
+      "PUT",
+      "/v1/me/program/coach",
+      { coachUserId: coach.userId },
+      { token: m.token },
+    );
+    expect(chosen.body.program).toMatchObject({
+      status: "MENUNGGU_JADWAL",
+      coach: { userId: coach.userId, name: "Coach Andi" },
+    });
+    expect((await inbox(m.admin.token)).items).toEqual([]);
+
+    await t.payInFull(m);
+    const notes = await inbox(m.admin.token);
+    expect(notes.items.map((n: { type: string }) => n.type)).toEqual([
+      "PERLU_JADWAL_PELAKSANAAN",
+    ]);
+    const mine = await t.call("GET", "/v1/me/registration", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.membership.coach).toEqual({
+      userId: coach.userId,
+      name: "Coach Andi",
+    });
+    const queue = await t.call("GET", "/v1/programs", undefined, {
+      token: m.admin.token,
+    });
+    expect(queue.body.items).toEqual([
+      expect.objectContaining({
+        programId: m.programId,
+        membershipActive: true,
+        healthStatus: null,
+        rejectionReason: null,
+      }),
+    ]);
+  });
+
+  it("needs an active membership and a start date from today to schedule the implementation", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await approvedMember(doctor);
+    await t.call(
+      "PUT",
+      "/v1/me/program/coach",
+      { coachUserId: coach.userId },
+      { token: m.token },
+    );
+    const today = localDate(new Date(), JAKARTA);
+    const unpaid = await t.call(
+      "POST",
+      `/v1/programs/${m.programId}/implementation`,
+      { startDate: today },
+      { token: m.admin.token },
+    );
+    expect(unpaid.body.code).toBe("MEMBERSHIP_NOT_ACTIVE");
+    await t.payInFull(m);
+    const past = await t.call(
+      "POST",
+      `/v1/programs/${m.programId}/implementation`,
+      { startDate: "2020-01-06" },
+      { token: m.admin.token },
+    );
+    expect(past.body.code).toBe("VALIDATION_FAILED");
+
+    const scheduled = await t.call(
+      "POST",
+      `/v1/programs/${m.programId}/implementation`,
+      { startDate: today },
+      { token: m.admin.token },
+    );
+    expect(scheduled.body).toMatchObject({
+      status: "BERJALAN",
+      startDate: today,
+      endDate: new Date(Date.parse(`${today}T00:00:00Z`) + 83 * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+    });
+    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_BERJALAN");
+    expect((await inbox(coach.token)).items[0].type).toBe("PROGRAM_BERJALAN");
+    const coachView = await t.call(
+      "GET",
+      `/v1/programs/${m.programId}`,
+      undefined,
+      { token: coach.token },
+    );
+    expect(coachView.body.versions).toHaveLength(1);
+  });
+});
+
+describe("pola makan", () => {
+  it("stores only the meals the doctor sets", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const m = await t.consentedMember();
+    const { programId } = await myProgram(m.token);
+    const res = await submit(doctor.token, programId, {
+      ...content(),
+      mealPattern: { portions: { MALAM: { amount: 1, unit: "piring kecil" } } },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.versions[0].content.mealPattern).toEqual({
+      portions: { MALAM: { amount: 1, unit: "piring kecil" } },
+    });
+    const { mealPattern: _, ...noMeals } = content();
+    await decide(m.token, {
+      decision: "DITOLAK",
+      reason: "Belum cocok dengan jadwal saya",
+    });
+    const second = await submit(doctor.token, programId, noMeals);
+    expect(second.body.versions[0].content.mealPattern).toEqual({
+      portions: {},
+    });
+  });
+});
+
+describe("sesi komunitas", () => {
+  it("joins the member to a weekly series and keeps one session per week", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+
+    const past = await t.call(
+      "POST",
+      "/v1/community-events",
+      {
+        startsAt: inDays(-1, "09:00"),
+        educationTopic: "Tidur yang cukup",
+        exerciseFocus: "Peregangan",
+      },
+      { token: admin.token },
+    );
+    expect(past.body.code).toBe("VALIDATION_FAILED");
+    const series = await t.call(
+      "POST",
+      "/v1/community-events",
+      {
+        startsAt: inDays(2, "09:00"),
+        educationTopic: "Pola makan seimbang",
+        exerciseFocus: "Senam kelompok",
+        repeatWeeks: 3,
+      },
+      { token: admin.token },
+    );
+    expect(series.status).toBe(201);
+    expect(series.body.items).toHaveLength(3);
+    expect(series.body.items[0]).toMatchObject({
+      durationMinutes: 120,
+      educationMinutes: 60,
+      exerciseMinutes: 60,
+      location: "Hub Jakarta",
+    });
+    const seriesId = series.body.items[0].seriesId;
+    expect(
+      new Set(series.body.items.map((e: { seriesId: string }) => e.seriesId)),
+    ).toEqual(new Set([seriesId]));
+
+    const m = await runningMember(doctor, coach, seriesId);
+    const mine = await t.call("GET", "/v1/me/community-events", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.items).toHaveLength(3);
+    expect(mine.body.items[0].participants).toEqual([]);
+    expect(
+      (await inbox(m.token)).items.map((n: { type: string }) => n.type),
+    ).toContain("SESI_KOMUNITAS");
+
+    const sameWeek = await t.call(
+      "POST",
+      "/v1/community-events",
+      {
+        startsAt: inDays(2, "15:00"),
+        educationTopic: "Kelola stres",
+        exerciseFocus: "Jalan bersama",
+      },
+      { token: admin.token },
+    );
+    const extraId = sameWeek.body.items[0].eventId;
+    const candidates = await t.call(
+      "GET",
+      `/v1/community-events/${extraId}/candidates`,
+      undefined,
+      { token: coach.token },
+    );
+    expect(candidates.body.items).toEqual([
+      expect.objectContaining({
+        profileId: m.profileId,
+        assigned: false,
+        busyThatWeek: true,
+      }),
+    ]);
+    const taken = await t.call(
+      "POST",
+      `/v1/community-events/${extraId}/participants`,
+      { profileIds: [m.profileId] },
+      { token: coach.token },
+    );
+    expect(taken.body.code).toBe("COMMUNITY_WEEK_TAKEN");
+
+    const first = series.body.items[0].eventId;
+    const removed = await t.call(
+      "DELETE",
+      `/v1/community-events/${first}/participants/${m.profileId}`,
+      undefined,
+      { token: admin.token },
+    );
+    expect(removed.body.participants).toEqual([]);
+    const moved = await t.call(
+      "POST",
+      `/v1/community-events/${extraId}/participants`,
+      { profileIds: [m.profileId] },
+      { token: coach.token },
+    );
+    expect(moved.body.participants).toEqual([
+      expect.objectContaining({ profileId: m.profileId }),
+    ]);
+
+    const otherCoach = await t.staff("HEALTH_COACH", [t.hubA]);
+    expect(
+      (
+        await t.call(
+          "GET",
+          `/v1/community-events/${extraId}/candidates`,
+          undefined,
+          { token: otherCoach.token },
+        )
+      ).body.items,
+    ).toEqual([]);
+    const otherHub = await t.staff("ADMIN_CRM", [t.hubB]);
+    expect(
+      (
+        await t.call("GET", `/v1/community-events/${extraId}`, undefined, {
+          token: otherHub.token,
+        })
+      ).status,
+    ).toBe(404);
+  });
+});
+
+describe("sesi coaching", () => {
+  it("books one 15-minute session per program week with the chosen coach", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await runningMember(doctor, coach);
+
+    const options = await t.call("GET", "/v1/me/coaching/options", undefined, {
+      token: m.token,
+    });
+    expect(options.body).toMatchObject({
+      coach: { userId: coach.userId, name: "Coach Andi" },
+      durationMinutes: 15,
+      startDate: m.startDate,
+    });
+    expect(options.body.weeks).toHaveLength(12);
+    const [day] = options.body.days;
+    expect(day.date > m.startDate).toBe(true);
+    expect(day.times[0]).toBe("08:00");
+    expect(day.times.at(-1)).toBe("16:45");
+
+    const book = (time: string, date = day.date, token = m.token) =>
+      t.call("PUT", "/v1/me/coaching/session", { date, time }, { token });
+    const offHours = await book("17:00");
+    expect(offHours.body.code).toBe("VALIDATION_FAILED");
+    const booked = await book("09:00");
+    expect(booked.body).toMatchObject({
+      type: "SESI_COACHING",
+      status: "TERJADWAL",
+      durationMinutes: 15,
+      officer: { userId: coach.userId },
+      notes: `Minggu ${day.week}`,
+    });
+    const moved = await book("10:15");
+    expect(moved.body.scheduleId).toBe(booked.body.scheduleId);
+    expect(moved.body.startsAt).toBe(
+      atLocalTime(day.date, "10:15", JAKARTA).toISOString(),
+    );
+
+    const other = await runningMember(doctor, coach);
+    const clash = await book("10:15", day.date, other.token);
+    expect(clash.body.code).toBe("SLOT_UNAVAILABLE");
+    expect((await book("10:30", day.date, other.token)).status).toBe(200);
+
+    await t.db.execute(
+      sql`update jadwal_member set status = 'SELESAI' where id = ${booked.body.scheduleId}`,
+    );
+    const sameWeek = (
+      await t.call("GET", "/v1/me/coaching/options", undefined, {
+        token: m.token,
+      })
+    ).body;
+    expect(
+      sameWeek.days.some((d: { week: number }) => d.week === day.week),
+    ).toBe(false);
+    expect((await book("11:00")).body.code).toBe("COACHING_WEEK_TAKEN");
+
+    const staffMade = await t.call(
+      "POST",
+      "/v1/schedules",
+      {
+        profileId: m.profileId,
+        type: "SESI_COACHING",
+        startsAt: atLocalTime(
+          nextLocalDate(day.date),
+          "09:00",
+          JAKARTA,
+        ).toISOString(),
+        location: "Hub Jakarta",
+      },
+      { token: coach.token },
+    );
+    expect(staffMade.body.code).toBe("VALIDATION_FAILED");
+  });
+});

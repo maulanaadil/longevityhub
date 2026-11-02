@@ -150,7 +150,7 @@ export default async function NewSchedulePage({
         title="Buat jadwal"
         memberName={`${profile?.fullName ?? params.name ?? "Member"}${profile?.memberNumber ? ` · ${profile.memberNumber}` : ""}`}
         profileId={params.profileId}
-        types={ScheduleType.options}
+        types={ScheduleType.options.filter((t) => t !== "SESI_COACHING")}
         defaultType={ScheduleType.catch("BASELINE").parse(params.type)}
         defaultDate={date ?? ""}
         defaultTime={time !== null ? toTimeInput(time) : "09:00"}

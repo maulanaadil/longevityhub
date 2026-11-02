@@ -10,4 +10,5 @@ export * from "./onboarding";
 export * from "./membership";
 export * from "./packages";
 export * from "./passport";
+export * from "./program";
 export * from "./schedules";

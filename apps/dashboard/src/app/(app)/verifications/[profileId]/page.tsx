@@ -40,7 +40,6 @@ import {
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 import { newScheduleHref } from "@/lib/schedules";
 
-import { CoachForm } from "./coach-form";
 import { DecisionPanel } from "./decision-panel";
 import { ScheduleDrawer } from "./schedule-drawer";
 
@@ -257,7 +256,9 @@ export default async function VerificationDetail({
                 />
                 <Field
                   label="Health Coach"
-                  value={profile.membership.coach?.name ?? "Belum ditentukan"}
+                  value={
+                    profile.membership.coach?.name ?? "Belum dipilih member"
+                  }
                 />
                 <Field
                   label="Onboarding"
@@ -274,11 +275,6 @@ export default async function VerificationDetail({
                 />
               </dl>
               <div className="mt-5 flex flex-col gap-4">
-                <CoachForm
-                  membershipId={profile.membership.membershipId}
-                  coaches={coaches}
-                  currentCoachId={profile.membership.coach?.userId ?? null}
-                />
                 <Link
                   href={`/passports/${profile.membership.passportId}`}
                   className="text-[15px] font-semibold text-brand hover:underline"
@@ -345,7 +341,9 @@ export default async function VerificationDetail({
                   profileId={profile.profileId}
                   types={
                     profile.membership
-                      ? ScheduleType.options.filter((t) => t !== "SKRINING")
+                      ? ScheduleType.options.filter(
+                          (t) => t !== "SKRINING" && t !== "SESI_COACHING",
+                        )
                       : ["SKRINING"]
                   }
                   defaultType={profile.membership ? "BASELINE" : "SKRINING"}

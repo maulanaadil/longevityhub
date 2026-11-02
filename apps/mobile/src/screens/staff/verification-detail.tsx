@@ -108,7 +108,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
               {profile.membership ? (
                 <>
                   <MembershipSummary membership={profile.membership} />
-                  <CoachCard profileId={profileId} membership={profile.membership} canAssign={isHubAdmin} />
+                  <CoachCard membership={profile.membership} />
                   <SchedulesCard profileId={profileId} fullName={profile.fullName} canSchedule={isHubAdmin} />
                 </>
               ) : (
@@ -267,28 +267,12 @@ function MembershipSummary({ membership }: { membership: MembershipView }) {
   );
 }
 
-function CoachCard({
-  profileId,
-  membership,
-  canAssign,
-}: {
-  profileId: string;
-  membership: MembershipView;
-  canAssign: boolean;
-}) {
+function CoachCard({ membership }: { membership: MembershipView }) {
   return (
-    <Card title="Health Coach" testID="coach-card">
+    <Card title="Health Coach" testID="coach-card" footer="Dipilih sendiri oleh member setelah menyetujui program.">
       <Text testID="coach-name" style={{ color: membership.coach ? colors.label : colors.secondaryLabel, fontSize: 17 }}>
-        {membership.coach?.name ?? "Belum ditentukan"}
+        {membership.coach?.name ?? "Belum dipilih"}
       </Text>
-      {canAssign && (
-        <Button
-          testID="coach-open"
-          label={membership.coach ? "Ganti Health Coach" : "Pilih Health Coach"}
-          variant={membership.coach ? "secondary" : "primary"}
-          onPress={() => router.push({ pathname: "/coach/[profileId]", params: { profileId } })}
-        />
-      )}
     </Card>
   );
 }

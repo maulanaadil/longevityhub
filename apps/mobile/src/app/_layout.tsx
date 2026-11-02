@@ -6,6 +6,7 @@ import { Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 
+import { startPush, useAudience } from "@/lib/push";
 import { queryClient } from "@/lib/query";
 import { useRole, useSession } from "@/lib/session";
 import { colors } from "@/theme/colors";
@@ -30,6 +31,16 @@ export default function RootLayout() {
     if (!signedIn) queryClient.clear();
   }, [signedIn]);
 
+  const audience = useAudience();
+  const pushReady = isMember || isStaff;
+  useEffect(() => {
+    if (!pushReady) return;
+    const stop = startPush(audience);
+    return () => {
+      stop.then((remove) => remove());
+    };
+  }, [pushReady, audience]);
+
   if (!hydrated) return null;
 
   return (
@@ -52,6 +63,9 @@ export default function RootLayout() {
           </Stack.Protected>
           <Stack.Protected guard={isStaff}>
             <Stack.Screen name="(staff)" />
+          </Stack.Protected>
+          <Stack.Protected guard={isMember || isStaff}>
+            <Stack.Screen name="notifications" />
           </Stack.Protected>
         </Stack>
       </QueryClientProvider>

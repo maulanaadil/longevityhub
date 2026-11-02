@@ -59,7 +59,7 @@ type Joined = {
   motivationNote: string | null;
 };
 
-const toView = ({
+export const toView = ({
   s,
   fullName,
   memberNumber,
@@ -80,7 +80,7 @@ const toView = ({
   createdAt: s.createdAt.toISOString(),
 });
 
-const joined = (db: DbOrTx) =>
+export const joined = (db: DbOrTx) =>
   db
     .select({
       s: schedules,
@@ -91,7 +91,7 @@ const joined = (db: DbOrTx) =>
     .from(schedules)
     .innerJoin(profiles, eq(profiles.id, schedules.profileId));
 
-const activeMembership = async (
+export const activeMembership = async (
   db: DbOrTx,
   profileId: string,
   timezone: string,
@@ -143,6 +143,10 @@ export const createSchedule = async (
   actor: Principal,
   input: z.output<typeof CreateSchema>,
 ) => {
+  if (input.type === "SESI_COACHING")
+    throw new AppError("VALIDATION_FAILED", {
+      detail: "Sesi coaching dipilih sendiri oleh member di aplikasi.",
+    });
   const p = await getProfile(deps.db, input.profileId);
   assertSameHub(actor, p.hubId, "REGISTRATION_NOT_FOUND");
   const membershipId =
@@ -441,9 +445,9 @@ const currentVisit = async (db: DbOrTx, profileId: string) => {
   return row;
 };
 
-const doctorBusy = async (
+export const officerBusy = async (
   db: DbOrTx,
-  doctorUserId: string,
+  officerUserId: string,
   exceptScheduleId?: string,
 ) =>
   (
@@ -455,7 +459,7 @@ const doctorBusy = async (
       .from(schedules)
       .where(
         and(
-          eq(schedules.officerUserId, doctorUserId),
+          eq(schedules.officerUserId, officerUserId),
           eq(schedules.status, "TERJADWAL"),
           exceptScheduleId ? ne(schedules.id, exceptScheduleId) : undefined,
         ),
@@ -465,7 +469,7 @@ const doctorBusy = async (
     end: b.startsAt.getTime() + b.durationMinutes * 60_000,
   }));
 
-const overlaps = (
+export const overlaps = (
   busy: { start: number; end: number }[],
   at: Date,
   minutes: number,
@@ -486,12 +490,12 @@ const assertDoctorFree = async (
     sql`select pg_advisory_xact_lock(hashtext(${`doctor:${doctorUserId}`}))`,
   );
   if (
-    overlaps(await doctorBusy(tx, doctorUserId, exceptScheduleId), at, minutes)
+    overlaps(await officerBusy(tx, doctorUserId, exceptScheduleId), at, minutes)
   )
     throw new AppError("SLOT_UNAVAILABLE");
 };
 
-const visitTimes = (deps: MemberDeps) => {
+export const visitTimes = (deps: MemberDeps) => {
   const times: string[] = [];
   const open = (deps.calendar.openingHour ?? 8) * 60;
   for (
@@ -506,7 +510,7 @@ const visitTimes = (deps: MemberDeps) => {
 };
 
 /** Business days from tomorrow (hub local), so a member never books a slot that is already under way. */
-const bookableDays = (deps: MemberDeps, timezone: string) => {
+export const bookableDays = (deps: MemberDeps, timezone: string) => {
   const days: string[] = [];
   let day = localDate(new Date(), timezone);
   while (days.length < BOOKING_DAYS) {
@@ -516,7 +520,7 @@ const bookableDays = (deps: MemberDeps, timezone: string) => {
   return days;
 };
 
-const memberProfile = async (db: DbOrTx, userId: string) => {
+export const memberProfile = async (db: DbOrTx, userId: string) => {
   const [p] = await db
     .select()
     .from(profiles)
@@ -525,7 +529,7 @@ const memberProfile = async (db: DbOrTx, userId: string) => {
   return p;
 };
 
-const hubPlace = (hub: { name: string } | undefined) =>
+export const hubPlace = (hub: { name: string } | undefined) =>
   hub?.name.replace(" (DRAF)", "") ?? "Hub";
 
 export const screeningVisitOptions = async (
@@ -554,7 +558,7 @@ export const screeningVisitOptions = async (
     doctors.find((d) => d.userId === q.doctorUserId)?.userId ??
     (doctors.length === 1 ? doctors[0]!.userId : null);
   const busy = doctorUserId
-    ? await doctorBusy(deps.db, doctorUserId, current?.s.id)
+    ? await officerBusy(deps.db, doctorUserId, current?.s.id)
     : [];
   const times = visitTimes(deps);
   return {

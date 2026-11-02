@@ -15,6 +15,7 @@ import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
 import { InvoiceView, ProofUploadResponse } from "./invoices";
 import { MembershipView } from "./membership";
+import { ProgramView } from "./program";
 
 export const RegisterProfileRequest = z.object({
   fullName: z.string().trim().min(2).max(150),
@@ -169,6 +170,9 @@ export const ProfileView = z.object({
     .nullable(),
   passportDataComplete: z.boolean(),
   membership: MembershipView.nullable().describe("Latest membership period"),
+  program: ProgramView.nullable().describe(
+    "Order program, created when the agreements are complete",
+  ),
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 
@@ -286,3 +290,9 @@ export const DecideScreeningRequest = z
     message: "Catatan pembatasan, monitoring, atau rujukan wajib diisi",
   });
 export type DecideScreeningRequest = z.infer<typeof DecideScreeningRequest>;
+
+/** What the doctor reads while building the program; Admin Hub gets the status only. */
+export const ProgramDetailView = ProgramView.extend({
+  profile: ProfileView.omit({ program: true }),
+});
+export type ProgramDetailView = z.infer<typeof ProgramDetailView>;

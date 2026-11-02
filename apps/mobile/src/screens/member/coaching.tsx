@@ -1,0 +1,179 @@
+import type { CoachingOptions } from "@repo/contracts";
+import { useMutation } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import { useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+
+import { Button } from "@/components/button";
+import { SectionLabel } from "@/components/card";
+import { Chip } from "@/components/chip";
+import { Title, TopBar } from "@/components/header";
+import { ListRow, ListSection } from "@/components/list";
+import { Refresh, ScreenScroll } from "@/components/screen";
+import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
+import { bookCoaching, useCoachingOptions, useMemberProgramCache } from "@/hooks/use-program";
+import { ApiError } from "@/lib/api";
+import { formatDayMonth, formatScheduleShort, formatTime, parseLocalDate } from "@/lib/format";
+import { brand, colors } from "@/theme/colors";
+
+const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
+const dayMonth = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+const longDay = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" });
+
+type Week = CoachingOptions["weeks"][number];
+
+const weekStatus = (w: Week) => {
+  if (!w.session) return "Belum dipesan";
+  if (w.session.status === "SELESAI") return "Selesai";
+  return `${formatDayMonth(w.session.startsAt)}, ${formatTime(w.session.startsAt)}`;
+};
+
+export function CoachingScreen() {
+  const options = useCoachingOptions();
+  const cache = useMemberProgramCache();
+  const [date, setDate] = useState<string>();
+  const [time, setTime] = useState<string>();
+
+  const data = options.data;
+  const day = data?.days.find((d) => d.date === date) ?? data?.days[0];
+  const week = day && data?.weeks[day.week - 1];
+  const moving = week?.session?.status === "TERJADWAL";
+
+  const submit = useMutation({
+    mutationFn: () => bookCoaching({ date: day!.date, time: time! }),
+    onSuccess: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      cache();
+      setTime(undefined);
+      options.refetch();
+    },
+    onError: (error) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      if (error instanceof ApiError && (error.code === "SLOT_UNAVAILABLE" || error.code === "COACHING_WEEK_TAKEN")) {
+        setTime(undefined);
+        options.refetch();
+      }
+    },
+  });
+
+  if (options.isPending) return <LoadingState />;
+  if (options.isError) return <ErrorState error={options.error} onRetry={() => options.refetch()} />;
+
+  const o = options.data;
+  const upcoming = o.weeks.filter((w) => w.session?.status === "TERJADWAL");
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar onBack={() => router.back()} />
+      <ScreenScroll
+        testID="coaching"
+        hasTopBar
+        refreshControl={<Refresh refreshing={options.isRefetching} onRefresh={() => options.refetch()} />}>
+        <Title subtitle={`${o.durationMinutes} menit 1:1 dengan ${o.coach.name} di Hub, sekali di setiap minggu program.`}>
+          Sesi coaching
+        </Title>
+
+        {upcoming.length > 0 && (
+          <ListSection title="Sudah dipesan">
+            {upcoming.map((w) => (
+              <ListRow
+                key={w.week}
+                testID={`coaching-booked-${w.week}`}
+                label={`Minggu ${w.week}`}
+                value={formatScheduleShort(w.session!.startsAt)}
+              />
+            ))}
+          </ListSection>
+        )}
+
+        {!day ? (
+          <EmptyState
+            testID="coaching-full"
+            title="Belum ada jam kosong"
+            message={`Jadwal ${o.coach.name} untuk dua minggu ke depan sudah penuh. Coba lagi besok atau hubungi Health Coach Anda.`}
+          />
+        ) : (
+          <>
+            <SectionLabel>Hari</SectionLabel>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {o.days.map((d) => {
+                const selected = d.date === day.date;
+                const value = parseLocalDate(d.date);
+                return (
+                  <Chip
+                    key={d.date}
+                    testID={`coaching-day-${d.date}`}
+                    label={`${longDay.format(value)}, minggu ${d.week}`}
+                    selected={selected}
+                    onPress={() => {
+                      setDate(d.date);
+                      setTime(undefined);
+                    }}>
+                    <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 13, fontWeight: "600" }}>
+                      {weekday.format(value)}
+                    </Text>
+                    <Text style={{ color: selected ? brand.onPrimary : colors.label, fontSize: 17, fontWeight: "600" }}>
+                      {dayMonth.format(value)}
+                    </Text>
+                    <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 11 }}>
+                      {`Mg ${d.week}`}
+                    </Text>
+                  </Chip>
+                );
+              })}
+            </ScrollView>
+
+            <SectionLabel>Jam</SectionLabel>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {day.times.map((t) => (
+                <Chip
+                  key={t}
+                  testID={`coaching-time-${t.replace(":", "")}`}
+                  label={`Pukul ${t}`}
+                  selected={t === time}
+                  onPress={() => setTime(t)}>
+                  <Text
+                    style={{
+                      color: t === time ? brand.onPrimary : colors.label,
+                      fontSize: 17,
+                      fontWeight: "600",
+                      fontVariant: ["tabular-nums"],
+                    }}>
+                    {t}
+                  </Text>
+                </Chip>
+              ))}
+            </View>
+
+            <InlineError error={submit.error} />
+            <View style={{ gap: 10 }}>
+              <Button
+                testID="coaching-submit"
+                label={moving ? `Pindahkan sesi minggu ${day.week}` : `Pesan sesi minggu ${day.week}`}
+                disabled={!time}
+                loading={submit.isPending}
+                onPress={() => submit.mutate()}
+              />
+              <Text style={{ color: colors.secondaryLabel, fontSize: 13, textAlign: "center", lineHeight: 18 }}>
+                {time
+                  ? `${longDay.format(parseLocalDate(day.date))} pukul ${time}.${moving ? " Jadwal lama di minggu ini diganti." : ""}`
+                  : "Pilih jam dulu untuk melanjutkan. Jam yang sudah terisi tidak ditampilkan."}
+              </Text>
+            </View>
+          </>
+        )}
+
+        <ListSection title="12 minggu program">
+          {o.weeks.map((w) => (
+            <ListRow
+              key={w.week}
+              label={`Minggu ${w.week}`}
+              subtitle={`${dayMonth.format(parseLocalDate(w.startDate))}–${dayMonth.format(parseLocalDate(w.endDate))} · ${weekStatus(w)}`}
+            />
+          ))}
+        </ListSection>
+      </ScreenScroll>
+    </View>
+  );
+}

@@ -88,22 +88,3 @@ export async function rejectMember(
   revalidatePath("/verifications", "layout");
   return {};
 }
-
-export async function assignCoach(
-  membershipId: string,
-  _prev: ActionState,
-  form: FormData,
-): Promise<ActionState> {
-  const coachUserId = String(form.get("coachUserId") ?? "");
-  if (!coachUserId) return { error: "Pilih Health Coach." };
-  try {
-    await staffApi<ProfileView>(`/v1/memberships/${membershipId}/coach`, {
-      method: "PUT",
-      body: { coachUserId },
-    });
-  } catch (error) {
-    return failure(error);
-  }
-  revalidatePath("/verifications", "layout");
-  return {};
-}
