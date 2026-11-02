@@ -61,6 +61,15 @@ Extend the workspace that already owns a concern before writing new code; one me
 
 A **module** is one backend OpenAPI tag (`registration`, `verification`, `screening`, `schedules`, `invoices`, …) and keeps that name in every tier, so a feature lives in the same-named folder everywhere. Keep modules **deep**: apply the **deletion test** to every function you add, and inline anything that only forwards a call.
 
+Services (`services/member-service/src`):
+
+- `app.ts` only builds the app: `createService`, `authenticate` on `/v1/*`, then one `<module>Controller(app, deps)` per module. Controllers mount on that single app so its validation hook turns zod failures into problem+json; a sub-app would bypass it.
+- `modules/<module>/routes.ts` holds one `createRoute` per endpoint: path, tag, role guard, request and response schemas from `@repo/contracts`.
+- `modules/<module>/controller.ts` wires each route to a handler that reads `c.req.valid(...)`, calls the service and picks the status code.
+- `modules/<module>/service.ts` holds the business rules, transactions, locks and audit entries; it takes `deps` and plain values, never the Hono context.
+- `modules/<module>/schema.ts` holds the Drizzle tables and enums the module owns. Import other modules' tables directly; keep enums in the owning module so schema imports stay acyclic. `db/schema.ts` keeps shared columns, `hub_ref` and the `audit_log` re-export.
+- `shared/` holds what several modules use: views and lookups (`data.ts`), param schemas, role guards and `ctx` (`http.ts`).
+
 Mobile app (`apps/mobile/src`):
 
 - `config/http.ts` is the only HTTP seam: the axios instance, bearer token, `Idempotency-Key` on writes, one shared refresh on `401`, problem+json → `ApiError`. Options: `anonymous` for public endpoints, `accessToken` to call with a token before it is stored.

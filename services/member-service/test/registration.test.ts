@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { asc, eq } from "drizzle-orm";
-import { auditLog, profiles } from "../src/db/schema";
+import { auditLog } from "../src/db/schema";
+import { profiles } from "../src/modules/registration/schema";
 import { setupMember } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setupMember>>;

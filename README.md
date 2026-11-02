@@ -55,7 +55,7 @@ bun run test        # unit + integration (Testcontainers Postgres) + gateway end
 bun run build       # tsdown bundles in */dist
 ```
 
-New columns or tables: edit `src/db/schema.ts` → `bun run db:generate` → commit the migration and update the glossary.
+New columns or tables: edit the owning module's `src/modules/<tag>/schema.ts` → `bun run db:generate` → commit the migration and update the glossary.
 
 ## Container image
 

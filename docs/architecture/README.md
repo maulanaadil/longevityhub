@@ -137,15 +137,16 @@ apps/
   gateway/                   public BFF (Hono)
 services/
   identity-service/          each service:
-  member-service/              src/app.ts          Hono app (createService)
-  screening-service/           src/routes/         OpenAPI routes (public /v1, /internal/*)
-  membership-service/          src/domain/         pure domain logic + state machines
-  passport-service/            src/db/schema.ts    Drizzle schema
-  program-service/             src/db/migrations/  drizzle-kit SQL migrations
-  community-service/           src/events/         publishers + consumers
-  notification-service/        src/jobs/           Cloud Scheduler handlers
-  reporting-service/           Dockerfile, drizzle.config.ts, vitest.config.ts
-  task-service/
+  member-service/              src/app.ts                  createService(), auth, mounts each module
+  screening-service/           src/modules/<tag>/          one folder per OpenAPI tag:
+  membership-service/            routes.ts                   createRoute() contracts and role guards
+  passport-service/              controller.ts               handlers: request → service → response
+  program-service/               service.ts                  business rules and queries
+  community-service/             schema.ts                   Drizzle tables the module owns
+  notification-service/        src/shared/                 views, params, guards used by several modules
+  reporting-service/           src/db/schema.ts            shared columns and tables (hub_ref, audit_log)
+  task-service/                drizzle/                    drizzle-kit SQL migrations
+                               Dockerfile, drizzle.config.ts, vitest.config.ts
 packages/
   contracts/                 Zod DTOs, event schemas, enums (roles, statuses), error codes
   service-kit/               createService(), auth/JWKS + RBAC/hub guards, errors, logger, health, OpenAPI, internal client

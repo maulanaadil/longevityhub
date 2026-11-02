@@ -9,9 +9,9 @@ import {
 import { gcsDriver } from "@repo/storage";
 import { fileURLToPath } from "node:url";
 import { buildApp, createVerifier } from "./app";
-import { SERVICE } from "./services/data";
-import { expoPush, logPush } from "./services/push";
-import { syncHubs } from "./services/hubs";
+import { SERVICE } from "./shared/data";
+import { expoPush, logPush } from "./modules/notifications/push";
+import { syncHubs } from "./shared/hubs";
 import { loadMemberEnv } from "./env";
 
 const env = loadMemberEnv();
