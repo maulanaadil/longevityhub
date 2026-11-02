@@ -69,6 +69,11 @@ const consentedMember = async (opts: { passportData?: boolean } = {}) => {
     "POST",
     `/v1/screenings/${verified.body.screening.screeningId}/decision`,
     {
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
       examination: "TD 120/80",
       clinicalAssessment: "Sehat",
       healthStatus: "HIJAU",

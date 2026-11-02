@@ -59,6 +59,8 @@ export const ErrorCode = z.enum([
   "COACH_NOT_FOUND",
   "PASSPORT_NOT_FOUND",
   "SCHEDULE_NOT_FOUND",
+  "SCREENING_VISIT_EXISTS",
+  "SLOT_UNAVAILABLE",
   "MEMBERSHIP_NOT_ACTIVE",
   "OFFICER_NOT_FOUND",
 ]);
@@ -129,6 +131,8 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   COACH_NOT_FOUND: "Health Coach tidak ditemukan di Hub ini",
   PASSPORT_NOT_FOUND: "Paspor tidak ditemukan",
   SCHEDULE_NOT_FOUND: "Jadwal tidak ditemukan",
+  SCREENING_VISIT_EXISTS: "Skrining awal sudah dijadwalkan",
+  SLOT_UNAVAILABLE: "Jam ini sudah terisi. Pilih jam lain.",
   MEMBERSHIP_NOT_ACTIVE: "Member belum memiliki membership aktif",
   OFFICER_NOT_FOUND: "Petugas tidak ditemukan di Hub ini",
 };

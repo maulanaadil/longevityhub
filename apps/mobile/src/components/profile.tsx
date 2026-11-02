@@ -1,4 +1,5 @@
 import { AGREEMENT_DOCUMENTS, AgreementType, type ProfileView, type ScreeningView } from "@repo/contracts";
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
@@ -109,11 +110,13 @@ export function ScreeningCard({
   audience,
   hubName,
   onFillHealthInfo,
+  onBookVisit,
 }: {
   screening: ScreeningView;
   audience: "member" | "staff";
   hubName?: string | null;
   onFillHealthInfo?: () => void;
+  onBookVisit?: () => void;
 }) {
   if (screening.status === "SELESAI") return <ScreeningResult screening={screening} />;
   const needsHealthInfo = !screening.healthInfoSubmitted;
@@ -122,58 +125,125 @@ export function ScreeningCard({
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <StatusPill label={SCREENING_STATUS_LABEL[screening.status]} tone="primary" testID="screening-status" />
         {screening.overdue && <StatusPill label="Lewat tenggat" tone="warning" />}
-        {needsHealthInfo ? (
-          audience === "staff" && <StatusPill label="Menunggu data member" tone="neutral" />
-        ) : (
-          <StatusPill label="Informasi kesehatan terkirim" tone="success" />
-        )}
+        {audience === "staff" &&
+          (needsHealthInfo ? (
+            <StatusPill label="Menunggu data member" tone="neutral" />
+          ) : (
+            <StatusPill label="Informasi kesehatan terkirim" tone="success" />
+          ))}
       </View>
       <Text style={{ color: colors.label, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Skrining awal di Hub</Text>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-        {audience === "staff"
-          ? "Dokter Hub melakukan skrining saat member datang ke Hub."
-          : `Datang ke ${hubName ?? "Hub"} untuk diperiksa dokter. Bawa KTP asli serta daftar obat atau suplemen yang Anda konsumsi.`}
-      </Text>
-      {audience === "member" && <ScreeningVisit />}
+      {audience === "staff" ? (
+        <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+          Dokter Hub melakukan skrining saat member datang ke Hub.
+        </Text>
+      ) : (
+        <>
+          {onFillHealthInfo && (
+            <ScreeningStep
+              testID="screening-step-health-info"
+              number={1}
+              title={needsHealthInfo ? "Isi informasi kesehatan" : "Informasi kesehatan terkirim"}
+              highlighted={needsHealthInfo}>
+              <Text style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
+                {needsHealthInfo ? (
+                  <>
+                    <Text style={{ fontWeight: "700" }}>Wajib diisi sebelum skrining.</Text> Dokter memakai jawaban Anda
+                    untuk menyiapkan pemeriksaan.
+                  </>
+                ) : (
+                  "Dokter sudah bisa membaca jawaban Anda. Ubah bila ada yang berubah sebelum skrining."
+                )}
+              </Text>
+              <Button
+                testID="health-info-open"
+                label={needsHealthInfo ? "Isi informasi kesehatan" : "Ubah informasi kesehatan"}
+                variant={needsHealthInfo ? "primary" : "secondary"}
+                onPress={onFillHealthInfo}
+              />
+            </ScreeningStep>
+          )}
+          <ScreeningStep testID="screening-step-visit" number={onFillHealthInfo ? 2 : undefined} title={`Datang ke ${hubName ?? "Hub"}`}>
+            <Text style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
+              Dokter memeriksa Anda langsung. Bawa <Text style={{ fontWeight: "700" }}>KTP asli</Text> dan{" "}
+              <Text style={{ fontWeight: "700" }}>daftar obat atau suplemen</Text> yang Anda konsumsi.
+            </Text>
+            <ScreeningVisit onBook={onBookVisit} primary={!needsHealthInfo || !onFillHealthInfo} />
+          </ScreeningStep>
+        </>
+      )}
       <Row label="Tenggat" value={formatDueDate(screening.dueAt)} testID="screening-due" />
       <Text style={{ color: screening.overdue ? brand.warning : colors.secondaryLabel, fontSize: 13 }}>
         maks. 2 hari kerja sejak verifikasi
       </Text>
-      {audience === "member" && onFillHealthInfo && (
-        <>
-          {needsHealthInfo && (
-            <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-              Isi informasi kesehatan sebelum datang agar dokter dapat bersiap.
-            </Text>
-          )}
-          <Button
-            testID="health-info-open"
-            label={needsHealthInfo ? "Isi informasi kesehatan" : "Ubah informasi kesehatan"}
-            variant={needsHealthInfo ? "primary" : "secondary"}
-            onPress={onFillHealthInfo}
-          />
-        </>
-      )}
     </Card>
   );
 }
 
-function ScreeningVisit() {
-  const visit = useMySchedules().data?.find((s) => s.type === "SKRINING" && s.status === "TERJADWAL");
+function ScreeningStep({
+  number,
+  title,
+  highlighted = false,
+  testID,
+  children,
+}: {
+  number?: number;
+  title: string;
+  highlighted?: boolean;
+  testID?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      testID={testID}
+      style={{
+        gap: 10,
+        padding: highlighted ? 14 : 0,
+        borderRadius: 16,
+        borderCurve: "continuous",
+        backgroundColor: highlighted ? brand.warningTint : undefined,
+        borderLeftWidth: highlighted ? 4 : 0,
+        borderLeftColor: brand.warning,
+      }}>
+      <Text style={{ color: highlighted ? brand.warning : colors.label, fontSize: 17, fontWeight: "700" }}>
+        {number ? `${number}. ${title}` : title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function ScreeningVisit({ onBook, primary }: { onBook?: () => void; primary: boolean }) {
+  const schedules = useMySchedules();
+  const visit = schedules.data?.find((s) => s.type === "SKRINING" && s.status === "TERJADWAL");
+  if (schedules.isPending) return null;
   return visit ? (
-    <View testID="screening-visit" style={{ gap: 4 }}>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>Jadwal kedatangan</Text>
-      <Text selectable style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
-        {formatScheduleLong(visit.startsAt)}
-      </Text>
-      <Text selectable style={{ color: colors.secondaryLabel, fontSize: 15 }}>
-        {`${visit.location} · ${visit.officer.name}`}
-      </Text>
+    <View testID="screening-visit" style={{ gap: 10 }}>
+      <View style={{ gap: 4 }}>
+        <Text style={{ color: colors.secondaryLabel, fontSize: 13 }}>Jadwal kedatangan</Text>
+        <Text selectable style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
+          {formatScheduleLong(visit.startsAt)}
+        </Text>
+        <Text selectable style={{ color: colors.secondaryLabel, fontSize: 15 }}>
+          {`${visit.location} · Dokter: ${visit.officer.name}`}
+        </Text>
+      </View>
+      {onBook && <Button testID="screening-visit-change" label="Ubah jadwal" variant="secondary" onPress={onBook} />}
     </View>
   ) : (
-    <Text testID="screening-visit-pending" style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
-      Admin Hub akan menghubungi Anda untuk menentukan jadwal kedatangan.
-    </Text>
+    <View testID="screening-visit-pending" style={{ gap: 10 }}>
+      <Text style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>
+        <Text style={{ fontWeight: "700" }}>Belum ada jadwal.</Text> Pilih hari dan jam kedatangan yang pas untuk Anda.
+      </Text>
+      {onBook && (
+        <Button
+          testID="screening-visit-book"
+          label="Pilih jadwal skrining"
+          variant={primary ? "primary" : "secondary"}
+          onPress={onBook}
+        />
+      )}
+    </View>
   );
 }
 

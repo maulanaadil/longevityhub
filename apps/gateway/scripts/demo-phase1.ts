@@ -125,6 +125,11 @@ const decided = await api(
   "POST",
   `/v1/screenings/${verified.screening.screeningId}/decision`,
   {
+    anamnesis: {
+      complaintsGoals: "Ingin menurunkan tekanan darah",
+      relevantHistory: "Hipertensi sejak 2020",
+      medicationsAllergies: "Amlodipin 5 mg",
+    },
     examination: "TD 150/95 mmHg, BMI 29",
     clinicalAssessment: "Hipertensi grade 1 terkontrol obat",
     healthStatus: "KUNING",

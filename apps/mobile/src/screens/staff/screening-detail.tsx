@@ -8,11 +8,11 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { Card, Row, SectionLabel } from "@/components/card";
+import { Card, Row } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
 import { OptionRow } from "@/components/option-row";
 import { Detail, HealthInfoSummary, ProfileSummary, ScreeningResult } from "@/components/profile";
@@ -25,7 +25,7 @@ import { api } from "@/lib/api";
 import { formatDueDate } from "@/lib/format";
 import { DIRECTIVE_LABEL, HEALTH_STATUS_OPTIONS, SCREENING_STATUS_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
-import { brand, colors } from "@/theme/colors";
+import { colors, type } from "@/theme/colors";
 
 export function ScreeningDetail({ screeningId }: { screeningId: string }) {
   const detail = useScreeningDetail(screeningId);
@@ -54,22 +54,15 @@ export function ScreeningDetail({ screeningId }: { screeningId: string }) {
                 tone={screening.status === "SELESAI" ? "success" : "primary"}
                 testID="screening-status"
               />
-              {screening.overdue && screening.status === "MENUNGGU_SKRINING" && (
-                <StatusPill label="Lewat tenggat" tone="warning" />
+              {screening.status === "MENUNGGU_SKRINING" && (
+                <StatusPill
+                  label={`${screening.overdue ? "Lewat tenggat" : "Tenggat"} ${formatDueDate(screening.dueAt)}`}
+                  tone={screening.overdue ? "warning" : "neutral"}
+                  testID="screening-due"
+                />
               )}
             </View>
           </View>
-
-          {screening.status === "MENUNGGU_SKRINING" && (
-            <Card>
-              <Row label="Tenggat skrining" value={formatDueDate(screening.dueAt)} testID="screening-due" />
-              <Text style={{ color: screening.overdue ? brand.warning : colors.secondaryLabel, fontSize: 13 }}>
-                maks. 2 hari kerja sejak verifikasi
-              </Text>
-            </Card>
-          )}
-
-          <ProfileSummary profile={screening.profile} title="Data member" />
 
           {screening.healthInfo ? (
             <HealthInfoSummary screening={screening} />
@@ -81,10 +74,19 @@ export function ScreeningDetail({ screeningId }: { screeningId: string }) {
             </Card>
           )}
 
+          <ProfileSummary profile={screening.profile} title="Data member" />
+
           {screening.status === "SELESAI" ? (
             <>
               <ScreeningResult screening={screening} />
-              <Card title="Ringkasan pemeriksaan">
+              <Card title="Ringkasan anamnesis dan pemeriksaan">
+                {screening.anamnesis && (
+                  <>
+                    <Detail label="Keluhan / tujuan" value={screening.anamnesis.complaintsGoals} />
+                    <Detail label="Riwayat relevan" value={screening.anamnesis.relevantHistory || "–"} />
+                    <Detail label="Obat / suplemen / alergi" value={screening.anamnesis.medicationsAllergies || "–"} />
+                  </>
+                )}
                 {screening.examination && <Detail label="Pemeriksaan & hasil" value={screening.examination} />}
                 {screening.clinicalAssessment && (
                   <Detail label="Pertimbangan klinis" value={screening.clinicalAssessment} />
@@ -108,6 +110,9 @@ export function ScreeningDetail({ screeningId }: { screeningId: string }) {
 }
 
 function ResultForm({ screeningId }: { screeningId: string }) {
+  const [complaintsGoals, setComplaintsGoals] = useState("");
+  const [relevantHistory, setRelevantHistory] = useState("");
+  const [medicationsAllergies, setMedicationsAllergies] = useState("");
   const [examination, setExamination] = useState("");
   const [clinicalAssessment, setClinicalAssessment] = useState("");
   const [healthStatus, setHealthStatus] = useState<HealthStatus | null>(null);
@@ -128,6 +133,11 @@ function ResultForm({ screeningId }: { screeningId: string }) {
   const decide = useMutation({
     mutationFn: () => {
       const body: DecideScreeningRequest = {
+        anamnesis: {
+          complaintsGoals: complaintsGoals.trim(),
+          relevantHistory: relevantHistory.trim(),
+          medicationsAllergies: medicationsAllergies.trim(),
+        },
         examination: examination.trim(),
         clinicalAssessment: clinicalAssessment.trim(),
         healthStatus: healthStatus!,
@@ -145,6 +155,7 @@ function ResultForm({ screeningId }: { screeningId: string }) {
   });
 
   const ready =
+    complaintsGoals.trim().length >= 3 &&
     examination.trim().length >= 3 &&
     clinicalAssessment.trim().length >= 3 &&
     healthStatus !== null &&
@@ -152,30 +163,78 @@ function ResultForm({ screeningId }: { screeningId: string }) {
     (!notesRequired || directiveNotes.trim().length > 0);
 
   return (
-    <View style={{ gap: 20 }} testID="screening-form">
-      <SectionLabel>Form hasil skrining</SectionLabel>
+    <View style={{ gap: 28, marginTop: 8 }} testID="screening-form">
+      <View style={{ gap: 4 }}>
+        <Text accessibilityRole="header" style={type.headline}>
+          Form hasil skrining
+        </Text>
+        <Text style={type.subhead}>Isi saat member diperiksa di Hub. Bertanda opsional boleh dikosongkan.</Text>
+      </View>
       <TextField
-        testID="screening-examination"
-        label="Pemeriksaan & hasil"
-        placeholder="Contoh: TD 130/85 mmHg, BMI 27"
-        multiline
-        maxLength={4000}
-        value={examination}
-        onChangeText={setExamination}
-      />
-      <TextField
-        testID="screening-assessment"
-        label="Pertimbangan klinis"
-        placeholder="Ringkasan anamnesis dan penilaian keamanan keikutsertaan"
-        hint="Jangan memberi diagnosis administratif."
-        multiline
-        maxLength={4000}
-        value={clinicalAssessment}
-        onChangeText={setClinicalAssessment}
+        testID="screening-location"
+        label="Lokasi (opsional)"
+        placeholder="Contoh: Hub Jakarta Selatan"
+        maxLength={200}
+        value={location}
+        onChangeText={setLocation}
       />
 
-      <SectionLabel>Status hasil skrining</SectionLabel>
-      <View style={{ gap: 12 }}>
+      <FormSection title="2. Anamnesis">
+        <TextField
+          testID="screening-complaints"
+          label="Keluhan / tujuan"
+          placeholder="Keluhan utama dan tujuan member mengikuti program"
+          multiline
+          maxLength={2000}
+          value={complaintsGoals}
+          onChangeText={setComplaintsGoals}
+        />
+        <TextField
+          testID="screening-history"
+          label="Riwayat relevan (opsional)"
+          placeholder="Penyakit, operasi, rawat inap, gaya hidup"
+          multiline
+          maxLength={2000}
+          value={relevantHistory}
+          onChangeText={setRelevantHistory}
+        />
+        <TextField
+          testID="screening-medications"
+          label="Obat / suplemen / alergi (opsional)"
+          placeholder="Nama obat/suplemen dan dosis, serta alergi"
+          multiline
+          maxLength={2000}
+          value={medicationsAllergies}
+          onChangeText={setMedicationsAllergies}
+        />
+      </FormSection>
+
+      <FormSection title="3. Pemeriksaan">
+        <TextField
+          testID="screening-examination"
+          label="Pemeriksaan & hasil"
+          placeholder="Contoh: TD 130/85 mmHg, BMI 27"
+          multiline
+          maxLength={4000}
+          value={examination}
+          onChangeText={setExamination}
+        />
+      </FormSection>
+
+      <FormSection title="4. Penilaian">
+        <TextField
+          testID="screening-assessment"
+          label="Pertimbangan klinis"
+          placeholder="Penilaian keamanan keikutsertaan dalam program"
+          hint="Jangan memberi diagnosis administratif."
+          multiline
+          maxLength={4000}
+          value={clinicalAssessment}
+          onChangeText={setClinicalAssessment}
+        />
+      </FormSection>
+
+      <FormSection title="5. Penetapan status">
         {HEALTH_STATUS_OPTIONS.map((o) => (
           <OptionRow
             key={o.value}
@@ -186,23 +245,20 @@ function ResultForm({ screeningId }: { screeningId: string }) {
             onPress={() => chooseStatus(o.value)}
           />
         ))}
-      </View>
+      </FormSection>
 
       {directives.length > 1 && (
-        <>
-          <SectionLabel>Arahan</SectionLabel>
-          <View style={{ gap: 12 }}>
-            {directives.map((d) => (
-              <OptionRow
-                key={d}
-                testID={`directive-${d}`}
-                label={DIRECTIVE_LABEL[d]}
-                selected={directive === d}
-                onPress={() => setDirective(d)}
-              />
-            ))}
-          </View>
-        </>
+        <FormSection title="Arahan">
+          {directives.map((d) => (
+            <OptionRow
+              key={d}
+              testID={`directive-${d}`}
+              label={DIRECTIVE_LABEL[d]}
+              selected={directive === d}
+              onPress={() => setDirective(d)}
+            />
+          ))}
+        </FormSection>
       )}
       {directives.length === 1 && directive && <Row label="Arahan" value={DIRECTIVE_LABEL[directive]} />}
 
@@ -217,14 +273,6 @@ function ResultForm({ screeningId }: { screeningId: string }) {
           onChangeText={setDirectiveNotes}
         />
       )}
-      <TextField
-        testID="screening-location"
-        label="Lokasi (opsional)"
-        placeholder="Contoh: Hub Jakarta Selatan"
-        maxLength={200}
-        value={location}
-        onChangeText={setLocation}
-      />
       <InlineError error={decide.error} />
       <Button
         testID="screening-submit"
@@ -233,6 +281,17 @@ function ResultForm({ screeningId }: { screeningId: string }) {
         disabled={!ready}
         onPress={() => decide.mutate()}
       />
+    </View>
+  );
+}
+
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <Text accessibilityRole="header" style={type.section}>
+        {title}
+      </Text>
+      {children}
     </View>
   );
 }

@@ -139,12 +139,38 @@ export const activateMembership = async (
 
 type IdentityStaff = { userId: string; name: string; email: string | null };
 
-export const coachesOfHub = async (deps: MemberDeps, hubId: string) => {
+const staffOfHub = async (
+  deps: MemberDeps,
+  role: "HEALTH_COACH" | "DOKTER",
+  hubId: string,
+) => {
   if (!deps.identity) return [];
   const { items } = await deps.identity.client<{ items: IdentityStaff[] }>(
-    `${deps.identity.baseUrl}/internal/staff?role=HEALTH_COACH&hubId=${hubId}`,
+    `${deps.identity.baseUrl}/internal/staff?role=${role}&hubId=${hubId}`,
   );
   return items;
+};
+
+export const coachesOfHub = (deps: MemberDeps, hubId: string) =>
+  staffOfHub(deps, "HEALTH_COACH", hubId);
+
+export const doctorsOfHub = (deps: MemberDeps, hubId: string) =>
+  staffOfHub(deps, "DOKTER", hubId);
+
+export const listDoctors = async (
+  deps: MemberDeps,
+  actor: Principal,
+  hubId: string,
+): Promise<{ items: CoachView[] }> => {
+  assertSameHub(actor, hubId, "REGISTRATION_NOT_FOUND");
+  const items = await doctorsOfHub(deps, hubId);
+  return {
+    items: items.map((d) => ({
+      userId: d.userId,
+      name: d.name,
+      email: d.email,
+    })),
+  };
 };
 
 export const listCoaches = async (

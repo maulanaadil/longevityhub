@@ -50,7 +50,7 @@ apps/mobile/src/app/
 
 **Onboarding** (Ro-style, one question per screen): nama lengkap → tanggal lahir → jenis kelamin → hub → nomor HP (+ email opsional) → kata sandi. The last step calls `POST /v1/auth/sign-up`, then `POST /v1/me/registration`. If a signed-in member has no registration yet (`404 REGISTRATION_NOT_FOUND`), Beranda shows the first four steps again (`complete-profile` mode).
 
-**Journey on Beranda**: foto KTP & video perkenalan → verifikasi Admin Hub (checks the KTP) → skrining awal di Hub (the member sees the `SKRINING` visit set by Admin Hub and fills the health info before coming) → ketentuan & persetujuan → data diri → paket & pembayaran.
+**Journey on Beranda**: foto KTP & video perkenalan → verifikasi Admin Hub (checks the KTP) → skrining awal di Hub (the member fills the health info, then picks or moves the `SKRINING` visit (Admin Hub can also book it); the doctor takes the anamnesis at the Hub) → ketentuan & persetujuan → data diri → paket & pembayaran.
 
 ### Tabs per role
 

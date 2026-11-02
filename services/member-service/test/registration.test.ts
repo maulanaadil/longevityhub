@@ -390,6 +390,11 @@ describe("first screening (SOP Skrining)", () => {
     redFlags: [],
   };
   const kuning = {
+    anamnesis: {
+      complaintsGoals: "Ingin menurunkan tekanan darah",
+      relevantHistory: "Hipertensi sejak 2020",
+      medicationsAllergies: "Amlodipin 5 mg; alergi udang",
+    },
     examination: "TD 150/95 mmHg, BMI 29",
     clinicalAssessment: "Hipertensi grade 1 terkontrol obat",
     healthStatus: "KUNING",
@@ -434,6 +439,7 @@ describe("first screening (SOP Skrining)", () => {
       healthStatus: "KUNING",
       directive: "LANJUT_DENGAN_MONITORING",
       eligibility: "LAYAK_BERSYARAT",
+      anamnesis: kuning.anamnesis,
       doctorId: doctor.userId,
       profile: { profileId: m.profileId },
     });
@@ -450,6 +456,37 @@ describe("first screening (SOP Skrining)", () => {
       token: m.token,
     });
     expect(mine.body.screening.eligibility).toBe("LAYAK_BERSYARAT");
+  });
+
+  it("doctor types the Lampiran 1 anamnesis; riwayat and obat may stay blank", async () => {
+    const m = await verifiedMember();
+    await submitHealthInfo(m.token);
+    const doctor = await t.staff("DOKTER", [t.hubA]);
+
+    const noComplaint = await decide(doctor.token, m.screeningId, {
+      ...kuning,
+      anamnesis: { ...kuning.anamnesis, complaintsGoals: "" },
+    });
+    expect(noComplaint.status).toBe(400);
+
+    const res = await decide(doctor.token, m.screeningId, {
+      ...kuning,
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      status: "SELESAI",
+      healthInfo: { medicalHistory: "Hipertensi sejak 2020" },
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
+    });
   });
 
   it("validates the result form: arahan must match the status, Merah needs notes", async () => {
@@ -522,6 +559,7 @@ describe("first screening (SOP Skrining)", () => {
       expect(view.body.screening).toMatchObject({
         healthInfoSubmitted: true,
         healthInfo: null,
+        anamnesis: null,
         examination: null,
         clinicalAssessment: null,
         directiveNotes: null,

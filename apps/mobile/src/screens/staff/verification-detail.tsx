@@ -322,11 +322,11 @@ function SchedulesCard({
       ) : items ? (
         <Text testID="schedules-empty" style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
           {type === "SKRINING"
-            ? "Belum ada jadwal kedatangan. Atur jadwal skrining di Hub bersama dokter."
+            ? "Belum ada jadwal kedatangan. Member bisa memilihnya di aplikasi, atau Anda atur bersama dokter."
             : "Belum ada jadwal mendatang. Baseline maks. 3 hari kerja setelah membership aktif."}
         </Text>
       ) : null}
-      {canSchedule && (
+      {canSchedule && !(type === "SKRINING" && items?.length) && (
         <Button
           testID="schedule-create"
           label={type === "SKRINING" ? "Jadwalkan skrining di Hub" : "Buat jadwal"}

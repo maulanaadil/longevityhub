@@ -97,6 +97,14 @@ export const HealthInfoView = HealthInfoRequest.extend({
   submittedAt: z.string(),
 });
 
+/** Ringkasan anamnesis on Form Hasil Skrining (SOP Skrining Lampiran 1), typed by the doctor at the Hub. */
+export const ScreeningAnamnesis = z.object({
+  complaintsGoals: z.string().trim().min(3).max(2000),
+  relevantHistory: z.string().trim().max(2000),
+  medicationsAllergies: z.string().trim().max(2000),
+});
+export type ScreeningAnamnesis = z.infer<typeof ScreeningAnamnesis>;
+
 export const ScreeningView = z.object({
   screeningId: z.uuid(),
   status: ScreeningStatus,
@@ -104,6 +112,7 @@ export const ScreeningView = z.object({
   overdue: z.boolean(),
   healthInfoSubmitted: z.boolean(),
   healthInfo: HealthInfoView.nullable(),
+  anamnesis: ScreeningAnamnesis.nullable(),
   examination: z.string().nullable(),
   clinicalAssessment: z.string().nullable(),
   healthStatus: HealthStatus.nullable(),
@@ -200,9 +209,34 @@ export const RejectRequest = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 
+export const ScreeningQueueFilter = z.enum([
+  "SEMUA",
+  "HARI_INI",
+  "BELUM_DIJADWALKAN",
+  "LEWAT_TENGGAT",
+]);
+export type ScreeningQueueFilter = z.infer<typeof ScreeningQueueFilter>;
+
+export const ScreeningQueueSort = z.enum(["TERBARU", "TERLAMA"]);
+export type ScreeningQueueSort = z.infer<typeof ScreeningQueueSort>;
+
 export const ScreeningQueueQuery = PaginationQuery.extend({
   status: ScreeningStatus.default("MENUNGGU_SKRINING"),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe("Part of the name or Member ID, case-insensitive"),
+  filter: ScreeningQueueFilter.default("SEMUA").describe(
+    "MENUNGGU_SKRINING only: visit today (hub time, earliest first), no visit yet, or past tenggat",
+  ),
+  healthStatus: HealthStatus.optional().describe("SELESAI only"),
+  sort: ScreeningQueueSort.optional().describe(
+    "By verification time (MENUNGGU_SKRINING) or decision time (SELESAI). Default: earliest tenggat, or latest decision. Ignored for HARI_INI",
+  ),
 });
+export type ScreeningQueueQuery = z.infer<typeof ScreeningQueueQuery>;
 
 export const ScreeningQueueItem = z.object({
   screeningId: z.uuid(),
@@ -216,6 +250,13 @@ export const ScreeningQueueItem = z.object({
   overdue: z.boolean(),
   healthInfoSubmitted: z.boolean(),
   healthStatus: HealthStatus.nullable(),
+  visit: z
+    .object({
+      startsAt: z.string(),
+      officer: z.object({ userId: z.uuid(), name: z.string() }),
+    })
+    .nullable()
+    .describe("The open SKRINING visit at the hub, if booked"),
 });
 export type ScreeningQueueItem = z.infer<typeof ScreeningQueueItem>;
 export const ScreeningQueueResponse = paginated(ScreeningQueueItem);
@@ -228,6 +269,7 @@ export type ScreeningDetailView = z.infer<typeof ScreeningDetailView>;
 /** Form Hasil Skrining (SOP Skrining Lampiran 1). Kuning/Merah always need a written directive. */
 export const DecideScreeningRequest = z
   .object({
+    anamnesis: ScreeningAnamnesis,
     examination: z.string().trim().min(3).max(4000),
     clinicalAssessment: z.string().trim().min(3).max(4000),
     healthStatus: HealthStatus,

@@ -1,13 +1,29 @@
-import { and, asc, desc, eq, gte, inArray, lt, notExists } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  ne,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import type {
+  BookScreeningVisitRequest,
   PendingBaselineItem,
   ScheduleStatus,
   ScheduleView,
+  ScreeningVisitOptions,
   UpdateScheduleRequest,
 } from "@repo/contracts";
 import {
   addBusinessDays,
   AppError,
+  atLocalTime,
+  isBusinessDate,
+  nextLocalDate,
   hubScope,
   localDate,
   withTransaction,
@@ -33,7 +49,7 @@ import {
   staffName,
   type MemberDeps,
 } from "./data";
-import { coachesOfHub } from "./membership";
+import { coachesOfHub, doctorsOfHub } from "./membership";
 
 type ScheduleRow = typeof schedules.$inferSelect;
 type Joined = {
@@ -135,7 +151,18 @@ export const createSchedule = async (
       : await requireMembership(deps.db, p);
 
   let officer = { userId: actor.userId, name: "" };
-  if (input.officerUserId && input.officerUserId !== actor.userId) {
+  if (input.type === "SKRINING") {
+    // SOP Skrining §3: the first screening is done by the appointed Hub doctor.
+    if (!input.officerUserId)
+      throw new AppError("VALIDATION_FAILED", {
+        detail: "Pilih dokter yang melakukan skrining awal.",
+      });
+    const doctor = (await doctorsOfHub(deps, p.hubId)).find(
+      (d) => d.userId === input.officerUserId,
+    );
+    if (!doctor) throw new AppError("OFFICER_NOT_FOUND");
+    officer = { userId: doctor.userId, name: doctor.name };
+  } else if (input.officerUserId && input.officerUserId !== actor.userId) {
     const coach = (await coachesOfHub(deps, p.hubId)).find(
       (c) => c.userId === input.officerUserId,
     );
@@ -146,6 +173,17 @@ export const createSchedule = async (
   }
 
   return withTransaction(deps.db, async (tx) => {
+    if (input.type === "SKRINING") {
+      await lockOpenScreening(tx, p.id);
+      if (await currentVisit(tx, p.id))
+        throw new AppError("SCREENING_VISIT_EXISTS");
+      await assertDoctorFree(
+        tx,
+        officer.userId,
+        new Date(input.startsAt),
+        input.durationMinutes,
+      );
+    }
     const [row] = await tx
       .insert(schedules)
       .values({
@@ -190,6 +228,16 @@ export const updateSchedule = async (
   input: UpdateScheduleRequest,
 ) =>
   withTransaction(deps.db, async (tx) => {
+    const moves = !input.status && !!(input.startsAt || input.durationMinutes);
+    const [visit] = await tx
+      .select({ officerUserId: schedules.officerUserId })
+      .from(schedules)
+      .where(and(eq(schedules.id, scheduleId), eq(schedules.type, "SKRINING")));
+    // Doctor lock before the row lock, the same order as a member booking.
+    if (moves && visit)
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtext(${`doctor:${visit.officerUserId}`}))`,
+      );
     const [current] = await joined(tx)
       .where(eq(schedules.id, scheduleId))
       .for("update", { of: schedules });
@@ -199,6 +247,14 @@ export const updateSchedule = async (
       throw new AppError("INVALID_STATUS_TRANSITION", {
         extra: { status: current.s.status },
       });
+    if (moves && visit)
+      await assertDoctorFree(
+        tx,
+        current.s.officerUserId,
+        input.startsAt ? new Date(input.startsAt) : current.s.startsAt,
+        input.durationMinutes ?? current.s.durationMinutes,
+        scheduleId,
+      );
     const [row] = await tx
       .update(schedules)
       .set({
@@ -355,4 +411,270 @@ export const mySchedules = async (deps: MemberDeps, userId: string) => {
       toView({ ...row, motivationNote: null }),
     ),
   };
+};
+
+const VISIT_MINUTES = 60;
+const BOOKING_DAYS = 14;
+
+/** Serialises bookings of one member's skrining: the screening row is locked before the visit is read or written. */
+const lockOpenScreening = async (tx: DbOrTx, profileId: string) => {
+  const [s] = await tx
+    .select()
+    .from(screenings)
+    .where(eq(screenings.profileId, profileId))
+    .for("update");
+  if (s?.status !== "MENUNGGU_SKRINING")
+    throw new AppError("INVALID_STATUS_TRANSITION", {
+      extra: { screening: s?.status ?? null },
+    });
+  return s;
+};
+
+const currentVisit = async (db: DbOrTx, profileId: string) => {
+  const [row] = await joined(db).where(
+    and(
+      eq(schedules.profileId, profileId),
+      eq(schedules.type, "SKRINING"),
+      eq(schedules.status, "TERJADWAL"),
+    ),
+  );
+  return row;
+};
+
+const doctorBusy = async (
+  db: DbOrTx,
+  doctorUserId: string,
+  exceptScheduleId?: string,
+) =>
+  (
+    await db
+      .select({
+        startsAt: schedules.startsAt,
+        durationMinutes: schedules.durationMinutes,
+      })
+      .from(schedules)
+      .where(
+        and(
+          eq(schedules.officerUserId, doctorUserId),
+          eq(schedules.status, "TERJADWAL"),
+          exceptScheduleId ? ne(schedules.id, exceptScheduleId) : undefined,
+        ),
+      )
+  ).map((b) => ({
+    start: b.startsAt.getTime(),
+    end: b.startsAt.getTime() + b.durationMinutes * 60_000,
+  }));
+
+const overlaps = (
+  busy: { start: number; end: number }[],
+  at: Date,
+  minutes: number,
+) =>
+  busy.some(
+    (b) => at.getTime() < b.end && at.getTime() + minutes * 60_000 > b.start,
+  );
+
+/** A doctor sees one member at a time; the advisory lock makes two bookings of the same doctor take turns. */
+const assertDoctorFree = async (
+  tx: DbOrTx,
+  doctorUserId: string,
+  at: Date,
+  minutes: number,
+  exceptScheduleId?: string,
+) => {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`doctor:${doctorUserId}`}))`,
+  );
+  if (
+    overlaps(await doctorBusy(tx, doctorUserId, exceptScheduleId), at, minutes)
+  )
+    throw new AppError("SLOT_UNAVAILABLE");
+};
+
+const visitTimes = (deps: MemberDeps) => {
+  const times: string[] = [];
+  const open = (deps.calendar.openingHour ?? 8) * 60;
+  for (
+    let m = open;
+    m + VISIT_MINUTES <= deps.calendar.closingHour * 60;
+    m += 30
+  )
+    times.push(
+      `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`,
+    );
+  return times;
+};
+
+/** Business days from tomorrow (hub local), so a member never books a slot that is already under way. */
+const bookableDays = (deps: MemberDeps, timezone: string) => {
+  const days: string[] = [];
+  let day = localDate(new Date(), timezone);
+  while (days.length < BOOKING_DAYS) {
+    day = nextLocalDate(day);
+    if (isBusinessDate(day, deps.calendar)) days.push(day);
+  }
+  return days;
+};
+
+const memberProfile = async (db: DbOrTx, userId: string) => {
+  const [p] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  if (!p) throw new AppError("REGISTRATION_NOT_FOUND");
+  return p;
+};
+
+const hubPlace = (hub: { name: string } | undefined) =>
+  hub?.name.replace(" (DRAF)", "") ?? "Hub";
+
+export const screeningVisitOptions = async (
+  deps: MemberDeps,
+  userId: string,
+  q: { doctorUserId?: string },
+): Promise<ScreeningVisitOptions> => {
+  const p = await memberProfile(deps.db, userId);
+  const [screening] = await deps.db
+    .select()
+    .from(screenings)
+    .where(eq(screenings.profileId, p.id));
+  if (screening?.status !== "MENUNGGU_SKRINING")
+    throw new AppError("INVALID_STATUS_TRANSITION", {
+      extra: { screening: screening?.status ?? null },
+    });
+  const hub = await getHub(deps.db, p.hubId);
+  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const doctors = (await doctorsOfHub(deps, p.hubId)).map((d) => ({
+    userId: d.userId,
+    name: d.name,
+  }));
+  const current = await currentVisit(deps.db, p.id);
+  const doctorUserId =
+    current?.s.officerUserId ??
+    doctors.find((d) => d.userId === q.doctorUserId)?.userId ??
+    (doctors.length === 1 ? doctors[0]!.userId : null);
+  const busy = doctorUserId
+    ? await doctorBusy(deps.db, doctorUserId, current?.s.id)
+    : [];
+  const times = visitTimes(deps);
+  return {
+    doctors,
+    doctorUserId,
+    location: current?.s.location ?? hubPlace(hub),
+    timezone,
+    dueAt: screening.dueAt.toISOString(),
+    current: current ? toView({ ...current, motivationNote: null }) : null,
+    days: bookableDays(deps, timezone)
+      .map((date) => ({
+        date,
+        times: times.filter(
+          (time) =>
+            !overlaps(busy, atLocalTime(date, time, timezone), VISIT_MINUTES),
+        ),
+      }))
+      .filter((d) => d.times.length > 0),
+  };
+};
+
+/** Books the member's skrining visit, or moves the one already booked (by the member or Admin Hub) keeping its doctor. */
+export const bookScreeningVisit = async (
+  deps: MemberDeps,
+  ctx: ActionContext,
+  userId: string,
+  input: BookScreeningVisitRequest,
+) => {
+  const p = await memberProfile(deps.db, userId);
+  const hub = await getHub(deps.db, p.hubId);
+  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  if (!bookableDays(deps, timezone).includes(input.date))
+    throw new AppError("VALIDATION_FAILED", {
+      detail: "Pilih hari kerja dalam dua minggu ke depan, mulai besok.",
+    });
+  const times = visitTimes(deps);
+  if (!times.includes(input.time))
+    throw new AppError("VALIDATION_FAILED", {
+      detail: `Pilih jam antara ${times[0]} dan ${times.at(-1)}.`,
+    });
+  const doctors = await doctorsOfHub(deps, p.hubId);
+  const startsAt = atLocalTime(input.date, input.time, timezone);
+
+  return withTransaction(deps.db, async (tx) => {
+    await lockOpenScreening(tx, p.id);
+    const current = await currentVisit(tx, p.id);
+    const doctor = current
+      ? { userId: current.s.officerUserId, name: current.s.officerName }
+      : input.doctorUserId
+        ? doctors.find((d) => d.userId === input.doctorUserId)
+        : doctors.length === 1
+          ? doctors[0]
+          : undefined;
+    if (!doctor)
+      throw doctors.length && input.doctorUserId
+        ? new AppError("OFFICER_NOT_FOUND")
+        : new AppError("VALIDATION_FAILED", {
+            detail: doctors.length
+              ? "Pilih dokter untuk skrining awal."
+              : "Belum ada dokter di Hub ini. Hubungi Admin Hub.",
+          });
+    await assertDoctorFree(
+      tx,
+      doctor.userId,
+      startsAt,
+      VISIT_MINUTES,
+      current?.s.id,
+    );
+
+    if (current) {
+      const [row] = await tx
+        .update(schedules)
+        .set({ startsAt })
+        .where(
+          and(
+            eq(schedules.id, current.s.id),
+            eq(schedules.status, "TERJADWAL"),
+          ),
+        )
+        .returning();
+      if (!row) throw new AppError("INVALID_STATUS_TRANSITION");
+      await recordAudit(tx, ctx, {
+        action: "schedule.rescheduled_by_member",
+        entity: "jadwal_member",
+        entityId: current.s.id,
+        hubId: p.hubId,
+        before: { startsAt: current.s.startsAt.toISOString() },
+        after: { startsAt: startsAt.toISOString() },
+      });
+      return toView({ ...current, s: row, motivationNote: null });
+    }
+
+    const [row] = await tx
+      .insert(schedules)
+      .values({
+        profileId: p.id,
+        hubId: p.hubId,
+        membershipId: null,
+        type: "SKRINING",
+        startsAt,
+        durationMinutes: VISIT_MINUTES,
+        location: hubPlace(hub),
+        officerUserId: doctor.userId,
+        officerName: doctor.name,
+        notes: null,
+        createdBy: userId,
+      })
+      .returning();
+    await recordAudit(tx, ctx, {
+      action: "schedule.booked_by_member",
+      entity: "jadwal_member",
+      entityId: row!.id,
+      hubId: p.hubId,
+      after: { type: "SKRINING", startsAt: startsAt.toISOString() },
+    });
+    return toView({
+      s: row!,
+      fullName: p.fullName,
+      memberNumber: p.memberNumber,
+      motivationNote: null,
+    });
+  });
 };

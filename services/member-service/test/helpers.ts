@@ -28,6 +28,7 @@ export const setupMember = async () => {
     name: string;
     email: string;
     hubId: string;
+    role?: "HEALTH_COACH" | "DOKTER";
   }[] = [];
   const identity = {
     baseUrl: "http://identity",
@@ -35,7 +36,11 @@ export const setupMember = async () => {
       const u = new URL(url);
       if (u.pathname === "/internal/staff")
         return {
-          items: coaches.filter((c) => c.hubId === u.searchParams.get("hubId")),
+          items: coaches.filter(
+            (c) =>
+              c.hubId === u.searchParams.get("hubId") &&
+              (c.role ?? "HEALTH_COACH") === u.searchParams.get("role"),
+          ),
         } as T;
       if (u.pathname === "/internal/hubs") return { items: [] } as T;
       const userId = u.pathname.split("/").at(-1) ?? "";

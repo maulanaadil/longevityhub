@@ -180,7 +180,7 @@ export const registrationDocuments = pgTable(
   (t) => [index("dokumen_pendaftaran_profil_idx").on(t.profileId, t.type)],
 );
 
-/** First screening, opened when the member is verified (SLA ≤ 2 hari kerja): member health info + Form Hasil Skrining. */
+/** First screening, opened when the member is verified (SLA ≤ 2 hari kerja): member health info + Form Hasil Skrining by the doctor. */
 export const screenings = pgTable(
   "skrining_awal",
   {
@@ -199,6 +199,9 @@ export const screenings = pgTable(
     activityLimitations: text("keterbatasan_aktivitas"),
     redFlags: text("tanda_bahaya").array().$type<RedFlag[]>(),
     healthInfoSubmittedAt: tstz("diisi_member_pada"),
+    anamnesisComplaintsGoals: text("anamnesis_keluhan_tujuan"),
+    anamnesisRelevantHistory: text("anamnesis_riwayat_relevan"),
+    anamnesisMedicationsAllergies: text("anamnesis_obat_suplemen_alergi"),
     examination: text("pemeriksaan_hasil"),
     clinicalAssessment: text("pertimbangan_klinis"),
     healthStatus: healthStatusEnum("status_kesehatan"),

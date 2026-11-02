@@ -108,6 +108,13 @@ export const screeningView = (s: ScreeningRow): ScreeningView => ({
         submittedAt: s.healthInfoSubmittedAt.toISOString(),
       }
     : null,
+  anamnesis: s.anamnesisComplaintsGoals
+    ? {
+        complaintsGoals: s.anamnesisComplaintsGoals,
+        relevantHistory: s.anamnesisRelevantHistory ?? "",
+        medicationsAllergies: s.anamnesisMedicationsAllergies ?? "",
+      }
+    : null,
   examination: s.examination,
   clinicalAssessment: s.clinicalAssessment,
   healthStatus: s.healthStatus,
@@ -357,6 +364,7 @@ export const withoutClinicalNotes = (view: ProfileView): ProfileView =>
         screening: {
           ...view.screening,
           healthInfo: null,
+          anamnesis: null,
           examination: null,
           clinicalAssessment: null,
           directiveNotes: null,

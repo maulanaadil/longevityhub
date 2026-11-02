@@ -62,6 +62,11 @@ const readyMember = async (opts: { agreements?: boolean } = {}) => {
     "POST",
     `/v1/screenings/${verified.body.screening.screeningId}/decision`,
     {
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
       examination: "TD 130/85",
       clinicalAssessment: "Pantau tekanan darah",
       healthStatus: "KUNING",

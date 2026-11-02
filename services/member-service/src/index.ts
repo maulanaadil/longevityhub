@@ -34,6 +34,7 @@ const deps = {
   calendar: {
     holidays: parseHolidays(env.HOLIDAYS),
     closingHour: env.BUSINESS_CLOSING_HOUR,
+    openingHour: env.BUSINESS_OPENING_HOUR,
   },
   screeningSlaDays: env.SCREENING_SLA_BUSINESS_DAYS,
   paymentVerificationSlaDays: env.PAYMENT_VERIFICATION_SLA_BUSINESS_DAYS,

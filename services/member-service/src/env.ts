@@ -27,6 +27,7 @@ export const MemberEnv = BaseEnv.extend({
   /** Baseline must be scheduled within N business days of activation (SOP Registrasi langkah 11: ≤ 3 hari kerja). */
   BASELINE_SLA_BUSINESS_DAYS: z.coerce.number().int().default(3),
   BUSINESS_CLOSING_HOUR: z.coerce.number().int().min(0).max(23).default(17),
+  BUSINESS_OPENING_HOUR: z.coerce.number().int().min(0).max(23).default(8),
   /** National holidays `YYYY-MM-DD`, comma-separated (P1-D09). */
   HOLIDAYS: z.string().optional(),
 });

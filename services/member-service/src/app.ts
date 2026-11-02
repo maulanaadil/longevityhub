@@ -6,6 +6,9 @@ import {
   CompleteOnboardingRequest,
   CreateScheduleRequest,
   MyScheduleResponse,
+  BookScreeningVisitRequest,
+  ScreeningVisitOptions,
+  ScreeningVisitOptionsQuery,
   PendingBaselineResponse,
   ScheduleListQuery,
   ScheduleListResponse,
@@ -763,6 +766,28 @@ export const buildApp = (deps: MemberAppDeps) => {
 
   app.openapi(
     createRoute({
+      method: "get",
+      path: "/v1/doctors",
+      tags: ["membership"],
+      security: bearerSecurity,
+      middleware: [hubAdmins],
+      summary: "Doctors of a hub, to run the first screening at the Hub",
+      request: { query: z.object({ hubId: z.uuid() }) },
+      responses: { 200: jsonContent(CoachListResponse), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await membership.listDoctors(
+          deps,
+          getPrincipal(c),
+          c.req.valid("query").hubId,
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
       method: "put",
       path: "/v1/memberships/{membershipId}/coach",
       tags: ["membership"],
@@ -903,6 +928,55 @@ export const buildApp = (deps: MemberAppDeps) => {
     }),
     async (c) =>
       c.json(await scheduling.mySchedules(deps, getPrincipal(c).userId), 200),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/v1/me/screening/visit-options",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary: "Days, free times and doctors for the member's skrining visit",
+      request: { query: ScreeningVisitOptionsQuery },
+      responses: {
+        200: jsonContent(ScreeningVisitOptions),
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json(
+        await scheduling.screeningVisitOptions(
+          deps,
+          getPrincipal(c).userId,
+          c.req.valid("query"),
+        ),
+        200,
+      ),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/v1/me/screening/visit",
+      tags: ["schedules"],
+      security: bearerSecurity,
+      middleware: [memberOnly],
+      summary:
+        "Member books the skrining visit, or moves the one already booked",
+      request: jsonBody(BookScreeningVisitRequest),
+      responses: { 200: jsonContent(ScheduleView), ...errorResponses },
+    }),
+    async (c) =>
+      c.json(
+        await scheduling.bookScreeningVisit(
+          deps,
+          ctx(c),
+          getPrincipal(c).userId,
+          c.req.valid("json"),
+        ),
+        200,
+      ),
   );
 
   app.openapi(

@@ -44,6 +44,7 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/invoices", upstream: "member" },
   { prefix: "/v1/me/passport-data", upstream: "member" },
   { prefix: "/v1/coaches", upstream: "member" },
+  { prefix: "/v1/doctors", upstream: "member" },
   { prefix: "/v1/memberships", upstream: "member" },
   { prefix: "/v1/passports", upstream: "member" },
   { prefix: "/v1/schedules", upstream: "member" },

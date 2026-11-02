@@ -52,6 +52,11 @@ describe("error contracts", () => {
 
 describe("screening DTOs", () => {
   const base = {
+    anamnesis: {
+      complaintsGoals: "Ingin menurunkan tekanan darah",
+      relevantHistory: "Hipertensi sejak 2020",
+      medicationsAllergies: "",
+    },
     examination: "TD 150/95, BMI 29",
     clinicalAssessment: "Hipertensi grade 1, terkontrol obat",
   };

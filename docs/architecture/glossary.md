@@ -92,6 +92,9 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `activityLimitations`                         | `keterbatasan_aktivitas`                                     | `skrining_awal`                                                               |
 | `redFlags`                                    | `tanda_bahaya`                                               | `skrining_awal`                                                               |
 | `healthInfoSubmittedAt`                       | `diisi_member_pada`                                          | `skrining_awal`                                                               |
+| `anamnesisComplaintsGoals`                    | `anamnesis_keluhan_tujuan`                                   | `skrining_awal`                                                               |
+| `anamnesisRelevantHistory`                    | `anamnesis_riwayat_relevan`                                  | `skrining_awal`                                                               |
+| `anamnesisMedicationsAllergies`               | `anamnesis_obat_suplemen_alergi`                             | `skrining_awal`                                                               |
 | `examination`                                 | `pemeriksaan_hasil`                                          | `skrining_awal`                                                               |
 | `clinicalAssessment`                          | `pertimbangan_klinis`                                        | `skrining_awal`                                                               |
 | `healthStatus`                                | `status_kesehatan`                                           | `skrining_awal`                                                               |

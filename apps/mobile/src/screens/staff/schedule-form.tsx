@@ -14,7 +14,7 @@ import { ScheduleDatePicker } from "@/components/schedule";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useCoaches } from "@/hooks/use-coaches";
+import { useCoaches, useDoctors } from "@/hooks/use-coaches";
 import { createSchedule, useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
 import { useRegistrationDetail } from "@/hooks/use-verification";
 import { formatScheduleShort } from "@/lib/format";
@@ -50,6 +50,7 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
   const { isHubAdmin, user } = useRole();
   const profile = useRegistrationDetail(profileId, isHubAdmin).data;
   const coaches = useCoaches(isHubAdmin ? profile?.hubId : undefined).data;
+  const doctors = useDoctors(isHubAdmin ? profile?.hubId : undefined).data;
   const upcoming = useScheduleQueue("TERJADWAL", profileId).data;
   const done = useScheduleQueue("SELESAI", profileId).data;
   const cache = useScheduleCache();
@@ -66,7 +67,13 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
   const weeks = WEEKS_AFTER_BASELINE[type];
   const suggested = baseline && weeks ? addWeeks(baseline.startsAt, weeks) : null;
   const locationValue = location ?? profile?.hubName ?? "";
-  const officer = pickedOfficer === undefined ? (profile?.membership?.coach?.userId ?? null) : pickedOfficer;
+  const screening = type === "SKRINING";
+  const officer = screening
+    ? (pickedOfficer ?? (doctors?.length === 1 ? doctors[0]!.userId : null))
+    : pickedOfficer === undefined
+      ? (profile?.membership?.coach?.userId ?? null)
+      : pickedOfficer;
+  const doctorError = attempted && screening && !officer ? "Pilih dokter yang melakukan skrining awal." : undefined;
   const locationError = attempted && locationValue.trim().length < 2 ? "Lokasi minimal 2 karakter." : undefined;
   const selfLabel = user?.name ? `Saya (${user.name})` : "Saya";
 
@@ -91,7 +98,7 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
 
   const onSubmit = () => {
     setAttempted(true);
-    if (locationValue.trim().length < 2) {
+    if (locationValue.trim().length < 2 || (screening && !officer)) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
@@ -112,7 +119,10 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
               testID={`schedule-type-${option.value}`}
               label={option.label}
               selected={type === option.value}
-              onPress={() => setType(option.value)}
+              onPress={() => {
+                setType(option.value);
+                setPickedOfficer(undefined);
+              }}
             />
           ))}
         </View>
@@ -164,7 +174,30 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
           error={locationError}
         />
 
-        {isHubAdmin && coaches && coaches.length > 0 ? (
+        {screening ? (
+          <>
+            <SectionLabel>Dokter pemeriksa</SectionLabel>
+            {doctors?.length ? (
+              <View style={{ gap: 12 }}>
+                {doctors.map((doctor) => (
+                  <OptionRow
+                    key={doctor.userId}
+                    testID={`schedule-doctor-${doctor.userId}`}
+                    label={doctor.name}
+                    description={doctor.email}
+                    selected={officer === doctor.userId}
+                    onPress={() => setPickedOfficer(doctor.userId)}
+                  />
+                ))}
+              </View>
+            ) : (
+              <Text style={{ color: brand.warning, fontSize: 15, lineHeight: 20 }}>
+                Belum ada akun dokter di Hub ini. Minta Super Admin IT menambahkan dokter sebelum menjadwalkan skrining.
+              </Text>
+            )}
+            {doctorError && <Text style={{ color: brand.danger, fontSize: 13 }}>{doctorError}</Text>}
+          </>
+        ) : isHubAdmin && coaches && coaches.length > 0 ? (
           <>
             <SectionLabel>Petugas</SectionLabel>
             <View style={{ gap: 12 }}>

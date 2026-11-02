@@ -236,6 +236,7 @@ function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"
           audience="member"
           hubName={profile.hubName}
           onFillHealthInfo={() => router.push("/health-info")}
+          onBookVisit={() => router.push("/screening-visit")}
         />
       ) : null;
     case "agreements":
