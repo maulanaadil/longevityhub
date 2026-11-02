@@ -1,13 +1,14 @@
-import type { HealthStatus, PassportPrintView } from "@repo/contracts";
+import type { HealthStatus } from "@repo/contracts";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { ApiError } from "@/config/http";
 import { formatBirthDate, formatDate } from "@/lib/format";
-import { GatewayError, staffApi } from "@/lib/gateway";
 import { COMMUNICATION_PREFERENCE_LABEL, DIRECTIVE_LABEL } from "@/lib/labels";
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 import { PrintButton } from "./print-button";
 
@@ -103,12 +104,12 @@ export default async function PassportPrintPage({
 }) {
   await requireRole(...VERIFIER_ROLES);
   const { passportId } = await params;
-  const p = await staffApi<PassportPrintView>(
-    `/v1/passports/${passportId}`,
-  ).catch((error: unknown) => {
-    if (error instanceof GatewayError && error.status === 404) notFound();
-    throw error;
-  });
+  const p = await api.member.v1.membership
+    .passportForPrint(passportId)
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) notFound();
+      throw error;
+    });
   const period = `${formatBirthDate(p.startDate)} – ${formatBirthDate(p.endDate)}`;
 
   return (

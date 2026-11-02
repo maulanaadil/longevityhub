@@ -1,9 +1,4 @@
-import {
-  ScheduleType,
-  type CoachView,
-  type HubView,
-  type ProfileView,
-} from "@repo/contracts";
+import { ScheduleType } from "@repo/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -22,7 +17,6 @@ import {
   wallClock,
 } from "@/lib/calendar";
 import { zoneLabel } from "@/lib/format";
-import { gateway, staffApi } from "@/lib/gateway";
 import {
   getMe,
   hasRole,
@@ -31,6 +25,7 @@ import {
   VERIFIER_ROLES,
 } from "@/lib/me";
 import { schedulesForDays, toCalendarEvent } from "@/lib/schedules";
+import { api } from "@/services";
 
 import { SlotDrawer } from "./slot-drawer";
 
@@ -56,21 +51,17 @@ export default async function NewSchedulePage({
   const me = await getMe();
   const isHubAdmin = hasRole(me, ...VERIFIER_ROLES);
   const profile = isHubAdmin
-    ? await staffApi<ProfileView>(`/v1/registrations/${params.profileId}`)
+    ? await api.member.v1.verification.get(params.profileId)
     : null;
-  const hubs = (await gateway<{ items: HubView[] }>("/v1/hubs")).items;
+  const hubs = (await api.identity.v1.hubs.list()).items;
   const hub = hubs.find((h) => h.id === (profile?.hubId ?? me.hubIds[0]));
   const timezone = hub?.timezone ?? "Asia/Jakarta";
   const [coaches, doctors] = profile
     ? await Promise.all(
-        ["coaches", "doctors"].map(
-          async (path) =>
-            (
-              await staffApi<{ items: CoachView[] }>(
-                `/v1/${path}?hubId=${profile.hubId}`,
-              )
-            ).items,
-        ),
+        [
+          api.member.v1.membership.coaches,
+          api.member.v1.membership.doctors,
+        ].map(async (list) => (await list(profile.hubId)).items),
       )
     : [null, null];
 

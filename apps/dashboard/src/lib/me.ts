@@ -2,9 +2,9 @@ import type { MeResponse, Role } from "@repo/contracts";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { staffApi } from "@/lib/gateway";
+import { api } from "@/services";
 
-export const getMe = cache(() => staffApi<MeResponse>("/v1/users/me"));
+export const getMe = cache(() => api.identity.v1.users.me());
 
 export const hasRole = (me: MeResponse, ...roles: Role[]) =>
   me.roles.some((r) => roles.includes(r));

@@ -1,11 +1,12 @@
 "use server";
 
-import { BillingPeriod, PackageInput, type PackageView } from "@repo/contracts";
+import { BillingPeriod, PackageInput } from "@repo/contracts";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { GatewayError, staffApi } from "@/lib/gateway";
+import { ApiError } from "@/config/http";
 import { PACKAGE_ADMIN_ROLES, requireRole } from "@/lib/me";
+import { api } from "@/services";
 
 export type PackageFormState = {
   error?: string;
@@ -57,15 +58,11 @@ export async function savePackage(
     return { error: "Periksa kembali isian yang ditandai.", fieldErrors };
   }
   try {
-    await staffApi<PackageView>(
-      packageId ? `/v1/packages/${packageId}` : "/v1/packages",
-      {
-        method: packageId ? "PUT" : "POST",
-        body: parsed.data,
-      },
-    );
+    await (packageId
+      ? api.member.v1.packages.update(packageId, parsed.data)
+      : api.member.v1.packages.create(parsed.data));
   } catch (error) {
-    if (error instanceof GatewayError) {
+    if (error instanceof ApiError) {
       const fieldErrors: Record<string, string> = {};
       for (const e of error.problem?.errors ?? [])
         fieldErrors[e.path.split(".").at(1) ?? "form"] ??= e.message;
@@ -83,11 +80,11 @@ export async function deletePackage(
 ): Promise<PackageFormState> {
   await requireRole(...PACKAGE_ADMIN_ROLES);
   try {
-    await staffApi(`/v1/packages/${packageId}`, { method: "DELETE" });
+    await api.member.v1.packages.remove(packageId);
   } catch (error) {
     return {
       error:
-        error instanceof GatewayError
+        error instanceof ApiError
           ? error.message
           : "Terjadi kesalahan, coba lagi.",
     };

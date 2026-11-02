@@ -1,20 +1,15 @@
-import type {
-  HubView,
-  MeResponse,
-  ScheduleStatus,
-  ScheduleView,
-} from "@repo/contracts";
+import type { MeResponse, ScheduleStatus, ScheduleView } from "@repo/contracts";
 
 import type { CalendarEvent } from "@/components/calendar";
 import { addDays, wallClock, wallToIso } from "@/lib/calendar";
-import { gateway, staffApi } from "@/lib/gateway";
 import { SCHEDULE_TYPE_COLOR, SCHEDULE_TYPE_LABEL } from "@/lib/labels";
+import { api } from "@/services";
 
 const MAX_SCHEDULES = 1000;
 
 /** The calendar shows the wall clock of the staff member's first hub. */
 export const calendarTimezone = async (me: MeResponse) => {
-  const hubs = (await gateway<{ items: HubView[] }>("/v1/hubs")).items;
+  const hubs = (await api.identity.v1.hubs.list()).items;
   return hubs.find((h) => h.id === me.hubIds[0])?.timezone ?? "Asia/Jakarta";
 };
 
@@ -26,15 +21,13 @@ const listByStatus = async (
   const items: ScheduleView[] = [];
   let cursor: string | null = null;
   do {
-    const query: URLSearchParams = new URLSearchParams({
+    const page = await api.member.v1.schedules.list({
       status,
       from,
       to,
-      limit: "100",
-      ...(cursor ? { cursor } : {}),
+      limit: 100,
+      cursor: cursor ?? undefined,
     });
-    const page: { items: ScheduleView[]; nextCursor: string | null } =
-      await staffApi(`/v1/schedules?${query}`);
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor && items.length < MAX_SCHEDULES);

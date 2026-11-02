@@ -1,10 +1,9 @@
-import type { StaffInvoiceView } from "@repo/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge, Card, Field, PageTitle } from "@/components/ui";
+import { ApiError } from "@/config/http";
 import { formatDateTime, formatDueDate, formatRupiah } from "@/lib/format";
-import { GatewayError, staffApi } from "@/lib/gateway";
 import {
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_TONE,
@@ -13,6 +12,7 @@ import {
   PROOF_STATUS_TONE,
 } from "@/lib/labels";
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 import { PaymentDecision } from "./payment-decision";
 
@@ -23,12 +23,12 @@ export default async function PaymentDetail({
 }) {
   await requireRole(...VERIFIER_ROLES);
   const { invoiceId } = await params;
-  const invoice = await staffApi<StaffInvoiceView>(
-    `/v1/invoices/${invoiceId}`,
-  ).catch((error: unknown) => {
-    if (error instanceof GatewayError && error.status === 404) notFound();
-    throw error;
-  });
+  const invoice = await api.member.v1.invoices
+    .get(invoiceId)
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) notFound();
+      throw error;
+    });
   const latest = invoice.proofs[0];
   const isImage = latest?.contentType.startsWith("image/");
 

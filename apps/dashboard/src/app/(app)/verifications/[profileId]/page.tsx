@@ -2,17 +2,13 @@ import {
   AGREEMENT_DOCUMENTS,
   AgreementType,
   ScheduleType,
-  type CoachView,
-  type CommunityEventView,
-  type HubView,
-  type ProfileView,
   type RegistrationDocumentView,
-  type ScheduleView,
 } from "@repo/contracts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { Badge, Card, Field, PageTitle } from "@/components/ui";
+import { ApiError } from "@/config/http";
 import {
   ageFrom,
   formatBirthDate,
@@ -23,7 +19,6 @@ import {
   formatScheduleTime,
 } from "@/lib/format";
 import { addDays, todayIn } from "@/lib/calendar";
-import { gateway, GatewayError, staffApi } from "@/lib/gateway";
 import {
   COMMUNICATION_PREFERENCE_LABEL,
   ELIGIBILITY_LABEL,
@@ -40,6 +35,7 @@ import {
 
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 import { newScheduleHref } from "@/lib/schedules";
+import { api } from "@/services";
 
 import { DecisionPanel } from "./decision-panel";
 import { ImplementationDrawer } from "./implementation-drawer";
@@ -53,42 +49,35 @@ export default async function VerificationDetail({
 }) {
   await requireRole(...VERIFIER_ROLES);
   const { profileId } = await params;
-  const profile = await staffApi<ProfileView>(
-    `/v1/registrations/${profileId}`,
-  ).catch((error: unknown) => {
-    if (error instanceof GatewayError && error.status === 404) notFound();
-    throw error;
-  });
+  const profile = await api.member.v1.verification
+    .get(profileId)
+    .catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) notFound();
+      throw error;
+    });
   const screening = profile.screening;
   const awaitingScreening = screening?.status === "MENUNGGU_SKRINING";
   const schedules =
     profile.membership || awaitingScreening
       ? (
-          await staffApi<{ items: ScheduleView[] }>(
-            `/v1/schedules?${new URLSearchParams({ profileId: profile.profileId, status: "TERJADWAL" })}`,
-          )
+          await api.member.v1.schedules.list({
+            profileId: profile.profileId,
+            status: "TERJADWAL",
+          })
         ).items
       : [];
   const coaches = profile.membership
-    ? (
-        await staffApi<{ items: CoachView[] }>(
-          `/v1/coaches?hubId=${profile.hubId}`,
-        )
-      ).items
+    ? (await api.member.v1.membership.coaches(profile.hubId)).items
     : [];
   const verifying =
     profile.status === "MENUNGGU_VERIFIKASI" && profile.documentsComplete;
   const doctors =
     awaitingScreening || verifying
-      ? (
-          await staffApi<{ items: CoachView[] }>(
-            `/v1/doctors?hubId=${profile.hubId}`,
-          )
-        ).items
+      ? (await api.member.v1.membership.doctors(profile.hubId)).items
       : [];
   const hub =
     profile.membership || awaitingScreening || verifying
-      ? (await gateway<{ items: HubView[] }>("/v1/hubs")).items.find(
+      ? (await api.identity.v1.hubs.list()).items.find(
           (h) => h.id === profile.hubId,
         )
       : undefined;
@@ -99,9 +88,10 @@ export default async function VerificationDetail({
     profile.program?.status === "MENUNGGU_JADWAL" && !!profile.membership;
   const sessions = readyToSchedule
     ? (
-        await staffApi<{ items: CommunityEventView[] }>(
-          `/v1/community-events?${new URLSearchParams({ hubId: profile.hubId, from: new Date().toISOString() })}`,
-        )
+        await api.member.v1.community.list({
+          hubId: profile.hubId,
+          from: new Date().toISOString(),
+        })
       ).items.filter((e) => e.status === "TERJADWAL")
     : [];
 

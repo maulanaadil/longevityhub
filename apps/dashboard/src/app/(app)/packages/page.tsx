@@ -3,8 +3,8 @@ import Link from "next/link";
 
 import { Badge, PageTitle } from "@/components/ui";
 import { formatRupiah } from "@/lib/format";
-import { staffApi } from "@/lib/gateway";
 import { PACKAGE_ADMIN_ROLES, requireRole } from "@/lib/me";
+import { api } from "@/services";
 
 const priceCell = (pkg: PackageView, period: "BULANAN" | "TAHUNAN") => {
   const p = pkg.prices.find((x) => x.period === period);
@@ -23,9 +23,9 @@ const priceCell = (pkg: PackageView, period: "BULANAN" | "TAHUNAN") => {
 
 export default async function PackagesPage() {
   await requireRole(...PACKAGE_ADMIN_ROLES);
-  const { items } = await staffApi<{ items: PackageView[] }>(
-    "/v1/packages?includeInactive=true",
-  );
+  const { items } = await api.member.v1.packages.list({
+    includeInactive: "true",
+  });
 
   return (
     <>
