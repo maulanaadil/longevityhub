@@ -13,11 +13,12 @@ import { ScheduleDatePicker } from "@/components/schedule";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { updateSchedule, useSchedule, useScheduleCache } from "@/hooks/use-schedules";
+import { useCachedSchedule, useScheduleCache } from "@/hooks/schedules/use-schedules";
 import { formatDueDate, formatScheduleShort, formatTime } from "@/lib/format";
 import { SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE, SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const NEXT_TYPE: Partial<Record<ScheduleType, ScheduleType>> = {
   BASELINE: "MONITORING_MINGGU_6",
@@ -30,13 +31,13 @@ const endOf = (schedule: ScheduleView) =>
 type Props = { scheduleId: string; newSchedulePath: "/new-schedule" | "/member-new-schedule" };
 
 export function ScheduleDetail({ scheduleId, newSchedulePath }: Props) {
-  const detail = useSchedule(scheduleId);
+  const detail = useCachedSchedule(scheduleId);
   const cache = useScheduleCache();
   const [newStart, setNewStart] = useState<Date | null>(null);
   const { isCoach } = useRole();
 
   const update = useMutation({
-    mutationFn: (body: UpdateScheduleRequest) => updateSchedule(scheduleId, body),
+    mutationFn: (body: UpdateScheduleRequest) => api.member.v1.schedules.update(scheduleId, body),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache.update(view);

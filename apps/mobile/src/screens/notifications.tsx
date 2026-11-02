@@ -6,7 +6,7 @@ import { FlatList, Pressable, Text, View } from "react-native";
 import { Title, TopBar } from "@/components/header";
 import { Refresh, useScreenPadding } from "@/components/screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
-import { useMarkNotificationsRead, useNotifications } from "@/hooks/use-notifications";
+import { useMarkNotificationsRead, useNotifications } from "@/hooks/notifications/use-notifications";
 import { formatRelativeDay, formatTime } from "@/lib/format";
 import { targetHref, useAudience } from "@/lib/push";
 import { brand, colors } from "@/theme/colors";

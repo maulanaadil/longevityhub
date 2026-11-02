@@ -1,41 +1,27 @@
-import type {
-  CommunityEventView,
-  CreateCommunityEventRequest,
-  RecordAttendanceRequest,
-} from "@repo/contracts";
+import type { CommunityEventView } from "@repo/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
+import { api } from "@/services";
 
 export const useCommunityEvents = () =>
   useQuery({
     queryKey: keys.communityEvents,
-    queryFn: () =>
-      api.get<{ items: CommunityEventView[] }>("/v1/community-events").then((r) => r.items),
+    queryFn: () => api.member.v1.community.list().then((r) => r.items),
   });
 
 export const useCommunityEvent = (eventId: string) =>
   useQuery({
     queryKey: keys.communityEvent(eventId),
-    queryFn: () => api.get<CommunityEventView>(`/v1/community-events/${eventId}`),
+    queryFn: () => api.member.v1.community.get(eventId),
   });
 
 export const useMyCommunityEvents = (enabled = true) =>
   useQuery({
     queryKey: keys.myCommunityEvents,
-    queryFn: () => api.get<{ items: CommunityEventView[] }>("/v1/me/community-events").then((r) => r.items),
+    queryFn: () => api.member.v1.community.mine().then((r) => r.items),
     enabled,
   });
-
-export const createCommunityEvents = (body: CreateCommunityEventRequest) =>
-  api.post<{ items: CommunityEventView[] }>("/v1/community-events", body);
-
-export const recordAttendance = (eventId: string, body: RecordAttendanceRequest) =>
-  api.put<CommunityEventView>(`/v1/community-events/${eventId}/attendance`, body);
-
-export const cancelCommunityEvent = (eventId: string) =>
-  api.post<CommunityEventView>(`/v1/community-events/${eventId}/cancel`);
 
 export const useCommunityCache = () => {
   const client = useQueryClient();

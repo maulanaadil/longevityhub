@@ -10,7 +10,7 @@ import { PressableScale } from "@/components/pressable-scale";
 import { Refresh, useScreenPadding } from "@/components/screen";
 import { EmptyState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { useCommunityEvents } from "@/hooks/use-community";
+import { useCommunityEvents } from "@/hooks/community/use-community";
 import { formatDayMonth, formatTime } from "@/lib/format";
 import { SCHEDULE_STATUS_LABEL } from "@/lib/labels";
 import { useRole } from "@/lib/session";

@@ -13,8 +13,9 @@ import { OptionRow } from "@/components/option-row";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useRegistration, useSetRegistration } from "@/hooks/use-registration";
-import { api, ApiError } from "@/lib/api";
+import { useRegistration, useSetRegistration } from "@/hooks/registration/use-registration";
+import { ApiError } from "@/config/http";
+import { api } from "@/services";
 import { COMMUNICATION_PREFERENCE_OPTIONS } from "@/lib/labels";
 import { brand, colors } from "@/theme/colors";
 
@@ -79,7 +80,7 @@ export function PassportDataForm() {
         emergencyContactRelationship: draft.emergencyContactRelationship.trim(),
         emergencyContactPhone: draft.emergencyContactPhone.trim(),
       };
-      return api.put<ProfileView>("/v1/me/passport-data", body);
+      return api.member.v1.membership.savePassportData(body);
     },
     onSuccess: (profile) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

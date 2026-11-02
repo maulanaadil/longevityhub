@@ -1,4 +1,3 @@
-import type { TokenResponse } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -10,7 +9,8 @@ import { Button } from "@/components/button";
 import { Title, TopBar } from "@/components/header";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
+import { api } from "@/services";
 import { useSession } from "@/lib/session";
 import { colors } from "@/theme/colors";
 
@@ -24,7 +24,7 @@ export function SignIn() {
 
   const signIn = useMutation({
     mutationFn: () =>
-      api.public<TokenResponse>("/v1/auth/sign-in", {
+      api.identity.v1.auth.signIn({
         identifier: identifier.trim(),
         password,
         ...(needsTotp && totpCode ? { totpCode } : {}),

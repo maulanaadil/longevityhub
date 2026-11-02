@@ -1,24 +1,17 @@
-import type { BookScreeningVisitRequest, ScheduleView, ScreeningVisitOptions } from "@repo/contracts";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
+import { api } from "@/services";
 
 export const useMySchedules = () =>
   useQuery({
     queryKey: keys.mySchedules,
-    queryFn: () => api.get<{ items: ScheduleView[] }>("/v1/me/schedules").then((r) => r.items),
+    queryFn: () => api.member.v1.schedules.mine().then((r) => r.items),
   });
 
 export const useScreeningVisitOptions = (doctorUserId?: string) =>
   useQuery({
     queryKey: keys.screeningVisit(doctorUserId),
-    queryFn: () =>
-      api.get<ScreeningVisitOptions>(
-        `/v1/me/screening/visit-options${doctorUserId ? `?doctorUserId=${doctorUserId}` : ""}`,
-      ),
+    queryFn: () => api.member.v1.schedules.screeningVisitOptions({ doctorUserId }),
     placeholderData: keepPreviousData,
   });
-
-export const bookScreeningVisit = (body: BookScreeningVisitRequest) =>
-  api.put<ScheduleView>("/v1/me/screening/visit", body);

@@ -1,7 +1,7 @@
 import type { InvoiceStatus, ProgramStatus, RegistrationStatus, ScheduleStatus, ScreeningStatus } from "@repo/contracts";
 import { QueryClient } from "@tanstack/react-query";
 
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
 
 export const queryClient = new QueryClient({
   defaultOptions: {

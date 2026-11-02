@@ -12,11 +12,12 @@ import { Title, TopBar } from "@/components/header";
 import { OptionRow } from "@/components/option-row";
 import { ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
-import { bookScreeningVisit, useScreeningVisitOptions } from "@/hooks/use-my-schedules";
-import { ApiError } from "@/lib/api";
+import { useScreeningVisitOptions } from "@/hooks/schedules/use-my-schedules";
+import { ApiError } from "@/config/http";
 import { formatDueDate, formatScheduleLong, parseLocalDate } from "@/lib/format";
 import { keys } from "@/lib/query";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
 const dayMonth = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
@@ -34,7 +35,7 @@ export function ScreeningVisitScreen() {
   const day = data?.days.find((d) => d.date === date) ?? data?.days[0];
 
   const submit = useMutation({
-    mutationFn: () => bookScreeningVisit({ date: day!.date, time: time!, doctorUserId }),
+    mutationFn: () => api.member.v1.schedules.bookScreeningVisit({ date: day!.date, time: time!, doctorUserId }),
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       client.invalidateQueries({ queryKey: keys.mySchedules });

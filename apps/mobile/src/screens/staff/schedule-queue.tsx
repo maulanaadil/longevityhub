@@ -6,7 +6,7 @@ import { Title } from "@/components/header";
 import { ListRow, ListSection } from "@/components/list";
 import { Segmented } from "@/components/segmented";
 import { StatusPill } from "@/components/status-pill";
-import { usePendingBaseline, useScheduleCache, useScheduleQueue } from "@/hooks/use-schedules";
+import { usePendingBaseline, useScheduleCache, useScheduleQueue } from "@/hooks/schedules/use-schedules";
 import { formatDueDate, formatScheduleShort } from "@/lib/format";
 import { SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 

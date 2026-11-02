@@ -1,4 +1,3 @@
-import type { ProfileView } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -8,15 +7,15 @@ import { ScrollView, Text } from "react-native";
 import { Button } from "@/components/button";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useVerificationCache } from "@/hooks/use-verification";
-import { api } from "@/lib/api";
+import { useVerificationCache } from "@/hooks/verification/use-verification";
+import { api } from "@/services";
 import { colors, type } from "@/theme/colors";
 
 export function RejectSheet({ profileId }: { profileId: string }) {
   const [reason, setReason] = useState("");
   const cache = useVerificationCache();
   const reject = useMutation({
-    mutationFn: () => api.post<ProfileView>(`/v1/registrations/${profileId}/reject`, { reason: reason.trim() }),
+    mutationFn: () => api.member.v1.verification.reject(profileId, { reason: reason.trim() }),
     onSuccess: (view) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       cache(view);

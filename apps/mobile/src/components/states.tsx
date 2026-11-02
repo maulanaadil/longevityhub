@@ -1,7 +1,7 @@
 import { ActivityIndicator, Text, View } from "react-native";
 
 import { Button } from "@/components/button";
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
 import { brand, colors } from "@/theme/colors";
 
 export function LoadingState() {

@@ -9,11 +9,12 @@ import { Button } from "@/components/button";
 import { Row, SectionLabel } from "@/components/card";
 import { PressableScale } from "@/components/pressable-scale";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useCommunityEvents } from "@/hooks/use-community";
-import { scheduleImplementation, useProgramCache, useProgramDetail } from "@/hooks/use-program";
+import { useCommunityEvents } from "@/hooks/community/use-community";
+import { useProgramCache, useProgramDetail } from "@/hooks/program/use-program";
 import { formatLocalDate, formatScheduleShort, parseLocalDate, toIsoDate } from "@/lib/format";
 import { keys } from "@/lib/query";
 import { brand, colors, type } from "@/theme/colors";
+import { api } from "@/services";
 
 const DAY_MS = 86_400_000;
 const START_CHOICES = 14;
@@ -43,7 +44,7 @@ export function ImplementationSheet({ programId }: { programId: string }) {
   const endDate = addDays(startDate, PROGRAM_WEEKS * 7 - 1);
 
   const submit = useMutation({
-    mutationFn: () => scheduleImplementation(programId, { startDate }),
+    mutationFn: () => api.member.v1.program.scheduleImplementation(programId, { startDate }),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);

@@ -1,4 +1,4 @@
-import { RedFlag, type HealthInfoRequest, type ScreeningView } from "@repo/contracts";
+import { RedFlag, type HealthInfoRequest } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -12,8 +12,8 @@ import { OptionRow } from "@/components/option-row";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useRegistration, useSetRegistration } from "@/hooks/use-registration";
-import { api } from "@/lib/api";
+import { useRegistration, useSetRegistration } from "@/hooks/registration/use-registration";
+import { api } from "@/services";
 import { RED_FLAG_LABEL } from "@/lib/labels";
 import { brand, colors } from "@/theme/colors";
 
@@ -40,7 +40,7 @@ export function HealthInfoForm() {
         activityLimitations: activityLimitations.trim(),
         redFlags,
       };
-      return api.put<ScreeningView>("/v1/me/screening/health-info", body);
+      return api.member.v1.screening.submitHealthInfo(body);
     },
     onSuccess: (screening) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

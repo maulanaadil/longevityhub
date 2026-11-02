@@ -1,4 +1,4 @@
-import { ONBOARDING_GUIDE, type MembershipView, type ProfileView } from "@repo/contracts";
+import { ONBOARDING_GUIDE, type MembershipView } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -13,8 +13,8 @@ import { Title, TopBar } from "@/components/header";
 import { MySchedulesCard } from "@/components/schedule";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useRegistration, useSetRegistration } from "@/hooks/use-registration";
-import { api } from "@/lib/api";
+import { useRegistration, useSetRegistration } from "@/hooks/registration/use-registration";
+import { api } from "@/services";
 import { brand, colors } from "@/theme/colors";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -32,7 +32,7 @@ export function MemberOnboarding() {
   const [{ index, back }, setPosition] = useState({ index: 0, back: false });
 
   const complete = useMutation({
-    mutationFn: () => api.post<ProfileView>("/v1/me/onboarding", { version: ONBOARDING_GUIDE.version }),
+    mutationFn: () => api.member.v1.membership.completeOnboarding({ version: ONBOARDING_GUIDE.version }),
     onSuccess: (profile) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setRegistration(profile);

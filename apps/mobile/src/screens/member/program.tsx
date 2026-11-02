@@ -11,10 +11,11 @@ import { ProgramContentView, ProgramTimeline, VersionCaption } from "@/component
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { decideProgram, useMemberProgramCache, useMyProgram } from "@/hooks/use-program";
+import { useMemberProgramCache, useMyProgram } from "@/hooks/program/use-program";
 import { formatLocalDate } from "@/lib/format";
 import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE } from "@/lib/labels";
 import { colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const MEMBER_STATUS_LABEL: Partial<Record<ProgramView["status"], string>> = {
   MENUNGGU_PROGRAM: "Disusun dokter",
@@ -28,7 +29,7 @@ export function MemberProgramScreen() {
   const program = useMyProgram();
   const cache = useMemberProgramCache();
   const approve = useMutation({
-    mutationFn: () => decideProgram({ decision: "DISETUJUI" }),
+    mutationFn: () => api.member.v1.program.decide({ decision: "DISETUJUI" }),
     onSuccess: (profile) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(profile);

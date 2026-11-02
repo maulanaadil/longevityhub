@@ -23,10 +23,11 @@ import { PressableScale } from "@/components/pressable-scale";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { submitProgram, useProgramCache, useProgramDetail } from "@/hooks/use-program";
+import { useProgramCache, useProgramDetail } from "@/hooks/program/use-program";
 import { exerciseIcon } from "@/lib/exercise-icon";
 import { MEAL_TIME_LABEL } from "@/lib/labels";
 import { brand, colors, type } from "@/theme/colors";
+import { api } from "@/services";
 
 type ExerciseDraft = { name: string; amount: string; unit: string; frequency: string; notes: string };
 type NutritionDraft = { name: string; timing: string; amount: string; unit: string };
@@ -148,7 +149,7 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
   const issue = problem(draft);
 
   const submit = useMutation({
-    mutationFn: () => submitProgram(program.programId, ProgramContent.parse(toContent(draft))),
+    mutationFn: () => api.member.v1.program.submitVersion(program.programId, ProgramContent.parse(toContent(draft))),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);

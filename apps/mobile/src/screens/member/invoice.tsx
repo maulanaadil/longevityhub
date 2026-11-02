@@ -14,11 +14,12 @@ import { InvoiceStatusPills, InvoiceSummary, PaymentInstructionsCard, ProofHisto
 import { Detail } from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useRegistration } from "@/hooks/use-registration";
-import { cancelInvoice, uploadProof, useSetInvoice, type PickedProof } from "@/hooks/use-invoice";
+import { useRegistration } from "@/hooks/registration/use-registration";
+import { uploadProof, useSetInvoice, type PickedProof } from "@/hooks/invoices/use-invoice";
 import { formatDate, formatDueDate } from "@/lib/format";
 import { uploadLabel, type UploadProgress } from "@/lib/upload";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
 
@@ -120,7 +121,7 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   });
 
   const cancel = useMutation({
-    mutationFn: () => cancelInvoice(invoice.invoiceId),
+    mutationFn: () => api.member.v1.invoices.cancel(invoice.invoiceId),
     onSuccess: (view) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       setInvoice(view);

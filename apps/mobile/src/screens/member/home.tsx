@@ -17,8 +17,8 @@ import { PressableScale } from "@/components/pressable-scale";
 import { MySchedulesCard } from "@/components/schedule";
 import { ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { isEligible } from "@/hooks/use-invoice";
-import { useRegistration } from "@/hooks/use-registration";
+import { isEligible } from "@/hooks/invoices/use-invoice";
+import { useRegistration } from "@/hooks/registration/use-registration";
 import { formatDate, formatDateShort, formatDueDate, formatLocalDateShort, formatRupiah } from "@/lib/format";
 import {
   ELIGIBILITY_LABEL,

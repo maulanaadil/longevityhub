@@ -15,11 +15,12 @@ import { ScheduleDatePicker } from "@/components/schedule";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { createCommunityEvents, useCommunityCache } from "@/hooks/use-community";
-import { useHubs } from "@/hooks/use-registration";
+import { useCommunityCache } from "@/hooks/community/use-community";
+import { useHubs } from "@/hooks/hubs/use-hubs";
 import { formatScheduleLong } from "@/lib/format";
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const nextWeekAtNine = () => {
   const date = new Date();
@@ -58,7 +59,7 @@ export function CommunityEventForm() {
 
   const submit = useMutation({
     mutationFn: () =>
-      createCommunityEvents({
+      api.member.v1.community.create({
         hubId,
         startsAt: startsAt.toISOString(),
         location: location.trim() || undefined,

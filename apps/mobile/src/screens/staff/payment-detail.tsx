@@ -14,8 +14,9 @@ import { InvoiceStatusPills, InvoiceSummary, ProofHistory } from "@/components/i
 import { PressableScale } from "@/components/pressable-scale";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useInvoiceDetail, usePaymentCache } from "@/hooks/use-payments";
-import { api, reachableUploadUrl } from "@/lib/api";
+import { useInvoiceDetail, usePaymentCache } from "@/hooks/invoices/use-payments";
+import { reachableUploadUrl } from "@/lib/upload";
+import { api } from "@/services";
 import { formatDateTime, formatDueDate, formatRupiah } from "@/lib/format";
 import { useRole } from "@/lib/session";
 import { overdueColor } from "@/screens/staff/queue-list";
@@ -31,7 +32,7 @@ export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
   const { isHubAdmin } = useRole();
 
   const verify = useMutation({
-    mutationFn: () => api.post<StaffInvoiceView>(`/v1/invoices/${invoiceId}/verify`),
+    mutationFn: () => api.member.v1.invoices.verify(invoiceId),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);

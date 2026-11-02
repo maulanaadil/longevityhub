@@ -12,10 +12,12 @@ import { Title, TopBar } from "@/components/header";
 import { ListRow, ListSection } from "@/components/list";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
-import { bookCoaching, useCoachingOptions, useMemberProgramCache } from "@/hooks/use-program";
-import { ApiError } from "@/lib/api";
+import { useCoachingOptions } from "@/hooks/coaching/use-coaching";
+import { useMemberProgramCache } from "@/hooks/program/use-program";
+import { ApiError } from "@/config/http";
 import { formatDayMonth, formatScheduleShort, formatTime, parseLocalDate } from "@/lib/format";
 import { brand, colors } from "@/theme/colors";
+import { api } from "@/services";
 
 const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
 const dayMonth = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
@@ -41,7 +43,7 @@ export function CoachingScreen() {
   const moving = week?.session?.status === "TERJADWAL";
 
   const submit = useMutation({
-    mutationFn: () => bookCoaching({ date: day!.date, time: time! }),
+    mutationFn: () => api.member.v1.coaching.bookSession({ date: day!.date, time: time! }),
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache();

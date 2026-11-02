@@ -1,28 +1,16 @@
-import {
-  ERROR_TITLES,
-  type CreateScheduleRequest,
-  type PendingBaselineItem,
-  type ScheduleStatus,
-  type ScheduleView,
-  type UpdateScheduleRequest,
-} from "@repo/contracts";
+import { ERROR_TITLES, type ScheduleListResponse, type ScheduleStatus, type ScheduleView } from "@repo/contracts";
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient } from "@tanstack/react-query";
 
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
 import { keys } from "@/lib/query";
-
-type Page = { items: ScheduleView[]; nextCursor: string | null };
+import { api } from "@/services";
 
 export const useScheduleQueue = (status: ScheduleStatus, profileId?: string) =>
   useInfiniteQuery({
     queryKey: keys.scheduleQueue(status, profileId),
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => {
-      const params = new URLSearchParams({ status, limit: "30" });
-      if (profileId) params.set("profileId", profileId);
-      if (pageParam) params.set("cursor", pageParam);
-      return api.get<Page>(`/v1/schedules?${params}`);
-    },
+    queryFn: ({ pageParam }) =>
+      api.member.v1.schedules.list({ status, profileId, limit: 30, cursor: pageParam ?? undefined }),
     getNextPageParam: (last) => last.nextCursor,
     select: (data) => data.pages.flatMap((p) => p.items),
   });
@@ -30,19 +18,18 @@ export const useScheduleQueue = (status: ScheduleStatus, profileId?: string) =>
 export const usePendingBaseline = () =>
   useQuery({
     queryKey: keys.pendingBaseline,
-    queryFn: () => api.get<{ items: PendingBaselineItem[] }>("/v1/schedules/pending-baseline").then((r) => r.items),
+    queryFn: () => api.member.v1.schedules.pendingBaseline().then((r) => r.items),
   });
 
 const findCached = (client: QueryClient, scheduleId: string) => {
-  for (const [, data] of client.getQueriesData<InfiniteData<Page>>({ queryKey: [...keys.schedules, "queue"] })) {
+  for (const [, data] of client.getQueriesData<InfiniteData<ScheduleListResponse>>({ queryKey: [...keys.schedules, "queue"] })) {
     const found = data?.pages.flatMap((p) => p.items).find((s) => s.scheduleId === scheduleId);
     if (found) return found;
   }
   return undefined;
 };
 
-/** The API has no single-schedule read; the detail comes from the lists that opened it. */
-export const useSchedule = (scheduleId: string) => {
+export const useCachedSchedule = (scheduleId: string) => {
   const client = useQueryClient();
   return useQuery({
     queryKey: keys.scheduleDetail(scheduleId),
@@ -66,8 +53,3 @@ export const useScheduleCache = () => {
     },
   };
 };
-
-export const createSchedule = (body: CreateScheduleRequest) => api.post<ScheduleView>("/v1/schedules", body);
-
-export const updateSchedule = (scheduleId: string, body: UpdateScheduleRequest) =>
-  api.patch<ScheduleView>(`/v1/schedules/${scheduleId}`, body);

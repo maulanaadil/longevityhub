@@ -1,10 +1,4 @@
-import {
-  AGREEMENT_DOCUMENTS,
-  AgreementType,
-  type AgreementDocument,
-  type ProfileView,
-  type SubmitAgreementsRequest,
-} from "@repo/contracts";
+import { AGREEMENT_DOCUMENTS, AgreementType, type AgreementDocument, type SubmitAgreementsRequest } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -18,8 +12,8 @@ import { OptionRow } from "@/components/option-row";
 import { ScreenScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
-import { useSetRegistration } from "@/hooks/use-registration";
-import { api } from "@/lib/api";
+import { useSetRegistration } from "@/hooks/registration/use-registration";
+import { api } from "@/services";
 import { colors } from "@/theme/colors";
 
 const DOCUMENTS = AgreementType.options.map((type) => AGREEMENT_DOCUMENTS[type]);
@@ -77,7 +71,7 @@ export function AgreementsForm() {
         }),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       };
-      return api.post<ProfileView>("/v1/me/agreements", body);
+      return api.member.v1.agreements.submit(body);
     },
     onSuccess: (profile) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

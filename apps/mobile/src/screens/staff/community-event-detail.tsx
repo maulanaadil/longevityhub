@@ -13,13 +13,14 @@ import { Detail } from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
-import { cancelCommunityEvent, recordAttendance, useCommunityCache, useCommunityEvent } from "@/hooks/use-community";
+import { useCommunityCache, useCommunityEvent } from "@/hooks/community/use-community";
 import { formatDueDate, formatTime } from "@/lib/format";
 import { ATTENDANCE_TONE, SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE } from "@/lib/labels";
 import { useRole } from "@/lib/session";
 import { brand, colors, type } from "@/theme/colors";
 
 import { timeRange } from "./community-events";
+import { api } from "@/services";
 
 const ATTENDANCE_OPTIONS = Attendance.options.map((value) => ({ value, label: ATTENDANCE_LABEL[value] }));
 
@@ -46,7 +47,7 @@ export function CommunityEventDetail({ eventId }: { eventId: string }) {
 
   const onError = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
   const cancel = useMutation({
-    mutationFn: () => cancelCommunityEvent(eventId),
+    mutationFn: () => api.member.v1.community.cancel(eventId),
     onSuccess: (view: CommunityEventView) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);
@@ -54,7 +55,7 @@ export function CommunityEventDetail({ eventId }: { eventId: string }) {
     onError,
   });
   const mark = useMutation({
-    mutationFn: (items: { profileId: string; attendance: Attendance }[]) => recordAttendance(eventId, { items }),
+    mutationFn: (items: { profileId: string; attendance: Attendance }[]) => api.member.v1.community.recordAttendance(eventId, { items }),
     onSuccess: (view: CommunityEventView) => {
       Haptics.selectionAsync();
       cache(view);

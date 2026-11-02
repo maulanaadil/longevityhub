@@ -9,9 +9,10 @@ import { Button } from "@/components/button";
 import { Title, TopBar } from "@/components/header";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
-import { useBaseline, useSetBaseline, validateBaseline } from "@/hooks/use-baseline";
+import { useBaseline, useSetBaseline } from "@/hooks/passport/use-baseline";
 import { useRole } from "@/lib/session";
 import { colors } from "@/theme/colors";
+import { api } from "@/services";
 
 export function StaffBaseline({ profileId }: { profileId: string }) {
   const baseline = useBaseline(profileId);
@@ -21,7 +22,7 @@ export function StaffBaseline({ profileId }: { profileId: string }) {
   const isValidator = !!view?.coach && view.coach.userId === user?.id;
 
   const validate = useMutation({
-    mutationFn: (domain: BaselineDomain) => validateBaseline(profileId, domain),
+    mutationFn: (domain: BaselineDomain) => api.member.v1.passport.validateBaseline(profileId, domain),
     onSuccess: (next) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setBaseline(next);

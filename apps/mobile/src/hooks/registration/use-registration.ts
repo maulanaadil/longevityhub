@@ -1,23 +1,17 @@
-import {
-  DOCUMENT_MAX_BYTES,
-  type DocumentUploadRequest,
-  type DocumentUploadResponse,
-  type HubView,
-  type ProfileView,
-} from "@repo/contracts";
+import { DOCUMENT_MAX_BYTES, type DocumentUploadRequest, type ProfileView } from "@repo/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { api, ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
 import { keys } from "@/lib/query";
 import { sendToStorage, type PickedFile, type UploadProgress } from "@/lib/upload";
+import { api } from "@/services";
 
-/** `null` means the member signed up but has not submitted the profile yet. */
 export const useRegistration = () =>
   useQuery({
     queryKey: keys.registration,
     queryFn: async () => {
       try {
-        return await api.get<ProfileView>("/v1/me/registration");
+        return await api.member.v1.registration.get();
       } catch (error) {
         if (error instanceof ApiError && error.code === "REGISTRATION_NOT_FOUND") return null;
         throw error;
@@ -30,29 +24,25 @@ export const useSetRegistration = () => {
   return (view: ProfileView) => client.setQueryData(keys.registration, view);
 };
 
-export const useHubs = () =>
-  useQuery({
-    queryKey: keys.hubs,
-    queryFn: () => api.public<{ items: HubView[] }>("/v1/hubs").then((r) => r.items),
-    staleTime: 10 * 60_000,
-  });
+type DocumentKind = DocumentUploadRequest extends infer R
+  ? R extends DocumentUploadRequest
+    ? Pick<R, "type" | "contentType">
+    : never
+  : never;
 
-export const reapply = () => api.post<ProfileView>("/v1/me/registration/reapply");
+export type PickedDocument = PickedFile & DocumentKind;
 
-export type PickedDocument = PickedFile & Pick<DocumentUploadRequest, "type" | "contentType">;
+const uploadRequest = (file: PickedDocument, sizeBytes: number): DocumentUploadRequest =>
+  file.type === "VIDEO_MOTIVASI"
+    ? { type: file.type, contentType: file.contentType, fileName: file.fileName, sizeBytes }
+    : { type: file.type, contentType: file.contentType, fileName: file.fileName, sizeBytes };
 
 export const uploadDocument = async (file: PickedDocument, onProgress: (progress: UploadProgress) => void) => {
   const target = await sendToStorage(
     file,
     DOCUMENT_MAX_BYTES[file.type],
-    (sizeBytes) =>
-      api.post<DocumentUploadResponse>("/v1/me/registration/documents/upload-url", {
-        type: file.type,
-        fileName: file.fileName,
-        contentType: file.contentType,
-        sizeBytes,
-      }),
+    (sizeBytes) => api.member.v1.registration.requestDocumentUpload(uploadRequest(file, sizeBytes)),
     onProgress,
   );
-  return api.post<ProfileView>(`/v1/me/registration/documents/${target.documentId}/confirm`);
+  return api.member.v1.registration.confirmDocument(target.documentId);
 };

@@ -12,7 +12,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { Segmented } from "@/components/segmented";
 import { toneColors, type Tone } from "@/components/status-pill";
 import { EmptyState, InlineError, LoadingState } from "@/components/states";
-import { useProgramQueue } from "@/hooks/use-program";
+import { useProgramQueue } from "@/hooks/program/use-program";
 import { formatRelativeDay } from "@/lib/format";
 import { HEALTH_STATUS_LABEL, HEALTH_STATUS_TONE } from "@/lib/labels";
 import { useRole } from "@/lib/session";

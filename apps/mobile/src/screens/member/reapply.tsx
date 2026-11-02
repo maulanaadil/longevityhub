@@ -9,9 +9,10 @@ import { Title, TopBar } from "@/components/header";
 import { Detail } from "@/components/profile";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
-import { reapply, useRegistration, useSetRegistration } from "@/hooks/use-registration";
+import { useRegistration, useSetRegistration } from "@/hooks/registration/use-registration";
 import { DocumentCard, HEALTH_DOCUMENT } from "@/screens/member/registration-documents";
 import { colors } from "@/theme/colors";
+import { api } from "@/services";
 
 export function Reapply() {
   const registration = useRegistration();
@@ -19,7 +20,7 @@ export function Reapply() {
   const profile = registration.data;
 
   const submit = useMutation({
-    mutationFn: reapply,
+    mutationFn: () => api.member.v1.registration.reapply(),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setRegistration(view);

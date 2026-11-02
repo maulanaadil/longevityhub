@@ -5,7 +5,7 @@ import * as Device from "expo-device";
 import { router, type Href } from "expo-router";
 import { Platform } from "react-native";
 
-import { api } from "@/lib/api";
+import { api } from "@/services";
 import { keys, queryClient } from "@/lib/query";
 import { useRole } from "@/lib/session";
 
@@ -80,7 +80,7 @@ const register = async (Notifications: Notifications) => {
   const status = current.granted ? current.status : (await Notifications.requestPermissionsAsync()).status;
   if (status !== "granted") return;
   const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
-  await api.put("/v1/me/devices", { token, platform: Platform.OS === "ios" ? "ios" : "android" });
+  await api.member.v1.notifications.registerDevice({ token, platform: Platform.OS === "ios" ? "ios" : "android" });
   registeredToken = token;
 };
 
@@ -88,5 +88,5 @@ export const unregisterPush = async (accessToken: string) => {
   if (!registeredToken) return;
   const token = registeredToken;
   registeredToken = null;
-  await api.del("/v1/me/devices", { token }, { accessToken }).catch(() => undefined);
+  await api.member.v1.notifications.unregisterDevice(token, accessToken).catch(() => undefined);
 };

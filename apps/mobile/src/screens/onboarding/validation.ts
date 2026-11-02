@@ -1,4 +1,4 @@
-import { ApiError } from "@/lib/api";
+import { ApiError } from "@/config/http";
 import { ageFrom } from "@/lib/format";
 import type { OnboardingDraft } from "@/stores/onboarding";
 

@@ -60,8 +60,8 @@ export const useSession = create<SessionState>((set, get) => ({
     await SecureStore.deleteItemAsync(REFRESH_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);
     if (refreshToken) {
-      const { api } = await import("@/lib/api");
-      api.public("/v1/auth/sign-out", { refreshToken }).catch(() => undefined);
+      const { api } = await import("@/services");
+      api.identity.v1.auth.signOut(refreshToken).catch(() => undefined);
     }
   },
 
@@ -73,8 +73,8 @@ export const useSession = create<SessionState>((set, get) => ({
       return;
     }
     try {
-      const { api } = await import("@/lib/api");
-      const tokens = await api.public<TokenResponse>("/v1/auth/refresh", { refreshToken });
+      const { api } = await import("@/services");
+      const tokens = await api.identity.v1.auth.refresh(refreshToken);
       await get().setTokens(tokens);
     } catch {
       await SecureStore.deleteItemAsync(REFRESH_KEY);

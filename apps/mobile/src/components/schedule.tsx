@@ -6,7 +6,7 @@ import { Text, View } from "react-native";
 
 import { Card } from "@/components/card";
 import { PressableScale } from "@/components/pressable-scale";
-import { useMySchedules } from "@/hooks/use-my-schedules";
+import { useMySchedules } from "@/hooks/schedules/use-my-schedules";
 import { formatScheduleLong, formatScheduleShort } from "@/lib/format";
 import { SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 import { brand, colors } from "@/theme/colors";
