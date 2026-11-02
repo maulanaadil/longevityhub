@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ONBOARDING_GUIDE } from "@repo/contracts";
-import { membershipEndDate } from "../src/services/membership";
+import { membershipEndDate } from "../src/modules/membership/service";
 import { setupMember } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setupMember>>;

@@ -8,11 +8,11 @@ import {
   systemContext,
 } from "@repo/service-kit";
 import { memoryDriver } from "@repo/storage";
-import { SERVICE } from "../services/data";
-import { logPush } from "../services/push";
-import { createPackage } from "../services/packages";
+import { SERVICE } from "../shared/data";
+import { logPush } from "../modules/notifications/push";
+import { createPackage } from "../modules/packages/service";
 import { DRAFT_PACKAGES } from "./seed-data";
-import { packages } from "./schema";
+import { packages } from "../modules/packages/schema";
 
 if (process.env.NODE_ENV === "production")
   throw new Error("Seed is for development only");

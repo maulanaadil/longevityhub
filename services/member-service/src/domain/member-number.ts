@@ -1,5 +1,7 @@
 import { yymm, type DbOrTx } from "@repo/service-kit";
-import { invoices, passports, profiles } from "../db/schema";
+import { invoices } from "../modules/invoices/schema";
+import { passports } from "../modules/passport/schema";
+import { profiles } from "../modules/registration/schema";
 import { nextNumber } from "./numbering";
 
 /** Proposed format (P1-D06): `LH-{KODEHUB}-{YYMM}-{SEQ5}`, e.g. LH-JKT01-2610-00042. */

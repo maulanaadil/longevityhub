@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
-import { communityEvents } from "../src/db/schema";
-import { hubWeek } from "../src/services/community";
-import { programWeek } from "../src/services/coaching";
+import { communityEvents } from "../src/modules/community/schema";
+import { hubWeek } from "../src/modules/community/service";
+import { programWeek } from "../src/modules/coaching/service";
 import { setupMember } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setupMember>>;

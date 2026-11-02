@@ -17,7 +17,7 @@ import type {
   Role,
 } from "@repo/contracts";
 import { buildApp } from "../src/app";
-import type { PushMessage } from "../src/services/push";
+import type { PushMessage } from "../src/modules/notifications/push";
 import { hubRefs } from "../src/db/schema";
 
 export const setupMember = async () => {
