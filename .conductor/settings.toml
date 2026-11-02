@@ -27,7 +27,7 @@ run_mode = "nonconcurrent"
 
 [scripts.run.dev]
 available_in = [ "local" ]
-command = "docker compose up -d postgres gcs && bunx turbo run dev --ui=stream"
+command = "docker compose up -d postgres gcs && bun run dev --ui=stream"
 default = true
 icon = "play"
 
