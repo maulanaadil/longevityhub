@@ -39,3 +39,9 @@ yarn-error.log*
 
 # Verification evidence
 .verify/
+
+# Local fake GCS objects
+/docker/gcs-data/*
+!/docker/gcs-data/lh-dev-documents/
+/docker/gcs-data/lh-dev-documents/*
+!/docker/gcs-data/lh-dev-documents/.gitkeep
