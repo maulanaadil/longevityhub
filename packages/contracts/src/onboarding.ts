@@ -52,7 +52,7 @@ export const ONBOARDING_GUIDE = {
         "Catat setiap hari dengan jujur; catatan yang apa adanya membantu program lebih tepat.",
       points: [
         "Isi makan & minum, aktivitas fisik, jam tidur, serta kualitas tidur dan energi dengan skala 1–5.",
-        "Tulis N/A bila tidak berlaku; jangan biarkan kosong.",
+        "Bagian yang tidak berlaku atau tidak Anda isi boleh dibiarkan kosong.",
         "Bawa paspor saat bertemu Health Coach untuk evaluasi mingguan.",
       ],
     },
