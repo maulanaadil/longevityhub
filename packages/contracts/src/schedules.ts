@@ -61,7 +61,9 @@ export const ScheduleListQuery = PaginationQuery.extend({
     .optional()
     .describe("Only schedules starting before this instant"),
 });
+export type ScheduleListQuery = z.infer<typeof ScheduleListQuery>;
 export const ScheduleListResponse = paginated(ScheduleView);
+export type ScheduleListResponse = z.infer<typeof ScheduleListResponse>;
 
 /** Active members still without a baseline; due 3 business days after activation (SOP langkah 11). */
 export const PendingBaselineItem = z.object({
@@ -78,8 +80,10 @@ export type PendingBaselineItem = z.infer<typeof PendingBaselineItem>;
 export const PendingBaselineResponse = z.object({
   items: z.array(PendingBaselineItem),
 });
+export type PendingBaselineResponse = z.infer<typeof PendingBaselineResponse>;
 
 export const MyScheduleResponse = z.object({ items: z.array(ScheduleView) });
+export type MyScheduleResponse = z.infer<typeof MyScheduleResponse>;
 
 /** The member picks their own skrining visit (SOP Skrining §5 langkah 1); the server owns the bookable days and times. */
 export const ScreeningVisitOptions = z.object({
@@ -99,6 +103,9 @@ export type ScreeningVisitOptions = z.infer<typeof ScreeningVisitOptions>;
 export const ScreeningVisitOptionsQuery = z.object({
   doctorUserId: z.uuid().optional(),
 });
+export type ScreeningVisitOptionsQuery = z.infer<
+  typeof ScreeningVisitOptionsQuery
+>;
 
 export const BookScreeningVisitRequest = z.object({
   date: LocalDate,

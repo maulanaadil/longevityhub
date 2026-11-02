@@ -81,8 +81,10 @@ export const MfaEnrollResponse = z.object({
   secret: z.string(),
   otpauthUrl: z.string(),
 });
+export type MfaEnrollResponse = z.infer<typeof MfaEnrollResponse>;
 
 export const MfaVerifyRequest = z.object({ code: z.string().regex(/^\d{6}$/) });
+export type MfaVerifyRequest = z.infer<typeof MfaVerifyRequest>;
 
 export const AcceptInvitationRequest = z.object({
   token: z.string().min(20),
@@ -97,6 +99,7 @@ export const ResetPasswordRequest = z.object({
 export const ReasonRequest = z.object({
   reason: z.string().trim().min(3).max(500),
 });
+export type ReasonRequest = z.infer<typeof ReasonRequest>;
 
 export const HubView = z.object({
   id: z.uuid(),
