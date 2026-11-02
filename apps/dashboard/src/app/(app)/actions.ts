@@ -3,8 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { gateway } from "@/lib/gateway";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/session";
+import { api } from "@/services";
 
 export async function signOut() {
   const store = await cookies();
@@ -12,8 +12,6 @@ export async function signOut() {
   store.delete(ACCESS_COOKIE);
   store.delete(REFRESH_COOKIE);
   if (refreshToken)
-    await gateway("/v1/auth/sign-out", { body: { refreshToken } }).catch(
-      () => undefined,
-    );
+    await api.identity.v1.auth.signOut(refreshToken).catch(() => undefined);
   redirect("/login");
 }

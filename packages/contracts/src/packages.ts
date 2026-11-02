@@ -70,6 +70,7 @@ export const PackageListQuery = z.object({
     .transform((v) => v === "true")
     .optional(),
 });
+export type PackageListQuery = z.input<typeof PackageListQuery>;
 
 export const PackageListResponse = z.object({ items: z.array(PackageView) });
 export type PackageListResponse = z.infer<typeof PackageListResponse>;

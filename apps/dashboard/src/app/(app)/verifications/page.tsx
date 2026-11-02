@@ -1,18 +1,13 @@
-import {
-  RegistrationQueueSort,
-  RegistrationStatus,
-  type HubView,
-  type RegistrationQueueResponse,
-} from "@repo/contracts";
+import { RegistrationQueueSort, RegistrationStatus } from "@repo/contracts";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { Badge, PageTitle } from "@/components/ui";
 import { addDays, todayIn } from "@/lib/calendar";
 import { formatDate } from "@/lib/format";
-import { gateway, staffApi } from "@/lib/gateway";
 import { STATUS_FILTERS, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
 import { hasRole, requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 import { QueueFilters } from "./queue-filters";
 import { periodDays } from "./queue-params";
@@ -55,7 +50,7 @@ export default async function VerificationQueue({
   const q = params.q?.trim().slice(0, 100) || undefined;
   const tab = status ?? ALL;
 
-  const allHubs = (await gateway<{ items: HubView[] }>("/v1/hubs")).items;
+  const allHubs = (await api.identity.v1.hubs.list()).items;
   const hubs = hasRole(me, "SUPER_ADMIN_IT")
     ? allHubs
     : allHubs.filter((h) => me.hubIds.includes(h.id));
@@ -64,18 +59,15 @@ export default async function VerificationQueue({
   const today = todayIn(hub?.timezone ?? "Asia/Jakarta");
   const offset = Math.max(0, Number.parseInt(params.cursor ?? "0", 10) || 0);
 
-  const query = new URLSearchParams({
-    ...(status ? { status } : {}),
-    ...(q ? { q } : {}),
-    ...(hub ? { hubId: hub.id } : {}),
+  const page = await api.member.v1.verification.list({
+    status,
+    q,
+    hubId: hub?.id,
     ...(days ? { from: addDays(today, 1 - days), to: today } : {}),
-    ...(sort ? { sort } : {}),
-    limit: String(PAGE_SIZE),
-    ...(offset ? { cursor: String(offset) } : {}),
+    sort,
+    limit: PAGE_SIZE,
+    cursor: offset ? String(offset) : undefined,
   });
-  const page = await staffApi<RegistrationQueueResponse>(
-    `/v1/registrations?${query}`,
-  );
   const total = page.counts[tab];
   const filtered = !!(q || hub || days);
   const showHub = hubs.length > 1;

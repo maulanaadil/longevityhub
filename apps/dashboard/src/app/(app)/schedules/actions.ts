@@ -1,20 +1,19 @@
 "use server";
 
-import type { ScheduleView } from "@repo/contracts";
+import { ScheduleType } from "@repo/contracts";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { ApiError } from "@/config/http";
 import { hubDateTimeToIso } from "@/lib/format";
-import { GatewayError, staffApi } from "@/lib/gateway";
 import { requireRole, SCHEDULER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 export type ActionState = { error?: string; done?: boolean };
 
 const failure = (error: unknown): ActionState => ({
   error:
-    error instanceof GatewayError
-      ? error.message
-      : "Terjadi kesalahan, coba lagi.",
+    error instanceof ApiError ? error.message : "Terjadi kesalahan, coba lagi.",
 });
 
 export async function createSchedule(
@@ -25,25 +24,25 @@ export async function createSchedule(
   const date = String(form.get("date") ?? "");
   const time = String(form.get("time") ?? "");
   const location = String(form.get("location") ?? "").trim();
+  const type = ScheduleType.safeParse(form.get("type"));
+  if (!type.success) return { error: "Pilih jenis jadwal." };
   if (!date || !time) return { error: "Isi tanggal dan jam." };
   if (location.length < 2) return { error: "Isi lokasi." };
   const officerUserId = String(form.get("officerUserId") ?? "");
   const notes = String(form.get("notes") ?? "").trim();
   try {
-    await staffApi<ScheduleView>("/v1/schedules", {
-      body: {
-        profileId: String(form.get("profileId")),
-        type: String(form.get("type")),
-        startsAt: hubDateTimeToIso(
-          date,
-          time,
-          String(form.get("timezone") ?? "Asia/Jakarta"),
-        ),
-        durationMinutes: Number(form.get("durationMinutes") ?? 60),
-        location,
-        ...(officerUserId ? { officerUserId } : {}),
-        ...(notes ? { notes } : {}),
-      },
+    await api.member.v1.schedules.create({
+      profileId: String(form.get("profileId")),
+      type: type.data,
+      startsAt: hubDateTimeToIso(
+        date,
+        time,
+        String(form.get("timezone") ?? "Asia/Jakarta"),
+      ),
+      durationMinutes: Number(form.get("durationMinutes") ?? 60),
+      location,
+      ...(officerUserId ? { officerUserId } : {}),
+      ...(notes ? { notes } : {}),
     });
   } catch (error) {
     return failure(error);
@@ -59,9 +58,6 @@ export async function setScheduleStatus(
   status: "SELESAI" | "DIBATALKAN",
 ): Promise<void> {
   await requireRole(...SCHEDULER_ROLES);
-  await staffApi<ScheduleView>(`/v1/schedules/${scheduleId}`, {
-    method: "PATCH",
-    body: { status },
-  });
+  await api.member.v1.schedules.update(scheduleId, { status });
   revalidatePath("/schedules", "layout");
 }

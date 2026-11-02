@@ -293,6 +293,7 @@ export const CommunityEventListQuery = z.object({
   to: z.iso.datetime({ offset: true }).optional(),
   hubId: z.uuid().optional(),
 });
+export type CommunityEventListQuery = z.infer<typeof CommunityEventListQuery>;
 export const CommunityEventListResponse = z.object({
   items: z.array(CommunityEventView),
 });

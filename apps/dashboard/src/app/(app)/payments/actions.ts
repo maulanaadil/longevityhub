@@ -1,27 +1,22 @@
 "use server";
 
-import type { StaffInvoiceView } from "@repo/contracts";
 import { revalidatePath } from "next/cache";
 
-import { GatewayError, staffApi } from "@/lib/gateway";
+import { ApiError } from "@/config/http";
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 export type ActionState = { error?: string };
 
 const failure = (error: unknown): ActionState => ({
   error:
-    error instanceof GatewayError
-      ? error.message
-      : "Terjadi kesalahan, coba lagi.",
+    error instanceof ApiError ? error.message : "Terjadi kesalahan, coba lagi.",
 });
 
 export async function verifyPayment(invoiceId: string): Promise<ActionState> {
   await requireRole(...VERIFIER_ROLES);
   try {
-    await staffApi<StaffInvoiceView>(`/v1/invoices/${invoiceId}/verify`, {
-      method: "POST",
-      body: {},
-    });
+    await api.member.v1.invoices.verify(invoiceId);
   } catch (error) {
     return failure(error);
   }
@@ -39,9 +34,7 @@ export async function rejectProof(
   if (reason.length < 5)
     return { error: "Alasan penolakan minimal 5 karakter." };
   try {
-    await staffApi<StaffInvoiceView>(`/v1/invoices/${invoiceId}/reject-proof`, {
-      body: { reason },
-    });
+    await api.member.v1.invoices.rejectProof(invoiceId, { reason });
   } catch (error) {
     return failure(error);
   }

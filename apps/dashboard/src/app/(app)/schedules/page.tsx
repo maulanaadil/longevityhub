@@ -21,13 +21,13 @@ import {
   type CalendarView,
 } from "@/lib/calendar";
 import { formatDueDate, zoneLabel } from "@/lib/format";
-import { staffApi } from "@/lib/gateway";
 import {
   SCHEDULE_STATUS_LABEL,
   SCHEDULE_STATUS_TONE,
   SCHEDULE_TYPE_LABEL,
 } from "@/lib/labels";
 import { getMe, requireRole, SCHEDULER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 import {
   calendarTimezone,
   newScheduleHref,
@@ -63,9 +63,7 @@ export default async function SchedulesPage({
   const days = visibleDays(view, date);
 
   const [pending, schedules] = await Promise.all([
-    staffApi<{ items: PendingBaselineItem[] }>(
-      "/v1/schedules/pending-baseline",
-    ),
+    api.member.v1.schedules.pendingBaseline(),
     schedulesForDays(days, timezone),
   ]);
 

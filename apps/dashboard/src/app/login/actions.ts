@@ -4,8 +4,9 @@ import type { TokenResponse } from "@repo/contracts";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { gateway, GatewayError } from "@/lib/gateway";
+import { ApiError } from "@/config/http";
 import { canUseDashboard, homePathFor, writeSession } from "@/lib/session";
+import { api } from "@/services";
 
 export type SignInState = { error?: string; identifier?: string };
 
@@ -24,16 +25,16 @@ export async function signIn(
 
   let tokens: TokenResponse;
   try {
-    tokens = await gateway<TokenResponse>("/v1/auth/sign-in", {
-      body: { identifier, password, totpCode },
+    tokens = await api.identity.v1.auth.signIn({
+      identifier,
+      password,
+      totpCode,
     });
   } catch (error) {
     return {
       identifier,
       error:
-        error instanceof GatewayError
-          ? error.message
-          : "Gagal masuk, coba lagi.",
+        error instanceof ApiError ? error.message : "Gagal masuk, coba lagi.",
     };
   }
   if (tokens.mfaPending)

@@ -1,9 +1,8 @@
-import { InvoiceStatus, type InvoiceQueueItem } from "@repo/contracts";
+import { InvoiceStatus } from "@repo/contracts";
 import Link from "next/link";
 
 import { Badge, PageTitle } from "@/components/ui";
 import { formatDate, formatDueDate, formatRupiah } from "@/lib/format";
-import { staffApi } from "@/lib/gateway";
 import {
   INVOICE_FILTERS,
   INVOICE_STATUS_LABEL,
@@ -11,6 +10,7 @@ import {
   PERIOD_LABEL,
 } from "@/lib/labels";
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
+import { api } from "@/services";
 
 type Search = Promise<{ status?: string; cursor?: string }>;
 
@@ -24,15 +24,11 @@ export default async function PaymentsQueue({
   const status = InvoiceStatus.catch("MENUNGGU_VERIFIKASI").parse(
     params.status,
   );
-  const query = new URLSearchParams({
+  const page = await api.member.v1.invoices.list({
     status,
-    limit: "30",
-    ...(params.cursor ? { cursor: params.cursor } : {}),
+    limit: 30,
+    cursor: params.cursor,
   });
-  const page = await staffApi<{
-    items: InvoiceQueueItem[];
-    nextCursor: string | null;
-  }>(`/v1/invoices?${query}`);
 
   return (
     <>

@@ -77,6 +77,11 @@ Mobile app (`apps/mobile/src`):
 - `hooks/<module>/use-*.ts` holds React Query hooks, cache updates and multi-call flows such as uploads. Mutations call the service function inline in `useMutation`.
 - `test/` runs on vitest with `@` mapped to `src`; test `config/http.ts` through a fake axios adapter.
 
+Dashboard (`apps/dashboard/src`), server components and server actions only:
+
+- `config/http.ts` is the only HTTP seam: `http.get/post/put/patch/delete` over `fetch` with the staff token from the `lh_at` cookie, `Idempotency-Key` on writes, the browser's `x-forwarded-for`, problem+json → `ApiError`, and a redirect to `/login` on a missing token or `401`. `anonymous` calls public endpoints. Token refresh stays in `proxy.ts`, which runs before any page renders.
+- `services/<service>/v1/<module>.ts` mirrors the mobile services with the same module and action names; call `api.<service>.v1.<module>.<action>()` from `@/services`.
+
 ## TypeScript
 
 - Take request, response and query types from `@repo/contracts`. When a schema has no `export type`, add `export type X = z.infer<typeof X>` beside it.
