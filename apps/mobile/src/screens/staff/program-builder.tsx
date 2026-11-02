@@ -2,25 +2,29 @@ import {
   MEAL_TIMES,
   PROGRAM_EXERCISES,
   PROGRAM_NUTRITION_MAX,
+  PROGRAM_OPTIONS,
   PROGRAM_SUGGESTIONS,
   ProgramContent,
   type MealTime,
   type ProgramDetailView,
 } from "@repo/contracts";
+import { ChoiceField } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState, type ReactNode } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Title, TopBar } from "@/components/header";
+import type { Symbol } from "@/components/list";
 import { PressableScale } from "@/components/pressable-scale";
 import { ScreenScroll } from "@/components/screen";
 import { ErrorState, InlineError, LoadingState } from "@/components/states";
 import { TextField } from "@/components/text-field";
 import { submitProgram, useProgramCache, useProgramDetail } from "@/hooks/use-program";
+import { exerciseIcon } from "@/lib/exercise-icon";
 import { MEAL_TIME_LABEL } from "@/lib/labels";
 import { brand, colors, type } from "@/theme/colors";
 
@@ -37,6 +41,8 @@ type Draft = {
 
 const text = (n: number) => String(n).replace(".", ",");
 const number = (value: string) => Number(value.trim().replace(",", "."));
+const ADD_ICON: Symbol = { ios: "plus", android: "add", web: "add" };
+const NUTRITION_ICON: Symbol = { ios: "pills", android: "medication", web: "medication" };
 
 const draftFrom = (program: ProgramDetailView): Draft => {
   const content = program.versions[0]?.content;
@@ -154,7 +160,7 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
-      <ScreenScroll testID="program-builder" hasTopBar>
+      <ScreenScroll testID="program-builder" hasTopBar contentGap={8}>
         <Title subtitle={`${program.profile.fullName} · 12 minggu`}>{revising ? "Revisi program" : "Susun program"}</Title>
         {rejection && (
           <View
@@ -187,34 +193,42 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
                 testID={`exercise-${i}`}
                 amount={e.amount}
                 unit={e.unit}
-                unitPlaceholder="menit"
+                units={PROGRAM_OPTIONS.exerciseUnits}
+                unitPlaceholder="Contoh: putaran"
                 onAmount={(amount) => setExercise(i, { amount })}
                 onUnit={(unit) => setExercise(i, { unit })}
               />
-              <TextField
+              <ChoiceField
                 testID={`exercise-${i}-frequency`}
                 label="Frekuensi (opsional)"
-                placeholder="Contoh: setiap hari"
-                maxLength={60}
+                options={PROGRAM_OPTIONS.frequencies}
                 value={e.frequency}
-                onChangeText={(frequency) => setExercise(i, { frequency })}
+                onChange={(frequency) => setExercise(i, { frequency })}
+                otherLabel="Frekuensi lainnya"
+                otherPlaceholder="Contoh: setiap pagi dan sore"
+                maxLength={60}
+                clearable
               />
             </RowCard>
           ))}
           {!exercisesFull && (
-            <Suggestions label="Tambah dari baseline">
+            <SuggestionGrid
+              label="Tambah dari baseline"
+              customLabel="Tambah latihan lain"
+              customTestID="exercise-add"
+              onCustom={() => addExercise()}>
               {PROGRAM_SUGGESTIONS.exercises
                 .filter((s) => !usedExercises.has(s.name.toLowerCase()))
                 .map((s) => (
-                  <AddChip
+                  <AddOption
                     key={s.name}
                     testID={`exercise-suggest-${s.name}`}
+                    icon={exerciseIcon(s.name)}
                     label={s.name}
                     onPress={() => addExercise(s.name, s.unit)}
                   />
                 ))}
-              <AddChip testID="exercise-add" label="Latihan lain" onPress={() => addExercise()} />
-            </Suggestions>
+            </SuggestionGrid>
           )}
         </Section>
 
@@ -234,13 +248,16 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
               </View>
             </View>
           ))}
-          <TextField
+          <ChoiceField
             testID="meal-unit"
             label="Satuan porsi"
-            placeholder={`Contoh: ${PROGRAM_SUGGESTIONS.mealUnit}`}
-            maxLength={40}
+            options={PROGRAM_OPTIONS.mealUnits}
             value={draft.mealUnit}
-            onChangeText={(mealUnit) => update({ mealUnit })}
+            onChange={(mealUnit) => update({ mealUnit })}
+            otherLabel="Satuan porsi lainnya"
+            otherPlaceholder="Contoh: mangkuk"
+            maxLength={40}
+            clearable
           />
           <TextField
             testID="meal-notes"
@@ -269,42 +286,45 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
                 value={n.name}
                 onChangeText={(name) => setNutrition(i, { name })}
               />
-              <TextField
+              <ChoiceField
                 testID={`nutrition-${i}-timing`}
                 label="Waktu"
-                placeholder="Contoh: setelah sarapan"
-                maxLength={60}
+                options={PROGRAM_OPTIONS.nutritionTimings}
                 value={n.timing}
-                onChangeText={(timing) => setNutrition(i, { timing })}
+                onChange={(timing) => setNutrition(i, { timing })}
+                otherLabel="Waktu lainnya"
+                otherPlaceholder="Contoh: saat bangun tidur"
+                maxLength={60}
               />
               <AmountUnit
                 testID={`nutrition-${i}`}
                 amount={n.amount}
                 unit={n.unit}
-                unitPlaceholder="kali"
+                units={PROGRAM_OPTIONS.nutritionUnits}
+                unitPlaceholder="Contoh: tetes"
                 onAmount={(amount) => setNutrition(i, { amount })}
                 onUnit={(unit) => setNutrition(i, { unit })}
               />
             </RowCard>
           ))}
           {!nutritionFull && (
-            <Suggestions label="Tambah nutrisi">
+            <SuggestionGrid
+              label="Tambah nutrisi"
+              customLabel="Tambah nutrisi lain"
+              customTestID="nutrition-add"
+              onCustom={() => addNutrition({ name: "", timing: "", unit: "kali", amount: "" })}>
               {PROGRAM_SUGGESTIONS.nutrition
                 .filter((s) => !usedNutrition.has(`${s.name}|${s.timing}`.toLowerCase()))
                 .map((s) => (
-                  <AddChip
+                  <AddOption
                     key={`${s.name}-${s.timing}`}
                     testID={`nutrition-suggest-${s.name}-${s.timing}`}
+                    icon={NUTRITION_ICON}
                     label={`${s.name}, ${s.timing.toLowerCase()}`}
                     onPress={() => addNutrition({ name: s.name, timing: s.timing, unit: s.unit })}
                   />
                 ))}
-              <AddChip
-                testID="nutrition-add"
-                label="Nutrisi lain"
-                onPress={() => addNutrition({ name: "", timing: "", unit: "kali", amount: "" })}
-              />
-            </Suggestions>
+            </SuggestionGrid>
           )}
         </Section>
 
@@ -396,6 +416,7 @@ function AmountUnit({
   testID,
   amount,
   unit,
+  units,
   unitPlaceholder,
   onAmount,
   onUnit,
@@ -403,71 +424,102 @@ function AmountUnit({
   testID: string;
   amount: string;
   unit: string;
+  units: readonly string[];
   unitPlaceholder: string;
   onAmount: (v: string) => void;
   onUnit: (v: string) => void;
 }) {
   return (
-    <View style={{ flexDirection: "row", gap: 12 }}>
-      <View style={{ flex: 2 }}>
-        <TextField
-          testID={`${testID}-amount`}
-          label="Jumlah"
-          placeholder="10"
-          keyboardType="decimal-pad"
-          value={amount}
-          onChangeText={onAmount}
-        />
-      </View>
-      <View style={{ flex: 3 }}>
-        <TextField
-          testID={`${testID}-unit`}
-          label="Satuan"
-          placeholder={unitPlaceholder}
-          maxLength={40}
-          value={unit}
-          onChangeText={onUnit}
-        />
-      </View>
-    </View>
+    <>
+      <TextField
+        testID={`${testID}-amount`}
+        label="Jumlah"
+        placeholder="10"
+        keyboardType="decimal-pad"
+        value={amount}
+        onChangeText={onAmount}
+      />
+      <ChoiceField
+        testID={`${testID}-unit`}
+        label="Satuan"
+        options={units}
+        value={unit}
+        onChange={onUnit}
+        otherLabel="Satuan lainnya"
+        otherPlaceholder={unitPlaceholder}
+        maxLength={40}
+      />
+    </>
   );
 }
 
-function Suggestions({ label, children }: { label: string; children: ReactNode }) {
+/** Chips share each row and the last one stretches, so an odd count never leaves a gap. */
+function SuggestionGrid({
+  label,
+  children,
+  customLabel,
+  customTestID,
+  onCustom,
+}: {
+  label: string;
+  children: ReactNode[];
+  customLabel: string;
+  customTestID: string;
+  onCustom: () => void;
+}) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: colors.secondaryLabel, fontSize: 13, fontWeight: "500" }}>{label}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ flexGrow: 0, marginHorizontal: -24 }}
-        contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}>
-        {children}
-      </ScrollView>
+      {children.length > 0 && (
+        <>
+          <Text style={{ color: colors.secondaryLabel, fontSize: 13, fontWeight: "500" }}>{label}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>
+        </>
+      )}
+      <PressableScale
+        testID={customTestID}
+        accessibilityRole="button"
+        accessibilityLabel={customLabel}
+        onPress={onCustom}
+        style={{
+          minHeight: 48,
+          borderRadius: 14,
+          borderCurve: "continuous",
+          borderWidth: 1,
+          borderStyle: "dashed",
+          borderColor: brand.primary,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+        }}>
+        <SymbolView name={ADD_ICON} tintColor={brand.primary} size={16} weight="semibold" />
+        <Text style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>{customLabel}</Text>
+      </PressableScale>
     </View>
   );
 }
 
-function AddChip({ label, onPress, testID }: { label: string; onPress: () => void; testID?: string }) {
+function AddOption({ label, icon, onPress, testID }: { label: string; icon: Symbol; onPress: () => void; testID?: string }) {
   return (
     <PressableScale
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={`Tambah ${label}`}
       onPress={onPress}
+      containerStyle={{ flexGrow: 1, flexBasis: "40%" }}
       style={{
-        minHeight: 40,
-        paddingHorizontal: 14,
-        borderRadius: 999,
-        borderWidth: 1,
-        borderColor: brand.primary,
+        minHeight: 52,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 14,
+        borderCurve: "continuous",
         backgroundColor: brand.primaryTint,
         flexDirection: "row",
         alignItems: "center",
-        gap: 6,
+        gap: 8,
       }}>
-      <SymbolView name={{ ios: "plus", android: "add", web: "add" }} tintColor={brand.primary} size={13} weight="semibold" />
-      <Text numberOfLines={1} style={{ color: brand.primary, fontSize: 15, fontWeight: "600" }}>
+      <SymbolView name={icon} tintColor={brand.primary} size={18} weight="semibold" />
+      <Text style={{ flex: 1, color: brand.primary, fontSize: 14, lineHeight: 18, fontWeight: "600" }}>
         {label}
       </Text>
     </PressableScale>

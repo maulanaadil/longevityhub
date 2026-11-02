@@ -1,0 +1,293 @@
+"use client";
+
+import { PROGRAM_WEEKS } from "@repo/contracts";
+import { useActionState, useState, type ReactNode } from "react";
+
+import { Drawer } from "@/components/drawer";
+import { Button } from "@/components/ui";
+import { addDays, wallClock } from "@/lib/calendar";
+import { formatBirthDate, formatScheduleTime } from "@/lib/format";
+
+import { startProgram, type ActionState } from "../actions";
+
+const START_CHOICES = 14;
+const weekday = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+const dayMonth = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const longDay = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
+
+export type CommunitySession = { startsAt: string; educationTopic: string };
+
+const firstSessionIn = (
+  sessions: CommunitySession[],
+  timezone: string,
+  start: string,
+  end: string,
+) =>
+  sessions
+    .filter((s) => {
+      const day = wallClock(s.startsAt, timezone).day;
+      return day >= start && day <= end;
+    })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+
+const sectionTitle = "text-[15px] font-semibold text-ink";
+
+export function ImplementationDrawer({
+  programId,
+  memberName,
+  coachName,
+  today,
+  timezone,
+  membershipEnd,
+  sessions,
+}: {
+  programId: string;
+  memberName: string;
+  coachName: string | null;
+  today: string;
+  timezone: string;
+  membershipEnd: string | null;
+  sessions: CommunitySession[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [session, setSession] = useState(0);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setSession((n) => n + 1);
+          setOpen(true);
+        }}
+        aria-haspopup="dialog"
+        className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-full bg-brand px-4 text-[14px] font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        Buat jadwal pelaksanaan
+      </button>
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Jadwal pelaksanaan program"
+        subtitle={`${memberName}${coachName ? ` · bersama ${coachName}` : ""}`}
+      >
+        <ImplementationForm
+          key={session}
+          programId={programId}
+          today={today}
+          timezone={timezone}
+          coachName={coachName}
+          membershipEnd={membershipEnd}
+          sessions={sessions}
+          onCancel={() => setOpen(false)}
+        />
+      </Drawer>
+    </>
+  );
+}
+
+function ImplementationForm({
+  programId,
+  today,
+  timezone,
+  coachName,
+  membershipEnd,
+  sessions,
+  onCancel,
+}: {
+  programId: string;
+  today: string;
+  timezone: string;
+  coachName: string | null;
+  membershipEnd: string | null;
+  sessions: CommunitySession[];
+  onCancel: () => void;
+}) {
+  const [state, action, saving] = useActionState<ActionState, FormData>(
+    startProgram.bind(null, programId),
+    {},
+  );
+  const [startDate, setStartDate] = useState(today);
+  const endDate = addDays(startDate, PROGRAM_WEEKS * 7 - 1);
+  const firstSession = firstSessionIn(sessions, timezone, startDate, endDate);
+  const days = Array.from({ length: START_CHOICES }, (_, i) =>
+    addDays(today, i),
+  );
+  const shortMembership = !!membershipEnd && membershipEnd < endDate;
+
+  return (
+    <form action={action} className="flex min-h-0 flex-1 flex-col">
+      <input type="hidden" name="startDate" value={startDate} />
+      <div className="flex flex-1 flex-col gap-7 overflow-y-auto px-6 py-6">
+        <fieldset className="flex flex-col gap-3">
+          <legend className={`${sectionTitle} mb-1`}>
+            1. Pilih tanggal mulai
+          </legend>
+          <p className="text-[14px] leading-snug text-muted">
+            Minggu pertama dimulai pada tanggal ini. Program berjalan{" "}
+            {PROGRAM_WEEKS} minggu.
+          </p>
+          <div className="grid grid-cols-7 gap-1.5">
+            {days.map((day) => {
+              const selected = day === startDate;
+              return (
+                <label
+                  key={day}
+                  className={`flex cursor-pointer flex-col items-center rounded-xl border py-2 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${
+                    selected
+                      ? "border-brand bg-brand text-white"
+                      : "border-field bg-white text-ink hover:border-brand/50 hover:bg-brand-tint/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="startDay"
+                    value={day}
+                    checked={selected}
+                    onChange={() => setStartDate(day)}
+                    aria-label={longDay.format(asDate(day))}
+                    className="sr-only"
+                  />
+                  <span
+                    className={`text-[11px] font-semibold uppercase ${selected ? "text-white/80" : "text-muted"}`}
+                  >
+                    {day === today ? "Hari ini" : weekday.format(asDate(day))}
+                  </span>
+                  <span className="text-[14px] font-semibold tabular-nums">
+                    {dayMonth.format(asDate(day))}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-[14px]">
+            <div>
+              <dt className="text-muted">Mulai</dt>
+              <dd className="font-semibold text-ink">
+                {formatBirthDate(startDate)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Berakhir</dt>
+              <dd className="font-semibold text-ink">
+                {formatBirthDate(endDate)}
+              </dd>
+            </div>
+          </dl>
+          {shortMembership && (
+            <p
+              role="note"
+              className="rounded-2xl bg-warning-tint px-4 py-3 text-[14px] leading-snug text-warning"
+            >
+              <span className="font-semibold">
+                Membership berakhir {formatBirthDate(membershipEnd)}
+              </span>
+              , sebelum program selesai. Coaching setelah tanggal itu baru bisa
+              dipesan bila member memperpanjang membership.
+            </p>
+          )}
+        </fieldset>
+
+        <section className="flex flex-col gap-3">
+          <h3 className={sectionTitle}>2. Sesi komunitas mingguan</h3>
+          <p className="text-[14px] leading-snug text-muted">
+            2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member
+            otomatis terdaftar di setiap sesi selama periode program, termasuk
+            sesi yang dibuat Health Coach nanti.
+          </p>
+          {firstSession ? (
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-[14px]">
+              <div>
+                <dt className="text-muted">Sesi pertama</dt>
+                <dd className="font-semibold text-ink">
+                  {formatScheduleTime(firstSession.startsAt)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-muted">Topik</dt>
+                <dd className="font-semibold text-ink">
+                  {firstSession.educationTopic}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-field px-4 py-3 text-[14px] leading-snug text-muted">
+              Belum ada sesi komunitas dalam periode ini. Member otomatis
+              terdaftar begitu Health Coach membuat sesi mingguan di aplikasi.
+            </p>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <h3 className={sectionTitle}>Setelah disimpan</h3>
+          <ul className="flex flex-col gap-2 text-[14px] leading-snug text-ink">
+            <Outcome>
+              Status program menjadi <strong>Berjalan</strong> mulai{" "}
+              {formatBirthDate(startDate)}.
+            </Outcome>
+            <Outcome>
+              Member memilih sendiri jam coaching 1:1 (15 menit, 1× per minggu)
+              {coachName ? ` bersama ${coachName}` : ""} di aplikasi.
+            </Outcome>
+            <Outcome>
+              Member terdaftar di sesi komunitas mingguan di Hub selama periode
+              program.
+            </Outcome>
+            <Outcome>Member dan Health Coach mendapat notifikasi.</Outcome>
+          </ul>
+        </section>
+      </div>
+
+      <footer className="flex flex-col gap-3 border-t border-line px-6 py-4">
+        {state.error && (
+          <p role="alert" className="text-[14px] text-danger">
+            {state.error}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <Button type="submit" disabled={saving} className="flex-1">
+            {saving ? "Menyimpan…" : "Mulai program"}
+          </Button>
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Batal
+          </Button>
+        </div>
+      </footer>
+    </form>
+  );
+}
+
+function Outcome({ children }: { children: ReactNode }) {
+  return (
+    <li className="flex gap-2">
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden
+        className="mt-0.5 size-4 shrink-0 text-success"
+      >
+        <path
+          d="M3.5 8.5l3 3 6-7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{children}</span>
+    </li>
+  );
+}

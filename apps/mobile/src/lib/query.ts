@@ -45,7 +45,6 @@ export const keys = {
   programDetail: (programId: string) => ["programs", "detail", programId] as const,
   communityEvents: ["community-events"] as const,
   communityEvent: (eventId: string) => ["community-events", "detail", eventId] as const,
-  communityCandidates: (eventId: string) => ["community-events", "candidates", eventId] as const,
   myCommunityEvents: ["community-events", "mine"] as const,
   notifications: ["notifications"] as const,
 };

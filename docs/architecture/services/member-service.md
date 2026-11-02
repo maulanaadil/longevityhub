@@ -129,7 +129,7 @@ flowchart TD
   D -- "DISETUJUI" --> F["PILIH_COACH: member memilih Health Coach Hub"]
   F --> G["MENUNGGU_JADWAL"]
   G -- "coach dipilih + membership aktif" --> H["notifikasi ke Admin Hub / Hub Lead"]
-  H --> I["Admin Hub: tanggal mulai (12 minggu) + seri sesi komunitas opsional → BERJALAN"]
+  H --> I["Admin Hub: tanggal mulai (12 minggu) → BERJALAN, otomatis ikut sesi komunitas"]
   I --> J["Member memesan SESI_COACHING 15 menit, satu per minggu program"]
 ```
 
@@ -138,7 +138,7 @@ flowchart TD
 - **Coach is chosen by the member** (`PUT /v1/me/program/coach`); Admin Hub no longer assigns it. It can change until the implementation is scheduled. The choice is copied to the active `periode_membership`, and to the membership opened later at payment.
 - **Admin Hub is told once** both conditions hold: coach chosen and membership active, from whichever happens second (coach choice or invoice verification). Payment is not blocked by the program state; the app orders the journey.
 - **Privacy**: Admin Hub sees status, coach and period, never the program content or clinical notes; another Health Coach gets `404`. Notification text is lock-screen safe: no names or program details.
-- **Sesi komunitas** (`acara_komunitas`): Admin Hub creates weekly 2-hour sessions (1 jam edukasi, 1 jam latihan bersama), optionally as a series of up to 12 weeks. Admin Hub or the member's coach assigns members in `MENUNGGU_JADWAL`/`BERJALAN`. A member attends at most one session per Monday–Sunday week in hub time (advisory lock per member); series joins skip taken weeks.
+- **Sesi komunitas** (`acara_komunitas`): a Health Coach or Admin Hub creates weekly 2-hour sessions (1 jam edukasi, 1 jam latihan bersama), optionally as a series of up to 12 weeks. Every member with a `BERJALAN` program at the Hub is enrolled automatically in each session inside their program period, both when a session is created and when a program starts; there is no manual assignment. A member attends at most one session per Monday–Sunday week in hub time, so enrolment skips weeks they already have (advisory lock per Hub). Any Health Coach of the Hub records `kehadiran` (`PUT /v1/community-events/{eventId}/attendance`) from the session start until midnight after the session day in hub time; afterwards only Admin Hub can correct it (audited).
 - **Sesi coaching**: one `SESI_COACHING` per program week, 15 minutes with the chosen coach, booked or moved by the member within the program period; a week with a `SELESAI` session is closed. Staff cannot create this type. The coach is locked (`officer:` advisory lock) against double booking.
 - **Notifications** are written after the business transaction commits and never fail the request. Push goes through Expo (`PUSH_TRANSPORT=expo`, optional `EXPO_ACCESS_TOKEN`); unregistered tokens are deleted. `PUSH_TRANSPORT=log` only logs.
 

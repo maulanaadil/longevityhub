@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
+  EMERGENCY_RELATIONSHIPS,
   ERROR_TITLES,
   ErrorCode,
   EventPayloads,
@@ -10,6 +11,7 @@ import {
   PackageInput,
   ProgramContent,
   ProgramDecisionRequest,
+  PROGRAM_OPTIONS,
   PROGRAM_SUGGESTIONS,
 } from "../src";
 
@@ -176,5 +178,29 @@ describe("program", () => {
     expect(
       ProgramDecisionRequest.safeParse({ decision: "DISETUJUI" }).success,
     ).toBe(true);
+  });
+});
+
+describe("choice options", () => {
+  it("offer every program suggestion, so saved drafts reopen on their option", () => {
+    const units = PROGRAM_OPTIONS.exerciseUnits as readonly string[];
+    for (const s of PROGRAM_SUGGESTIONS.exercises)
+      expect(units).toContain(s.unit);
+    expect(PROGRAM_OPTIONS.mealUnits).toContain(PROGRAM_SUGGESTIONS.mealUnit);
+    for (const s of PROGRAM_SUGGESTIONS.nutrition) {
+      expect(PROGRAM_OPTIONS.nutritionTimings).toContain(s.timing);
+      expect(PROGRAM_OPTIONS.nutritionUnits).toContain(s.unit);
+    }
+  });
+
+  it("keep each list short and free of duplicates", () => {
+    for (const list of [
+      EMERGENCY_RELATIONSHIPS,
+      ...Object.values(PROGRAM_OPTIONS),
+    ]) {
+      const keys = list.map((o) => o.toLowerCase());
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(list.length).toBeLessThanOrEqual(8);
+    }
   });
 });

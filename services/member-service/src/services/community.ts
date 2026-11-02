@@ -1,22 +1,16 @@
+import { and, asc, count, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import {
-  and,
-  asc,
-  count,
-  eq,
-  gt,
-  gte,
-  inArray,
-  lt,
-  ne,
-  sql,
-} from "drizzle-orm";
-import { COMMUNITY_SESSION, type CommunityEventView } from "@repo/contracts";
+  COMMUNITY_SESSION,
+  type Attendance,
+  type CommunityEventView,
+} from "@repo/contracts";
 import {
   AppError,
   atLocalTime,
   hasAnyRole,
   hubScope,
   localDate,
+  nextLocalDate,
   uuidv7,
   withTransaction,
   type ActionContext,
@@ -25,12 +19,13 @@ import {
 } from "@repo/service-kit";
 import type { z } from "zod";
 import type {
-  AssignParticipantsRequest as AssignSchema,
   CreateCommunityEventRequest as CreateSchema,
+  RecordAttendanceRequest,
 } from "@repo/contracts";
 import {
   communityEvents,
   communityParticipants,
+  hubRefs,
   profiles,
   programs,
 } from "../db/schema";
@@ -39,7 +34,9 @@ import { notify, NOTIFICATION_COPY } from "./notifications";
 import { hubPlace, memberProfile } from "./schedules";
 
 type EventRow = typeof communityEvents.$inferSelect;
+type Enrolment = { profileId: string; startDate: string; endDate: string };
 const WEEK_MS = 7 * 86_400_000;
+const DEFAULT_TIMEZONE = "Asia/Jakarta";
 
 /** Monday 00:00 to the next Monday 00:00 in hub time; a member joins at most one sesi komunitas per week. */
 export const hubWeek = (at: Date, timezone: string) => {
@@ -52,19 +49,38 @@ export const hubWeek = (at: Date, timezone: string) => {
   return { start, end: new Date(start.getTime() + WEEK_MS) };
 };
 
-/** Locks the member's community sign-ups, then checks the week of `event` has no other session. */
-export const assertCommunityWeekFree = async (
-  tx: DbOrTx,
-  profileId: string,
-  event: { id: string; startsAt: Date },
-  timezone: string,
-) => {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtext(${`community:${profileId}`}))`,
+export const attendanceLocksAt = (startsAt: Date, timezone: string) =>
+  atLocalTime(nextLocalDate(localDate(startsAt, timezone)), "00:00", timezone);
+
+/** Serialises enrolment per hub, so a session created while a program starts cannot miss that member. */
+export const lockHubCommunity = (tx: DbOrTx, hubId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${`community-hub:${hubId}`}))`,
   );
-  const week = hubWeek(event.startsAt, timezone);
-  const [other] = await tx
-    .select({ id: communityEvents.id })
+
+/** Joins each member to the sessions inside their program period, oldest first, skipping weeks they already have. */
+export const enrolMembers = async (
+  tx: DbOrTx,
+  input: {
+    events: EventRow[];
+    members: Enrolment[];
+    timezone: string;
+    assignedBy: string;
+  },
+) => {
+  const events = [...input.events].sort(
+    (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+  );
+  const first = events[0];
+  const last = events.at(-1);
+  if (!first || !last || !input.members.length) return [];
+  const weekKey = (profileId: string, at: Date) =>
+    `${profileId}:${hubWeek(at, input.timezone).start.toISOString()}`;
+  const existing = await tx
+    .select({
+      profileId: communityParticipants.profileId,
+      startsAt: communityEvents.startsAt,
+    })
     .from(communityParticipants)
     .innerJoin(
       communityEvents,
@@ -72,22 +88,62 @@ export const assertCommunityWeekFree = async (
     )
     .where(
       and(
-        eq(communityParticipants.profileId, profileId),
-        ne(communityEvents.id, event.id),
+        inArray(
+          communityParticipants.profileId,
+          input.members.map((m) => m.profileId),
+        ),
         ne(communityEvents.status, "DIBATALKAN"),
-        gte(communityEvents.startsAt, week.start),
-        lt(communityEvents.startsAt, week.end),
+        gte(
+          communityEvents.startsAt,
+          hubWeek(first.startsAt, input.timezone).start,
+        ),
+        lt(
+          communityEvents.startsAt,
+          hubWeek(last.startsAt, input.timezone).end,
+        ),
       ),
-    )
-    .limit(1);
-  if (other)
-    throw new AppError("COMMUNITY_WEEK_TAKEN", { extra: { profileId } });
+    );
+  const taken = new Set(existing.map((r) => weekKey(r.profileId, r.startsAt)));
+  const joined: { profileId: string; event: EventRow }[] = [];
+  for (const event of events) {
+    const day = localDate(event.startsAt, input.timezone);
+    for (const m of input.members) {
+      if (day < m.startDate || day > m.endDate) continue;
+      const key = weekKey(m.profileId, event.startsAt);
+      if (taken.has(key)) continue;
+      taken.add(key);
+      joined.push({ profileId: m.profileId, event });
+    }
+  }
+  if (joined.length)
+    await tx
+      .insert(communityParticipants)
+      .values(
+        joined.map((j) => ({
+          eventId: j.event.id,
+          profileId: j.profileId,
+          assignedBy: input.assignedBy,
+        })),
+      )
+      .onConflictDoNothing();
+  return joined;
+};
+
+const timezones = async (db: DbOrTx, hubIds: string[]) => {
+  if (!hubIds.length) return new Map<string, string>();
+  const rows = await db
+    .select({ hubId: hubRefs.hubId, timezone: hubRefs.timezone })
+    .from(hubRefs)
+    .where(inArray(hubRefs.hubId, [...new Set(hubIds)]));
+  return new Map(rows.map((r) => [r.hubId, r.timezone]));
 };
 
 const toView = (
   e: EventRow,
+  timezone: string,
   participantCount: number,
   participants: CommunityEventView["participants"] = [],
+  myAttendance?: Attendance | null,
 ): CommunityEventView => ({
   eventId: e.id,
   seriesId: e.seriesId,
@@ -103,6 +159,8 @@ const toView = (
   status: e.status,
   participantCount,
   participants,
+  attendanceLocksAt: attendanceLocksAt(e.startsAt, timezone).toISOString(),
+  ...(myAttendance === undefined ? {} : { myAttendance }),
   createdAt: e.createdAt.toISOString(),
 });
 
@@ -124,12 +182,18 @@ const participantsOf = async (db: DbOrTx, eventId: string) =>
         fullName: profiles.fullName,
         memberNumber: profiles.memberNumber,
         assignedAt: communityParticipants.assignedAt,
+        attendance: communityParticipants.attendance,
+        attendanceRecordedAt: communityParticipants.attendanceRecordedAt,
       })
       .from(communityParticipants)
       .innerJoin(profiles, eq(profiles.id, communityParticipants.profileId))
       .where(eq(communityParticipants.eventId, eventId))
       .orderBy(asc(profiles.fullName))
-  ).map((r) => ({ ...r, assignedAt: r.assignedAt.toISOString() }));
+  ).map((r) => ({
+    ...r,
+    assignedAt: r.assignedAt.toISOString(),
+    attendanceRecordedAt: r.attendanceRecordedAt?.toISOString() ?? null,
+  }));
 
 const loadEvent = async (db: DbOrTx, actor: Principal, eventId: string) => {
   const [e] = await db
@@ -153,7 +217,7 @@ const actorHub = (actor: Principal, hubId: string | undefined) => {
   });
 };
 
-/** Admin Hub creates the weekly sesi komunitas (2 jam), optionally repeated for several weeks as one series. */
+/** Health Coach or Admin Hub sets the weekly sesi komunitas (2 jam); every member with a running program joins. */
 export const createEvents = async (
   deps: MemberDeps,
   ctx: ActionContext,
@@ -171,7 +235,8 @@ export const createEvents = async (
       ],
     });
   const seriesId = uuidv7();
-  return withTransaction(deps.db, async (tx) => {
+  const { rows, joined } = await withTransaction(deps.db, async (tx) => {
+    await lockHubCommunity(tx, hubId);
     const rows = await tx
       .insert(communityEvents)
       .values(
@@ -188,15 +253,73 @@ export const createEvents = async (
         })),
       )
       .returning();
+    const running = await tx
+      .select({
+        profileId: programs.profileId,
+        startDate: programs.startDate,
+        endDate: programs.endDate,
+        userId: profiles.userId,
+      })
+      .from(programs)
+      .innerJoin(profiles, eq(profiles.id, programs.profileId))
+      .where(and(eq(programs.hubId, hubId), eq(programs.status, "BERJALAN")));
+    const joined = await enrolMembers(tx, {
+      events: rows,
+      members: running.flatMap((r) =>
+        r.startDate && r.endDate
+          ? [
+              {
+                profileId: r.profileId,
+                startDate: r.startDate,
+                endDate: r.endDate,
+              },
+            ]
+          : [],
+      ),
+      timezone: hub.timezone,
+      assignedBy: actor.userId,
+    });
     await recordAudit(tx, ctx, {
       action: "community_event.created",
       entity: "acara_komunitas",
       entityId: seriesId,
       hubId,
-      after: { startsAt: input.startsAt, repeatWeeks: input.repeatWeeks },
+      after: {
+        startsAt: input.startsAt,
+        repeatWeeks: input.repeatWeeks,
+        enrolled: new Set(joined.map((j) => j.profileId)).size,
+      },
     });
-    return { items: rows.map((r) => toView(r, 0)) };
+    const userOf = new Map(running.map((r) => [r.profileId, r.userId]));
+    return {
+      rows,
+      joined: joined.map((j) => ({ ...j, userId: userOf.get(j.profileId)! })),
+    };
   });
+
+  const firstFor = new Map<string, EventRow>();
+  for (const j of joined)
+    if (!firstFor.has(j.userId)) firstFor.set(j.userId, j.event);
+  for (const [userId, event] of firstFor)
+    await notify(deps, {
+      userIds: [userId],
+      hubId,
+      type: "SESI_KOMUNITAS",
+      copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
+        startsAt: event.startsAt,
+        location: event.location,
+        timezone: hub.timezone,
+      }),
+      target: { kind: "COMMUNITY_EVENT", id: event.id },
+    });
+
+  const n = await counts(
+    deps.db,
+    rows.map((r) => r.id),
+  );
+  return {
+    items: rows.map((r) => toView(r, hub.timezone, n.get(r.id) ?? 0)),
+  };
 };
 
 export const listEvents = async (
@@ -228,7 +351,15 @@ export const listEvents = async (
     deps.db,
     rows.map((r) => r.id),
   );
-  return { items: rows.map((r) => toView(r, n.get(r.id) ?? 0)) };
+  const zones = await timezones(
+    deps.db,
+    rows.map((r) => r.hubId),
+  );
+  return {
+    items: rows.map((r) =>
+      toView(r, zones.get(r.hubId) ?? DEFAULT_TIMEZONE, n.get(r.id) ?? 0),
+    ),
+  };
 };
 
 export const eventDetail = async (
@@ -237,8 +368,14 @@ export const eventDetail = async (
   eventId: string,
 ) => {
   const e = await loadEvent(deps.db, actor, eventId);
+  const hub = await getHub(deps.db, e.hubId);
   const participants = await participantsOf(deps.db, e.id);
-  return toView(e, participants.length, participants);
+  return toView(
+    e,
+    hub?.timezone ?? DEFAULT_TIMEZONE,
+    participants.length,
+    participants,
+  );
 };
 
 export const cancelEvent = async (
@@ -246,243 +383,116 @@ export const cancelEvent = async (
   ctx: ActionContext,
   actor: Principal,
   eventId: string,
-) =>
-  withTransaction(deps.db, async (tx) => {
+) => {
+  await withTransaction(deps.db, async (tx) => {
     const e = await loadEvent(tx, actor, eventId);
     if (e.status !== "TERJADWAL")
       throw new AppError("INVALID_STATUS_TRANSITION", {
         extra: { status: e.status },
       });
-    const [row] = await tx
+    await tx
       .update(communityEvents)
       .set({ status: "DIBATALKAN" })
-      .where(eq(communityEvents.id, e.id))
-      .returning();
+      .where(eq(communityEvents.id, e.id));
     await recordAudit(tx, ctx, {
       action: "community_event.cancelled",
       entity: "acara_komunitas",
       entityId: e.id,
       hubId: e.hubId,
     });
-    const participants = await participantsOf(tx, e.id);
-    return toView(row!, participants.length, participants);
   });
-
-/** Members with a chosen coach; a Health Coach only sees and assigns their own members. */
-const candidatePrograms = (db: DbOrTx, actor: Principal, hubId: string) => {
-  const coachOnly =
-    hasAnyRole(actor, ["HEALTH_COACH"]) &&
-    !hasAnyRole(actor, ["ADMIN_CRM", "HUB_LEAD", "SUPER_ADMIN_IT"]);
-  return db
-    .select({
-      profileId: programs.profileId,
-      coachUserId: programs.coachUserId,
-      coachName: programs.coachName,
-      fullName: profiles.fullName,
-      memberNumber: profiles.memberNumber,
-    })
-    .from(programs)
-    .innerJoin(profiles, eq(profiles.id, programs.profileId))
-    .where(
-      and(
-        eq(programs.hubId, hubId),
-        inArray(programs.status, ["MENUNGGU_JADWAL", "BERJALAN"]),
-        coachOnly ? eq(programs.coachUserId, actor.userId) : undefined,
-      ),
-    )
-    .orderBy(asc(profiles.fullName));
+  return eventDetail(deps, actor, eventId);
 };
 
-export const candidates = async (
-  deps: MemberDeps,
-  actor: Principal,
-  eventId: string,
-) => {
-  const e = await loadEvent(deps.db, actor, eventId);
-  const hub = await getHub(deps.db, e.hubId);
-  const week = hubWeek(e.startsAt, hub?.timezone ?? "Asia/Jakarta");
-  const rows = await candidatePrograms(deps.db, actor, e.hubId);
-  const signups = rows.length
-    ? await deps.db
-        .select({
-          profileId: communityParticipants.profileId,
-          eventId: communityParticipants.eventId,
-        })
-        .from(communityParticipants)
-        .innerJoin(
-          communityEvents,
-          eq(communityEvents.id, communityParticipants.eventId),
-        )
-        .where(
-          and(
-            inArray(
-              communityParticipants.profileId,
-              rows.map((r) => r.profileId),
-            ),
-            ne(communityEvents.status, "DIBATALKAN"),
-            gte(communityEvents.startsAt, week.start),
-            lt(communityEvents.startsAt, week.end),
-          ),
-        )
-    : [];
-  return {
-    items: rows.map((r) => ({
-      profileId: r.profileId,
-      fullName: r.fullName,
-      memberNumber: r.memberNumber,
-      coach:
-        r.coachUserId && r.coachName
-          ? { userId: r.coachUserId, name: r.coachName }
-          : null,
-      assigned: signups.some(
-        (s) => s.profileId === r.profileId && s.eventId === e.id,
-      ),
-      busyThatWeek: signups.some(
-        (s) => s.profileId === r.profileId && s.eventId !== e.id,
-      ),
-    })),
-  };
-};
-
-/**
- * Admin Hub or the member's Health Coach adds members to a session; with `wholeSeries` they also join the
- * later sessions of the series, skipping weeks where they already attend another one.
- */
-export const assignParticipants = async (
+/** Any Health Coach of the Hub records attendance from the start until the end of the session day; Admin Hub may correct it later. */
+export const recordAttendance = async (
   deps: MemberDeps,
   ctx: ActionContext,
   actor: Principal,
   eventId: string,
-  input: z.output<typeof AssignSchema>,
+  input: RecordAttendanceRequest,
 ) => {
-  const e = await loadEvent(deps.db, actor, eventId);
-  if (e.status !== "TERJADWAL" || e.startsAt.getTime() <= Date.now())
-    throw new AppError("INVALID_STATUS_TRANSITION", {
-      extra: { status: e.status },
-    });
-  const hub = await getHub(deps.db, e.hubId);
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
-  const allowed = await candidatePrograms(deps.db, actor, e.hubId);
-  const people = input.profileIds.map((id) => {
-    const p = allowed.find((a) => a.profileId === id);
-    if (!p)
-      throw new AppError("REGISTRATION_NOT_FOUND", {
-        extra: { profileId: id },
-      });
-    return p;
-  });
-  const later = input.wholeSeries
-    ? await deps.db
-        .select()
-        .from(communityEvents)
-        .where(
-          and(
-            eq(communityEvents.seriesId, e.seriesId),
-            eq(communityEvents.status, "TERJADWAL"),
-            gt(communityEvents.startsAt, e.startsAt),
-          ),
-        )
-        .orderBy(asc(communityEvents.startsAt))
-    : [];
-
-  const added = await withTransaction(deps.db, async (tx) => {
-    const newlyAdded: string[] = [];
-    for (const person of people) {
-      await assertCommunityWeekFree(tx, person.profileId, e, timezone);
-      const [row] = await tx
-        .insert(communityParticipants)
-        .values({
-          eventId: e.id,
-          profileId: person.profileId,
-          assignedBy: actor.userId,
-        })
-        .onConflictDoNothing()
-        .returning();
-      if (row) newlyAdded.push(person.profileId);
-      for (const next of later) {
-        try {
-          await tx.transaction(async (sp) => {
-            await assertCommunityWeekFree(sp, person.profileId, next, timezone);
-            await sp
-              .insert(communityParticipants)
-              .values({
-                eventId: next.id,
-                profileId: person.profileId,
-                assignedBy: actor.userId,
-              })
-              .onConflictDoNothing();
-          });
-        } catch (err) {
-          if (!(err instanceof AppError && err.code === "COMMUNITY_WEEK_TAKEN"))
-            throw err;
-        }
-      }
-    }
-    await recordAudit(tx, ctx, {
-      action: "community_event.participants_assigned",
-      entity: "acara_komunitas",
-      entityId: e.id,
-      hubId: e.hubId,
-      after: { profileIds: input.profileIds, wholeSeries: input.wholeSeries },
-    });
-    return newlyAdded;
-  });
-
-  if (added.length) {
-    const users = await deps.db
-      .select({ userId: profiles.userId })
-      .from(profiles)
-      .where(inArray(profiles.id, added));
-    await notify(deps, {
-      userIds: users.map((u) => u.userId),
-      hubId: e.hubId,
-      type: "SESI_KOMUNITAS",
-      copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
-        startsAt: e.startsAt,
-        location: e.location,
-        timezone,
-      }),
-      target: { kind: "COMMUNITY_EVENT", id: e.id },
-    });
-  }
-  return eventDetail(deps, actor, e.id);
-};
-
-export const removeParticipant = async (
-  deps: MemberDeps,
-  ctx: ActionContext,
-  actor: Principal,
-  eventId: string,
-  profileId: string,
-) => {
-  const e = await loadEvent(deps.db, actor, eventId);
-  const allowed = await candidatePrograms(deps.db, actor, e.hubId);
-  if (!allowed.some((a) => a.profileId === profileId))
-    throw new AppError("REGISTRATION_NOT_FOUND");
   await withTransaction(deps.db, async (tx) => {
-    await tx
-      .delete(communityParticipants)
-      .where(
-        and(
-          eq(communityParticipants.eventId, e.id),
-          eq(communityParticipants.profileId, profileId),
-        ),
-      );
+    const e = await loadEvent(tx, actor, eventId);
+    if (e.status === "DIBATALKAN")
+      throw new AppError("INVALID_STATUS_TRANSITION", {
+        extra: { status: e.status },
+      });
+    const now = new Date();
+    if (now < e.startsAt) throw new AppError("ATTENDANCE_NOT_OPEN");
+    const hub = await getHub(tx, e.hubId);
+    const hubAdmin = hasAnyRole(actor, [
+      "ADMIN_CRM",
+      "HUB_LEAD",
+      "SUPER_ADMIN_IT",
+    ]);
+    if (
+      !hubAdmin &&
+      now >= attendanceLocksAt(e.startsAt, hub?.timezone ?? DEFAULT_TIMEZONE)
+    )
+      throw new AppError("ATTENDANCE_LOCKED");
+
+    const current = await tx
+      .select({
+        profileId: communityParticipants.profileId,
+        attendance: communityParticipants.attendance,
+      })
+      .from(communityParticipants)
+      .where(eq(communityParticipants.eventId, e.id));
+    const before = new Map(current.map((p) => [p.profileId, p.attendance]));
+    const unknown = input.items.flatMap((item, i) =>
+      before.has(item.profileId)
+        ? []
+        : [
+            {
+              path: `items.${i}.profileId`,
+              message: "Member tidak terdaftar di sesi ini",
+            },
+          ],
+    );
+    if (unknown.length)
+      throw new AppError("VALIDATION_FAILED", { fieldErrors: unknown });
+
+    for (const item of input.items)
+      await tx
+        .update(communityParticipants)
+        .set({
+          attendance: item.attendance,
+          attendanceRecordedBy: actor.userId,
+          attendanceRecordedAt: now,
+        })
+        .where(
+          and(
+            eq(communityParticipants.eventId, e.id),
+            eq(communityParticipants.profileId, item.profileId),
+          ),
+        );
     await recordAudit(tx, ctx, {
-      action: "community_event.participant_removed",
+      action: "community_event.attendance_recorded",
       entity: "acara_komunitas",
       entityId: e.id,
       hubId: e.hubId,
-      after: { profileId },
+      before: Object.fromEntries(
+        input.items.map((item) => [
+          item.profileId,
+          before.get(item.profileId) ?? null,
+        ]),
+      ),
+      after: Object.fromEntries(
+        input.items.map((item) => [item.profileId, item.attendance]),
+      ),
     });
   });
-  return eventDetail(deps, actor, e.id);
+  return eventDetail(deps, actor, eventId);
 };
 
 export const myEvents = async (deps: MemberDeps, userId: string) => {
   const p = await memberProfile(deps.db, userId);
   const rows = await deps.db
-    .select({ e: communityEvents })
+    .select({
+      e: communityEvents,
+      attendance: communityParticipants.attendance,
+    })
     .from(communityParticipants)
     .innerJoin(
       communityEvents,
@@ -495,5 +505,9 @@ export const myEvents = async (deps: MemberDeps, userId: string) => {
       ),
     )
     .orderBy(asc(communityEvents.startsAt));
-  return { items: rows.map((r) => toView(r.e, 0)) };
+  const timezone =
+    (await getHub(deps.db, p.hubId))?.timezone ?? DEFAULT_TIMEZONE;
+  return {
+    items: rows.map((r) => toView(r.e, timezone, 0, [], r.attendance)),
+  };
 };

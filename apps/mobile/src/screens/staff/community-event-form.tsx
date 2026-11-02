@@ -88,7 +88,7 @@ export function CommunityEventForm() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
       <ScreenScroll testID="community-form" hasTopBar>
-        <Title subtitle="2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member ditambahkan setelah sesi dibuat.">
+        <Title subtitle="2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Setiap member dengan program berjalan otomatis terdaftar dan mendapat notifikasi.">
           Buat sesi komunitas
         </Title>
 

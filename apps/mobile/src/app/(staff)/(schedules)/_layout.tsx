@@ -15,10 +15,6 @@ export default function SchedulesStack() {
       <Stack.Screen name="community-event/[eventId]" />
       <Stack.Screen name="new-community-event" />
       <Stack.Screen
-        name="community-assign/[eventId]"
-        options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }}
-      />
-      <Stack.Screen
         name="baseline-domain/[profileId]/[domain]"
         options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }}
       />

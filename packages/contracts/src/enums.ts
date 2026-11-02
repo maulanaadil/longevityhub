@@ -183,6 +183,9 @@ export type ScheduleType = z.infer<typeof ScheduleType>;
 export const ScheduleStatus = z.enum(["TERJADWAL", "SELESAI", "DIBATALKAN"]);
 export type ScheduleStatus = z.infer<typeof ScheduleStatus>;
 
+export const Attendance = z.enum(["HADIR", "TIDAK_HADIR", "IZIN"]);
+export type Attendance = z.infer<typeof Attendance>;
+
 /** The eight Paspor Sehat baseline domains (SRS M1.2, Paspor pp. 6–10), in print order. */
 export const BaselineDomain = z.enum([
   "INDEKS_TUBUH",

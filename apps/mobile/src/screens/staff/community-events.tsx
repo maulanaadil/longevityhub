@@ -52,7 +52,8 @@ const byWeek = (events: CommunityEventView[]) => {
 };
 
 export function CommunityEvents() {
-  const { isHubAdmin } = useRole();
+  const { isHubAdmin, isCoach } = useRole();
+  const canCreate = isHubAdmin || isCoach;
   const events = useCommunityEvents();
   const padding = useScreenPadding(true);
   const sections = byWeek(events.data ?? []);
@@ -74,7 +75,7 @@ export function CommunityEvents() {
               subtitle={`Seminggu sekali di Hub, ${COMMUNITY_SESSION.durationMinutes / 60} jam: 1 jam edukasi, lalu 1 jam latihan bersama.`}>
               Sesi komunitas
             </Title>
-            {isHubAdmin && (
+            {canCreate && (
               <Button testID="community-create" label="Buat sesi" onPress={() => router.push("/new-community-event")} />
             )}
           </View>
@@ -94,9 +95,9 @@ export function CommunityEvents() {
               testID="community-events-empty"
               title="Belum ada sesi komunitas"
               message={
-                isHubAdmin
-                  ? "Buat sesi mingguan supaya member bisa ikut edukasi dan latihan bersama di Hub."
-                  : "Admin Hub membuat sesi mingguan. Setelah ada, Anda bisa menambahkan member dampingan Anda."
+                canCreate
+                  ? "Buat sesi mingguan di Hub. Setiap member dengan program berjalan otomatis terdaftar."
+                  : "Health Coach atau Admin Hub membuat sesi mingguan di Hub ini."
               }
             />
           )

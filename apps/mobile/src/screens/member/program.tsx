@@ -7,7 +7,7 @@ import { Alert, Text, View } from "react-native";
 import { Button } from "@/components/button";
 import { Body, Card, Heading } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
-import { ProgramContentView, VersionCaption } from "@/components/program";
+import { ProgramContentView, ProgramTimeline, VersionCaption } from "@/components/program";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
@@ -41,7 +41,7 @@ export function MemberProgramScreen() {
   if (program.isError) return <ErrorState error={program.error} onRetry={() => program.refetch()} />;
 
   const p = program.data;
-  const [latest, ...older] = p.versions;
+  const [latest] = p.versions;
   const reviewing = p.status === "MENUNGGU_PERSETUJUAN" && latest && !latest.decision;
   const rejected = p.versions.find((v) => v.decision?.decision === "DITOLAK");
 
@@ -91,17 +91,7 @@ export function MemberProgramScreen() {
             )}
             <VersionCaption version={latest} />
             <ProgramContentView content={latest.content} />
-            {older.length > 0 && (
-              <Text style={{ color: colors.secondaryLabel, fontSize: 13, lineHeight: 18 }}>
-                {older
-                  .map((v) =>
-                    v.decision?.decision === "DITOLAK"
-                      ? `Versi ${v.version} Anda tolak: ${v.decision.reason}`
-                      : `Versi ${v.version}`,
-                  )
-                  .join("\n")}
-              </Text>
-            )}
+            <ProgramTimeline program={p} />
           </>
         )}
 

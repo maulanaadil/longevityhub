@@ -7,7 +7,6 @@ import { ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Row, SectionLabel } from "@/components/card";
-import { OptionRow } from "@/components/option-row";
 import { PressableScale } from "@/components/pressable-scale";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { useCommunityEvents } from "@/hooks/use-community";
@@ -24,23 +23,14 @@ const longDay = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeri
 
 const addDays = (day: string, n: number) => toIsoDate(new Date(parseLocalDate(day).getTime() + n * DAY_MS));
 
-type Series = { seriesId: string; first: CommunityEventView; inPeriod: number };
-
-const seriesOf = (events: CommunityEventView[], hubId: string, start: string, end: string): Series[] => {
+const firstSessionFrom = (events: CommunityEventView[], hubId: string, start: string, end: string) => {
   const now = Date.now();
-  const groups = new Map<string, CommunityEventView[]>();
-  for (const e of events) {
-    if (e.hubId !== hubId || e.status !== "TERJADWAL" || new Date(e.startsAt).getTime() <= now) continue;
-    groups.set(e.seriesId, [...(groups.get(e.seriesId) ?? []), e]);
-  }
-  return [...groups.entries()].map(([seriesId, list]) => {
-    const sorted = list.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    const inPeriod = sorted.filter((e) => {
+  return events
+    .filter((e) => {
       const day = toIsoDate(new Date(e.startsAt));
-      return day >= start && day <= end;
-    }).length;
-    return { seriesId, first: sorted[0]!, inPeriod };
-  });
+      return e.hubId === hubId && e.status === "TERJADWAL" && new Date(e.startsAt).getTime() > now && day >= start && day <= end;
+    })
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
 };
 
 export function ImplementationSheet({ programId }: { programId: string }) {
@@ -50,11 +40,10 @@ export function ImplementationSheet({ programId }: { programId: string }) {
   const client = useQueryClient();
   const [today] = useState(() => toIsoDate(new Date()));
   const [startDate, setStartDate] = useState(today);
-  const [seriesId, setSeriesId] = useState<string | null>(null);
   const endDate = addDays(startDate, PROGRAM_WEEKS * 7 - 1);
 
   const submit = useMutation({
-    mutationFn: () => scheduleImplementation(programId, { startDate, seriesId: seriesId ?? undefined }),
+    mutationFn: () => scheduleImplementation(programId, { startDate }),
     onSuccess: (view) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache(view);
@@ -68,7 +57,7 @@ export function ImplementationSheet({ programId }: { programId: string }) {
   if (!program)
     return detail.error ? <ErrorState error={detail.error} onRetry={() => detail.refetch()} /> : <LoadingState />;
 
-  const series = seriesOf(events.data ?? [], program.profile.hubId, startDate, endDate);
+  const nextSession = firstSessionFrom(events.data ?? [], program.profile.hubId, startDate, endDate);
   const days = Array.from({ length: START_CHOICES }, (_, i) => addDays(today, i));
 
   return (
@@ -101,10 +90,7 @@ export function ImplementationSheet({ programId }: { programId: string }) {
               accessibilityRole="radio"
               accessibilityLabel={day === today ? `Hari ini, ${longDay.format(value)}` : longDay.format(value)}
               accessibilityState={{ selected }}
-              onPress={() => {
-                setStartDate(day);
-                setSeriesId(null);
-              }}
+              onPress={() => setStartDate(day)}
               style={{
                 minWidth: 76,
                 minHeight: 48,
@@ -136,8 +122,8 @@ export function ImplementationSheet({ programId }: { programId: string }) {
 
       <SectionLabel>Sesi komunitas mingguan</SectionLabel>
       <Text style={[type.caption, { marginTop: -12 }]}>
-        2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member bergabung di setiap sesi seri ini selama periode
-        program.
+        2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member otomatis terdaftar di setiap sesi selama periode
+        program, termasuk sesi yang dibuat Health Coach nanti.
       </Text>
       {!events.data ? (
         events.error ? (
@@ -145,38 +131,17 @@ export function ImplementationSheet({ programId }: { programId: string }) {
         ) : (
           <LoadingState />
         )
-      ) : (
-        <View style={{ gap: 12 }}>
-          <OptionRow
-            testID="implementation-series-none"
-            label="Tanpa sesi komunitas"
-            description="Tambahkan member ke sesi komunitas nanti dari tab Jadwal."
-            selected={seriesId === null}
-            onPress={() => setSeriesId(null)}
-          />
-          {series.map((s) => (
-            <OptionRow
-              key={s.seriesId}
-              testID={`implementation-series-${s.seriesId}`}
-              label={s.first.educationTopic}
-              description={
-                s.inPeriod > 0
-                  ? `Mulai ${formatScheduleShort(s.first.startsAt)} · ${s.inPeriod} sesi dalam periode program`
-                  : "Tidak ada sesi dalam periode program"
-              }
-              disabled={s.inPeriod === 0}
-              selected={seriesId === s.seriesId}
-              onPress={() => setSeriesId(s.seriesId)}
-            />
-          ))}
-          {series.length === 0 && (
-            <EmptyState
-              testID="implementation-series-empty"
-              title="Belum ada sesi komunitas"
-              message="Buat sesi komunitas mingguan di tab Jadwal agar member bisa langsung bergabung."
-            />
-          )}
+      ) : nextSession ? (
+        <View style={{ backgroundColor: colors.surface, borderRadius: 16, borderCurve: "continuous", padding: 16, gap: 10 }}>
+          <Row label="Sesi pertama" value={formatScheduleShort(nextSession.startsAt)} testID="implementation-first-session" />
+          <Row label="Topik" value={nextSession.educationTopic} />
         </View>
+      ) : (
+        <EmptyState
+          testID="implementation-sessions-empty"
+          title="Belum ada sesi komunitas"
+          message="Member otomatis terdaftar begitu Health Coach membuat sesi mingguan di tab Jadwal."
+        />
       )}
 
       <InlineError error={submit.error} />

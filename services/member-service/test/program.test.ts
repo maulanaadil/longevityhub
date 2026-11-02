@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
+import { communityEvents } from "../src/db/schema";
 import { hubWeek } from "../src/services/community";
 import { programWeek } from "../src/services/coaching";
 import { setupMember } from "./helpers";
@@ -98,7 +99,6 @@ const approvedMember = async (doctor: { token: string }) => {
 const runningMember = async (
   doctor: { token: string },
   coach: { userId: string },
-  seriesId?: string,
 ) => {
   const m = await approvedMember(doctor);
   await t.call(
@@ -112,7 +112,7 @@ const runningMember = async (
   const res = await t.call(
     "POST",
     `/v1/programs/${m.programId}/implementation`,
-    { startDate, seriesId },
+    { startDate },
     { token: m.admin.token },
   );
   expect(res.status).toBe(200);
@@ -433,33 +433,51 @@ describe("pola makan", () => {
 });
 
 describe("sesi komunitas", () => {
-  it("joins the member to a weekly series and keeps one session per week", async () => {
+  const createSession = (
+    token: string,
+    startsAt: string,
+    repeatWeeks = 1,
+    educationTopic = "Pola makan seimbang",
+  ) =>
+    t.call(
+      "POST",
+      "/v1/community-events",
+      {
+        startsAt,
+        educationTopic,
+        exerciseFocus: "Senam kelompok",
+        repeatWeeks,
+      },
+      { token },
+    );
+  const sessionTypes = async (token: string) =>
+    (await inbox(token)).items.filter(
+      (n: { type: string }) => n.type === "SESI_KOMUNITAS",
+    );
+  const moveTo = (eventId: string, startsAt: Date) =>
+    t.db
+      .update(communityEvents)
+      .set({ startsAt })
+      .where(eq(communityEvents.id, eventId));
+  const record = (token: string, eventId: string, items: unknown[]) =>
+    t.call(
+      "PUT",
+      `/v1/community-events/${eventId}/attendance`,
+      { items },
+      {
+        token,
+      },
+    );
+
+  it("lets the Health Coach set the weekly schedule and enrols every running member of the Hub", async () => {
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
-    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const otherCoach = await hubStaff("HEALTH_COACH", "Coach Bima");
 
-    const past = await t.call(
-      "POST",
-      "/v1/community-events",
-      {
-        startsAt: inDays(-1, "09:00"),
-        educationTopic: "Tidur yang cukup",
-        exerciseFocus: "Peregangan",
-      },
-      { token: admin.token },
-    );
-    expect(past.body.code).toBe("VALIDATION_FAILED");
-    const series = await t.call(
-      "POST",
-      "/v1/community-events",
-      {
-        startsAt: inDays(2, "09:00"),
-        educationTopic: "Pola makan seimbang",
-        exerciseFocus: "Senam kelompok",
-        repeatWeeks: 3,
-      },
-      { token: admin.token },
-    );
+    expect(
+      (await createSession(coach.token, inDays(-1, "09:00"))).body.code,
+    ).toBe("VALIDATION_FAILED");
+    const series = await createSession(coach.token, inDays(2, "09:00"), 3);
     expect(series.status).toBe(201);
     expect(series.body.items).toHaveLength(3);
     expect(series.body.items[0]).toMatchObject({
@@ -467,89 +485,157 @@ describe("sesi komunitas", () => {
       educationMinutes: 60,
       exerciseMinutes: 60,
       location: "Hub Jakarta",
+      participantCount: 0,
     });
-    const seriesId = series.body.items[0].seriesId;
-    expect(
-      new Set(series.body.items.map((e: { seriesId: string }) => e.seriesId)),
-    ).toEqual(new Set([seriesId]));
 
-    const m = await runningMember(doctor, coach, seriesId);
+    const m = await runningMember(doctor, coach);
+    const waiting = await approvedMember(doctor);
     const mine = await t.call("GET", "/v1/me/community-events", undefined, {
       token: m.token,
     });
     expect(mine.body.items).toHaveLength(3);
-    expect(mine.body.items[0].participants).toEqual([]);
-    expect(
-      (await inbox(m.token)).items.map((n: { type: string }) => n.type),
-    ).toContain("SESI_KOMUNITAS");
+    expect(mine.body.items[0]).toMatchObject({
+      participants: [],
+      myAttendance: null,
+    });
+    expect(await sessionTypes(m.token)).toHaveLength(1);
 
-    const sameWeek = await t.call(
-      "POST",
-      "/v1/community-events",
-      {
-        startsAt: inDays(2, "15:00"),
-        educationTopic: "Kelola stres",
-        exerciseFocus: "Jalan bersama",
-      },
-      { token: admin.token },
+    const sameWeek = await createSession(
+      otherCoach.token,
+      inDays(2, "15:00"),
+      1,
+      "Kelola stres",
     );
-    const extraId = sameWeek.body.items[0].eventId;
-    const candidates = await t.call(
+    expect(sameWeek.body.items[0].participantCount).toBe(0);
+    const later = await createSession(
+      otherCoach.token,
+      inDays(23, "09:00"),
+      1,
+      "Tidur cukup",
+    );
+    expect(later.body.items[0].participantCount).toBe(1);
+    const afterProgram = await createSession(coach.token, inDays(90, "09:00"));
+    expect(afterProgram.body.items[0].participantCount).toBe(0);
+    expect(await sessionTypes(m.token)).toHaveLength(2);
+
+    const detail = await t.call(
       "GET",
-      `/v1/community-events/${extraId}/candidates`,
+      `/v1/community-events/${later.body.items[0].eventId}`,
       undefined,
       { token: coach.token },
     );
-    expect(candidates.body.items).toEqual([
+    expect(detail.body.participants).toEqual([
       expect.objectContaining({
         profileId: m.profileId,
-        assigned: false,
-        busyThatWeek: true,
+        attendance: null,
+        attendanceRecordedAt: null,
       }),
     ]);
-    const taken = await t.call(
-      "POST",
-      `/v1/community-events/${extraId}/participants`,
-      { profileIds: [m.profileId] },
-      { token: coach.token },
-    );
-    expect(taken.body.code).toBe("COMMUNITY_WEEK_TAKEN");
+    expect(
+      detail.body.participants.some(
+        (p: { profileId: string }) => p.profileId === waiting.profileId,
+      ),
+    ).toBe(false);
 
-    const first = series.body.items[0].eventId;
-    const removed = await t.call(
-      "DELETE",
-      `/v1/community-events/${first}/participants/${m.profileId}`,
-      undefined,
-      { token: admin.token },
-    );
-    expect(removed.body.participants).toEqual([]);
-    const moved = await t.call(
-      "POST",
-      `/v1/community-events/${extraId}/participants`,
-      { profileIds: [m.profileId] },
-      { token: coach.token },
-    );
-    expect(moved.body.participants).toEqual([
-      expect.objectContaining({ profileId: m.profileId }),
-    ]);
-
-    const otherCoach = await t.staff("HEALTH_COACH", [t.hubA]);
+    const otherHub = await t.staff("HEALTH_COACH", [t.hubB]);
     expect(
       (
         await t.call(
           "GET",
-          `/v1/community-events/${extraId}/candidates`,
+          `/v1/community-events/${later.body.items[0].eventId}`,
           undefined,
-          { token: otherCoach.token },
+          { token: otherHub.token },
         )
-      ).body.items,
-    ).toEqual([]);
-    const otherHub = await t.staff("ADMIN_CRM", [t.hubB]);
+      ).status,
+    ).toBe(404);
+  });
+
+  it("lets any Hub coach take attendance on the day, then only Admin Hub corrects it", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const otherCoach = await hubStaff("HEALTH_COACH", "Coach Bima");
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const m = await runningMember(doctor, coach);
+    const created = await createSession(coach.token, inDays(1, "09:00"));
+    const eventId = created.body.items[0].eventId;
+    expect(created.body.items[0].attendanceLocksAt).toBe(
+      atLocalTime(
+        nextLocalDate(localDate(new Date(inDays(1, "09:00")), JAKARTA)),
+        "00:00",
+        JAKARTA,
+      ).toISOString(),
+    );
+
+    const early = await record(otherCoach.token, eventId, [
+      { profileId: m.profileId, attendance: "HADIR" },
+    ]);
+    expect(early.body.code).toBe("ATTENDANCE_NOT_OPEN");
+
+    await moveTo(eventId, new Date(Date.now() - 60_000));
+    const stranger = await t.consentedMember();
     expect(
       (
-        await t.call("GET", `/v1/community-events/${extraId}`, undefined, {
-          token: otherHub.token,
-        })
+        await record(otherCoach.token, eventId, [
+          { profileId: stranger.profileId, attendance: "HADIR" },
+        ])
+      ).body.code,
+    ).toBe("VALIDATION_FAILED");
+    const marked = await record(otherCoach.token, eventId, [
+      { profileId: m.profileId, attendance: "HADIR" },
+    ]);
+    expect(marked.status).toBe(200);
+    expect(marked.body.participants).toEqual([
+      expect.objectContaining({
+        profileId: m.profileId,
+        attendance: "HADIR",
+        attendanceRecordedAt: expect.any(String),
+      }),
+    ]);
+
+    const yesterday = localDate(new Date(Date.now() - 86_400_000), JAKARTA);
+    await moveTo(eventId, atLocalTime(yesterday, "09:00", JAKARTA));
+    const locked = await record(coach.token, eventId, [
+      { profileId: m.profileId, attendance: "TIDAK_HADIR" },
+    ]);
+    expect(locked.body.code).toBe("ATTENDANCE_LOCKED");
+    const corrected = await record(admin.token, eventId, [
+      { profileId: m.profileId, attendance: "IZIN" },
+    ]);
+    expect(corrected.body.participants[0].attendance).toBe("IZIN");
+    const mine = await t.call("GET", "/v1/me/community-events", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.items[0].myAttendance).toBe("IZIN");
+
+    const next = await createSession(coach.token, inDays(8, "09:00"));
+    const nextId = next.body.items[0].eventId;
+    expect(
+      (
+        await t.call(
+          "POST",
+          `/v1/community-events/${nextId}/cancel`,
+          undefined,
+          {
+            token: coach.token,
+          },
+        )
+      ).body.status,
+    ).toBe("DIBATALKAN");
+    await moveTo(nextId, new Date(Date.now() - 60_000));
+    expect(
+      (
+        await record(coach.token, nextId, [
+          { profileId: m.profileId, attendance: "HADIR" },
+        ])
+      ).body.code,
+    ).toBe("INVALID_STATUS_TRANSITION");
+
+    const otherHub = await t.staff("HEALTH_COACH", [t.hubB]);
+    expect(
+      (
+        await record(otherHub.token, eventId, [
+          { profileId: m.profileId, attendance: "HADIR" },
+        ])
       ).status,
     ).toBe(404);
   });

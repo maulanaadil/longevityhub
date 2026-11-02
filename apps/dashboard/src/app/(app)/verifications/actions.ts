@@ -88,3 +88,21 @@ export async function rejectMember(
   revalidatePath("/verifications", "layout");
   return {};
 }
+
+export async function startProgram(
+  programId: string,
+  _prev: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const startDate = String(form.get("startDate") ?? "");
+  if (!startDate) return { error: "Pilih tanggal mulai program." };
+  try {
+    await staffApi(`/v1/programs/${programId}/implementation`, {
+      body: { startDate },
+    });
+  } catch (error) {
+    return failure(error);
+  }
+  revalidatePath("/verifications", "layout");
+  return {};
+}

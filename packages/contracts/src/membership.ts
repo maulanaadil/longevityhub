@@ -9,6 +9,17 @@ import {
   Sex,
 } from "./enums";
 
+/** Offered as choices; the member may still write another relationship under Lainnya. */
+export const EMERGENCY_RELATIONSHIPS = [
+  "Suami",
+  "Istri",
+  "Orang tua",
+  "Anak",
+  "Saudara kandung",
+  "Kerabat",
+  "Teman",
+] as const;
+
 /** Data diri & kontak printed on the Paspor Sehat (page "Data Diri & Kontak"); filled by the member. */
 export const PassportDataRequest = z.object({
   address: z.string().trim().min(5).max(500),

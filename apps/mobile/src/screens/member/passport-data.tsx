@@ -1,4 +1,5 @@
-import type { CommunicationPreference, PassportDataRequest, ProfileView } from "@repo/contracts";
+import { EMERGENCY_RELATIONSHIPS, type CommunicationPreference, type PassportDataRequest, type ProfileView } from "@repo/contracts";
+import { ChoiceField } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -36,7 +37,7 @@ const validate = (d: Draft): FieldErrors => {
   if (d.address.trim().length < 5) errors.address = "Alamat minimal 5 karakter.";
   if (!d.communicationPreference) errors.communicationPreference = "Pilih preferensi komunikasi.";
   if (d.emergencyContactName.trim().length < 2) errors.emergencyContactName = "Nama kontak darurat minimal 2 huruf.";
-  if (d.emergencyContactRelationship.trim().length < 2) errors.emergencyContactRelationship = "Isi hubungan, contoh: Istri.";
+  if (d.emergencyContactRelationship.trim().length < 2) errors.emergencyContactRelationship = "Pilih hubungan, atau tulis di Lainnya.";
   if (d.emergencyContactPhone.trim().length < 8) errors.emergencyContactPhone = "Nomor HP minimal 8 digit.";
   return errors;
 };
@@ -152,14 +153,15 @@ export function PassportDataForm() {
           onChangeText={(v) => set("emergencyContactName", v)}
           error={errors.emergencyContactName}
         />
-        <TextField
+        <ChoiceField
           testID="emergency-relationship"
           label="Hubungan"
-          placeholder="Contoh: Suami, Istri, Anak"
-          maxLength={60}
-          autoCapitalize="words"
+          options={EMERGENCY_RELATIONSHIPS}
           value={draft.emergencyContactRelationship}
-          onChangeText={(v) => set("emergencyContactRelationship", v)}
+          onChange={(v) => set("emergencyContactRelationship", v)}
+          otherLabel="Hubungan lainnya"
+          otherPlaceholder="Contoh: Sepupu"
+          maxLength={60}
           error={errors.emergencyContactRelationship}
         />
         <TextField
