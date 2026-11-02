@@ -176,9 +176,27 @@ export const ProfileView = z.object({
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 
+export const RegistrationQueueSort = z.enum(["TERBARU", "TERLAMA", "NAMA"]);
+export type RegistrationQueueSort = z.infer<typeof RegistrationQueueSort>;
+
 export const RegistrationQueueQuery = PaginationQuery.extend({
   status: RegistrationStatus.optional().describe("Omit for every status"),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe(
+      "Part of the name, Member ID or phone number (0812… or +62812…), case-insensitive",
+    ),
+  hubId: z.uuid().optional().describe("One of the actor's hubs"),
+  from: LocalDate.optional().describe("Registered on or after, hub time"),
+  to: LocalDate.optional().describe("Registered on or before, hub time"),
+  sort: RegistrationQueueSort.optional().describe(
+    "Default: oldest submission first while waiting, otherwise latest change",
+  ),
 });
+export type RegistrationQueueQuery = z.infer<typeof RegistrationQueueQuery>;
 
 export const RegistrationQueueItem = z.object({
   profileId: z.uuid(),
@@ -187,12 +205,27 @@ export const RegistrationQueueItem = z.object({
   hubName: z.string().nullable(),
   status: RegistrationStatus,
   memberNumber: z.string().nullable(),
+  phone: z.string().nullable(),
   documentsComplete: z.boolean(),
   reappliedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type RegistrationQueueItem = z.infer<typeof RegistrationQueueItem>;
-export const RegistrationQueueResponse = paginated(RegistrationQueueItem);
+export const RegistrationQueueResponse = paginated(
+  RegistrationQueueItem,
+).extend({
+  counts: z
+    .object({
+      SEMUA: z.number().int(),
+      MENUNGGU_VERIFIKASI: z.number().int(),
+      TERVERIFIKASI: z.number().int(),
+      DITOLAK: z.number().int(),
+    })
+    .describe("Matches per status for the same search, hub and dates"),
+});
+export type RegistrationQueueResponse = z.infer<
+  typeof RegistrationQueueResponse
+>;
 
 /** Admin Hub reviews the motivation video first, then identifies the Calon Member from the KTP. */
 export const VerifyRegistrationRequest = z.object({

@@ -431,6 +431,8 @@ export const withoutClinicalNotes = (view: ProfileView): ProfileView => ({
   program: view.program && { ...view.program, versions: [] },
 });
 
+export const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+
 export const cursorOffset = (cursor: string | undefined) =>
   cursor ? Number.parseInt(cursor, 10) || 0 : 0;
 

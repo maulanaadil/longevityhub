@@ -29,6 +29,7 @@ import {
   assertSameHub,
   cursorOffset,
   getProfile,
+  likePattern,
   profileView,
   recordAudit,
   screeningView,
@@ -59,8 +60,6 @@ const detailView = async (
   );
   return { ...screeningView(s), profile };
 };
-
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, "\\$&")}%`;
 
 export const listScreenings = async (
   deps: MemberDeps,
