@@ -67,13 +67,11 @@ export const programView = async (
   p: ProgramRow,
   { content = true } = {},
 ): Promise<ProgramView> => {
-  const versions = content
-    ? await db
-        .select()
-        .from(programVersions)
-        .where(eq(programVersions.programId, p.id))
-        .orderBy(desc(programVersions.version))
-    : [];
+  const versions = await db
+    .select()
+    .from(programVersions)
+    .where(eq(programVersions.programId, p.id))
+    .orderBy(desc(programVersions.version));
   return {
     programId: p.id,
     profileId: p.profileId,
@@ -87,7 +85,7 @@ export const programView = async (
     startDate: p.startDate,
     endDate: p.endDate,
     scheduledAt: p.scheduledAt?.toISOString() ?? null,
-    versions: versions.map((v) => ({
+    versions: (content ? versions : []).map((v) => ({
       version: v.version,
       content: {
         exercises: v.exercises,
@@ -104,6 +102,12 @@ export const programView = async (
             decidedAt: v.decidedAt!.toISOString(),
           }
         : null,
+    })),
+    history: versions.map((v) => ({
+      version: v.version,
+      sentAt: v.createdAt.toISOString(),
+      decision: v.decision,
+      decidedAt: v.decidedAt?.toISOString() ?? null,
     })),
   };
 };

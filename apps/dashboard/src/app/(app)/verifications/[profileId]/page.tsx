@@ -41,6 +41,7 @@ import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 import { newScheduleHref } from "@/lib/schedules";
 
 import { DecisionPanel } from "./decision-panel";
+import { RegistrationTimeline } from "./registration-timeline";
 import { ScheduleDrawer } from "./schedule-drawer";
 
 export default async function VerificationDetail({
@@ -462,18 +463,24 @@ export default async function VerificationDetail({
           )}
         </div>
 
-        {profile.status === "MENUNGGU_VERIFIKASI" && (
-          <DecisionPanel
-            profileId={profile.profileId}
-            fullName={profile.fullName}
-            birthDate={formatBirthDate(profile.birthDate)}
-            documentsComplete={profile.documentsComplete}
-            doctors={doctors}
-            today={today}
-            timezone={timezone}
-            defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+        <aside className="flex flex-col gap-6">
+          {profile.status === "MENUNGGU_VERIFIKASI" && (
+            <DecisionPanel
+              profileId={profile.profileId}
+              fullName={profile.fullName}
+              birthDate={formatBirthDate(profile.birthDate)}
+              documentsComplete={profile.documentsComplete}
+              doctors={doctors}
+              today={today}
+              timezone={timezone}
+              defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+            />
+          )}
+          <RegistrationTimeline
+            profile={profile}
+            screeningVisit={screeningVisit}
           />
-        )}
+        </aside>
       </div>
     </>
   );

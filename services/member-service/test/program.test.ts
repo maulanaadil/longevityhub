@@ -276,6 +276,11 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       { token: admin.token },
     );
     expect(seenByAdmin.body.versions).toEqual([]);
+    expect(seenByAdmin.body.history).toEqual([
+      expect.objectContaining({ version: 2, decision: "DISETUJUI" }),
+      expect.objectContaining({ version: 1, decision: "DITOLAK" }),
+    ]);
+    expect(JSON.stringify(seenByAdmin.body)).not.toContain(reason);
     expect(seenByAdmin.body.profile.screening.clinicalAssessment).toBeNull();
     const otherCoach = await t.staff("HEALTH_COACH", [t.hubA]);
     expect(

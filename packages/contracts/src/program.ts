@@ -107,6 +107,14 @@ export const ProgramVersionView = z.object({
 });
 export type ProgramVersionView = z.infer<typeof ProgramVersionView>;
 
+export const ProgramRoundView = z.object({
+  version: z.number().int(),
+  sentAt: z.string(),
+  decision: ProgramDecision.nullable(),
+  decidedAt: z.string().nullable(),
+});
+export type ProgramRoundView = z.infer<typeof ProgramRoundView>;
+
 export const ProgramView = z.object({
   programId: z.uuid(),
   profileId: z.uuid(),
@@ -120,6 +128,11 @@ export const ProgramView = z.object({
   versions: z
     .array(ProgramVersionView)
     .describe("Newest first; empty for Admin Hub, who sees the status only"),
+  history: z
+    .array(ProgramRoundView)
+    .describe(
+      "Newest first; dates and decisions only, so Admin Hub can follow the order",
+    ),
 });
 export type ProgramView = z.infer<typeof ProgramView>;
 
