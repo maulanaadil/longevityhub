@@ -23,6 +23,10 @@ export default function StaffTabs() {
         <NativeTabs.Trigger.Icon sf={{ default: "stethoscope", selected: "stethoscope" }} md="medical_services" />
         <NativeTabs.Trigger.Label>Skrining</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(program)" hidden={!isDoctor && !isHubAdmin} testID="tab-program">
+        <NativeTabs.Trigger.Icon sf={{ default: "list.clipboard", selected: "list.clipboard.fill" }} md="assignment" />
+        <NativeTabs.Trigger.Label>Program</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="tasks" hidden={isHubAdmin || isDoctor || isCoach} testID="tab-tasks">
         <NativeTabs.Trigger.Icon sf={{ default: "tray", selected: "tray.fill" }} md="inbox" />
         <NativeTabs.Trigger.Label>Tugas</NativeTabs.Trigger.Label>

@@ -12,6 +12,8 @@ const TONES: Record<Tone, { background: string; foreground: string }> = {
   danger: { background: brand.dangerTint, foreground: brand.danger },
 };
 
+export const toneColors = (tone: Tone) => TONES[tone];
+
 export function StatusPill({ label, tone = "neutral", testID }: { label: string; tone?: Tone; testID?: string }) {
   const { background, foreground } = TONES[tone];
   return (

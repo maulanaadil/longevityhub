@@ -10,19 +10,26 @@ import {
   type ActionContext,
 } from "@repo/service-kit";
 import { agreements, profiles, screenings } from "../db/schema";
-import { profileView, recordAudit, type MemberDeps } from "./data";
+import {
+  latestAgreements,
+  profileView,
+  recordAudit,
+  type MemberDeps,
+} from "./data";
+import { notifyProgramOrdered, openProgramOrder } from "./programs";
 
 /**
  * Hak & kewajiban and consents (SOP Registrasi langkah 7–8), only once the doctor has ruled the
- * member eligible. Required documents need every statement ticked on the current version.
+ * member eligible. Required documents need every statement ticked on the current version; once they
+ * are all accepted the Order program opens for the hub's doctors.
  */
 export const submitAgreements = async (
   deps: MemberDeps,
   ctx: ActionContext,
   userId: string,
   input: SubmitAgreementsRequest,
-) =>
-  withTransaction(deps.db, async (tx) => {
+) => {
+  const { view, ordered } = await withTransaction(deps.db, async (tx) => {
     const [row] = await tx
       .select({ p: profiles, s: screenings })
       .from(profiles)
@@ -79,5 +86,21 @@ export const submitAgreements = async (
         accepted: d.accepted,
       })),
     });
-    return profileView(tx, p);
+    const ordered = await openProgramOrder(
+      tx,
+      p,
+      await latestAgreements(tx, p.id),
+    );
+    if (ordered)
+      await recordAudit(tx, ctx, {
+        action: "program.ordered",
+        entity: "program_member",
+        entityId: ordered.id,
+        hubId: p.hubId,
+        after: { status: ordered.status },
+      });
+    return { view: await profileView(tx, p), ordered };
   });
+  if (ordered) await notifyProgramOrdered(deps, ordered);
+  return view;
+};

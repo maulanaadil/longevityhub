@@ -9,6 +9,7 @@ import {
   TEST_AUDIENCE,
   TEST_ISSUER,
 } from "@repo/service-kit/testing";
+import { AGREEMENT_DOCUMENTS, AgreementType } from "@repo/contracts";
 import type {
   DocumentUploadRequest,
   RegisterProfileRequest,
@@ -16,6 +17,7 @@ import type {
   Role,
 } from "@repo/contracts";
 import { buildApp } from "../src/app";
+import type { PushMessage } from "../src/services/push";
 import { hubRefs } from "../src/db/schema";
 
 export const setupMember = async () => {
@@ -28,14 +30,26 @@ export const setupMember = async () => {
     name: string;
     email: string;
     hubId: string;
+    role?: Role;
   }[] = [];
+  const pushes: PushMessage[] = [];
+  const push = {
+    send: async (messages: PushMessage[]) => {
+      pushes.push(...messages);
+      return { invalidTokens: [] };
+    },
+  };
   const identity = {
     baseUrl: "http://identity",
     client: async <T>(url: string): Promise<T> => {
       const u = new URL(url);
       if (u.pathname === "/internal/staff")
         return {
-          items: coaches.filter((c) => c.hubId === u.searchParams.get("hubId")),
+          items: coaches.filter(
+            (c) =>
+              c.hubId === u.searchParams.get("hubId") &&
+              (c.role ?? "HEALTH_COACH") === u.searchParams.get("role"),
+          ),
         } as T;
       if (u.pathname === "/internal/hubs") return { items: [] } as T;
       const userId = u.pathname.split("/").at(-1) ?? "";
@@ -57,6 +71,7 @@ export const setupMember = async () => {
     },
     storage: storage.driver,
     identity,
+    push,
     verifier: createJwtVerifier({
       issuer: TEST_ISSUER,
       audience: TEST_AUDIENCE,
@@ -71,9 +86,10 @@ export const setupMember = async () => {
 
   const reset = async () => {
     coaches.length = 0;
+    pushes.length = 0;
     staffNames.clear();
     await db.execute(
-      sql`truncate table jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table notifikasi, perangkat_push, peserta_acara, acara_komunitas, versi_program, program_member, jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -250,6 +266,130 @@ export const setupMember = async () => {
     return { ...m, profileId, membershipId, passportId };
   };
 
+  const passportData = {
+    address: "Jl. Kemang Raya No. 1, Jakarta Selatan",
+    communicationPreference: "WHATSAPP",
+    emergencyContactName: "Budi Santoso",
+    emergencyContactRelationship: "Suami",
+    emergencyContactPhone: "0813 1111 2222",
+  };
+
+  /** Verified → Kuning → consents, optionally with passport data; plus a package to buy. */
+  const consentedMember = async (opts: { passportData?: boolean } = {}) => {
+    const owner = await staff("SUPER_ADMIN_IT", []);
+    const pkg = await call(
+      "POST",
+      "/v1/packages",
+      {
+        code: `PKG-${Math.floor(Math.random() * 1e6)}`,
+        name: "Membership",
+        duration: "1 bulan",
+        benefits: ["Coaching"],
+        prices: [{ period: "BULANAN", price: 750_000 }],
+      },
+      { token: owner.token },
+    );
+    const m = await member();
+    const reg = await registerReady(m.token);
+    const admin = await staff("ADMIN_CRM", [hubA]);
+    const verified = await call(
+      "POST",
+      `/v1/registrations/${reg.body.profileId}/verify`,
+      verifyReview(),
+      { token: admin.token },
+    );
+    await call(
+      "PUT",
+      "/v1/me/screening/health-info",
+      {
+        complaintsGoals: "Ingin bugar",
+        medicalHistory: "-",
+        medicationsAllergies: "-",
+        activityLimitations: "-",
+        redFlags: [],
+      },
+      { token: m.token },
+    );
+    const doctor = await staff("DOKTER", [hubA]);
+    await call(
+      "POST",
+      `/v1/screenings/${verified.body.screening.screeningId}/decision`,
+      {
+        anamnesis: {
+          complaintsGoals: "Ingin lebih bugar",
+          relevantHistory: "",
+          medicationsAllergies: "",
+        },
+        examination: "TD 120/80",
+        clinicalAssessment: "Sehat",
+        healthStatus: "HIJAU",
+        directive: "LANJUT_ASESMEN",
+      },
+      { token: doctor.token },
+    );
+    await call(
+      "POST",
+      "/v1/me/agreements",
+      {
+        decisions: AgreementType.options.map((type) => ({
+          type,
+          version: AGREEMENT_DOCUMENTS[type].version,
+          accepted: true,
+          items: AGREEMENT_DOCUMENTS[type].items.map((i) => i.code),
+        })),
+      },
+      { token: m.token },
+    );
+    if (opts.passportData !== false)
+      await call("PUT", "/v1/me/passport-data", passportData, {
+        token: m.token,
+      });
+    return {
+      ...m,
+      admin,
+      profileId: reg.body.profileId as string,
+      packageId: pkg.body.packageId as string,
+    };
+  };
+
+  const payInFull = async (
+    m: Pick<
+      Awaited<ReturnType<typeof consentedMember>>,
+      "token" | "admin" | "packageId"
+    >,
+  ) => {
+    const inv = await call(
+      "POST",
+      "/v1/me/invoices",
+      { packageId: m.packageId, period: "BULANAN" },
+      { token: m.token },
+    );
+    const up = await call(
+      "POST",
+      `/v1/me/invoices/${inv.body.invoiceId}/proofs/upload-url`,
+      { fileName: "transfer.jpg", contentType: "image/jpeg", sizeBytes: 1000 },
+      { token: m.token },
+    );
+    storage.put(new URL(up.body.uploadUrl).pathname.slice(1), {
+      sizeBytes: 1000,
+      contentType: "image/jpeg",
+    });
+    await call(
+      "POST",
+      `/v1/me/invoices/${inv.body.invoiceId}/proofs/${up.body.proofId}/confirm`,
+      undefined,
+      { token: m.token },
+    );
+    return call(
+      "POST",
+      `/v1/invoices/${inv.body.invoiceId}/verify`,
+      undefined,
+      {
+        token: m.admin.token,
+      },
+    );
+  };
+
   return {
     app,
     db,
@@ -265,7 +405,11 @@ export const setupMember = async () => {
     verifyReview,
     storage,
     coaches,
+    pushes,
     staffNames,
+    passportData,
+    consentedMember,
+    payInFull,
     hubA,
     hubB,
     deps,

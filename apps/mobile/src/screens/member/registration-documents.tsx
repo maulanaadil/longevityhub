@@ -83,7 +83,12 @@ const pick = async (type: RegistrationDocumentType, source: Source): Promise<Pic
   }
   const options: ImagePicker.ImagePickerOptions = video
     ? { mediaTypes: ["videos"], videoMaxDuration: MOTIVATION_VIDEO_MAX_SECONDS, allowsEditing: true }
-    : { mediaTypes: ["images"], quality: 0.8 };
+    : {
+        mediaTypes: ["images"],
+        quality: 0.8,
+        // iOS hands gallery photos over as HEIC by default, which desktop browsers in the dashboard cannot show.
+        preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      };
   const result =
     source === "camera" ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   const asset = result.assets?.[0];

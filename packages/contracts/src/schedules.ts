@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginated, PaginationQuery } from "./common";
+import { LocalDate, paginated, PaginationQuery } from "./common";
 import { ScheduleStatus, ScheduleType } from "./enums";
 
 export const CreateScheduleRequest = z.object({
@@ -11,7 +11,9 @@ export const CreateScheduleRequest = z.object({
   officerUserId: z
     .uuid()
     .optional()
-    .describe("Health Coach of the hub; defaults to the person scheduling"),
+    .describe(
+      "Health Coach of the hub, defaults to the person scheduling; for SKRINING a doctor of the hub (required)",
+    ),
   notes: z.string().trim().max(1000).optional(),
 });
 export type CreateScheduleRequest = z.input<typeof CreateScheduleRequest>;
@@ -78,3 +80,34 @@ export const PendingBaselineResponse = z.object({
 });
 
 export const MyScheduleResponse = z.object({ items: z.array(ScheduleView) });
+
+/** The member picks their own skrining visit (SOP Skrining §5 langkah 1); the server owns the bookable days and times. */
+export const ScreeningVisitOptions = z.object({
+  doctors: z.array(z.object({ userId: z.uuid(), name: z.string() })),
+  doctorUserId: z
+    .uuid()
+    .nullable()
+    .describe("Doctor whose free times are listed; null until one is chosen"),
+  location: z.string(),
+  timezone: z.string(),
+  dueAt: z.string(),
+  current: ScheduleView.nullable(),
+  days: z.array(z.object({ date: LocalDate, times: z.array(z.string()) })),
+});
+export type ScreeningVisitOptions = z.infer<typeof ScreeningVisitOptions>;
+
+export const ScreeningVisitOptionsQuery = z.object({
+  doctorUserId: z.uuid().optional(),
+});
+
+export const BookScreeningVisitRequest = z.object({
+  date: LocalDate,
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  doctorUserId: z
+    .uuid()
+    .optional()
+    .describe("Needed for a new booking when the hub has several doctors"),
+});
+export type BookScreeningVisitRequest = z.infer<
+  typeof BookScreeningVisitRequest
+>;

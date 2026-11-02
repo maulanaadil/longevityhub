@@ -15,6 +15,7 @@ import { AgreementRecordView } from "./agreements";
 import { LocalDate, paginated, PaginationQuery } from "./common";
 import { InvoiceView, ProofUploadResponse } from "./invoices";
 import { MembershipView } from "./membership";
+import { ProgramView } from "./program";
 
 export const RegisterProfileRequest = z.object({
   fullName: z.string().trim().min(2).max(150),
@@ -97,6 +98,14 @@ export const HealthInfoView = HealthInfoRequest.extend({
   submittedAt: z.string(),
 });
 
+/** Ringkasan anamnesis on Form Hasil Skrining (SOP Skrining Lampiran 1), typed by the doctor at the Hub. */
+export const ScreeningAnamnesis = z.object({
+  complaintsGoals: z.string().trim().min(3).max(2000),
+  relevantHistory: z.string().trim().max(2000),
+  medicationsAllergies: z.string().trim().max(2000),
+});
+export type ScreeningAnamnesis = z.infer<typeof ScreeningAnamnesis>;
+
 export const ScreeningView = z.object({
   screeningId: z.uuid(),
   status: ScreeningStatus,
@@ -104,6 +113,7 @@ export const ScreeningView = z.object({
   overdue: z.boolean(),
   healthInfoSubmitted: z.boolean(),
   healthInfo: HealthInfoView.nullable(),
+  anamnesis: ScreeningAnamnesis.nullable(),
   examination: z.string().nullable(),
   clinicalAssessment: z.string().nullable(),
   healthStatus: HealthStatus.nullable(),
@@ -160,12 +170,33 @@ export const ProfileView = z.object({
     .nullable(),
   passportDataComplete: z.boolean(),
   membership: MembershipView.nullable().describe("Latest membership period"),
+  program: ProgramView.nullable().describe(
+    "Order program, created when the agreements are complete",
+  ),
 });
 export type ProfileView = z.infer<typeof ProfileView>;
 
+export const RegistrationQueueSort = z.enum(["TERBARU", "TERLAMA", "NAMA"]);
+export type RegistrationQueueSort = z.infer<typeof RegistrationQueueSort>;
+
 export const RegistrationQueueQuery = PaginationQuery.extend({
   status: RegistrationStatus.optional().describe("Omit for every status"),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe(
+      "Part of the name, Member ID or phone number (0812… or +62812…), case-insensitive",
+    ),
+  hubId: z.uuid().optional().describe("One of the actor's hubs"),
+  from: LocalDate.optional().describe("Registered on or after, hub time"),
+  to: LocalDate.optional().describe("Registered on or before, hub time"),
+  sort: RegistrationQueueSort.optional().describe(
+    "Default: oldest submission first while waiting, otherwise latest change",
+  ),
 });
+export type RegistrationQueueQuery = z.infer<typeof RegistrationQueueQuery>;
 
 export const RegistrationQueueItem = z.object({
   profileId: z.uuid(),
@@ -174,12 +205,27 @@ export const RegistrationQueueItem = z.object({
   hubName: z.string().nullable(),
   status: RegistrationStatus,
   memberNumber: z.string().nullable(),
+  phone: z.string().nullable(),
   documentsComplete: z.boolean(),
   reappliedAt: z.string().nullable(),
   createdAt: z.string(),
 });
 export type RegistrationQueueItem = z.infer<typeof RegistrationQueueItem>;
-export const RegistrationQueueResponse = paginated(RegistrationQueueItem);
+export const RegistrationQueueResponse = paginated(
+  RegistrationQueueItem,
+).extend({
+  counts: z
+    .object({
+      SEMUA: z.number().int(),
+      MENUNGGU_VERIFIKASI: z.number().int(),
+      TERVERIFIKASI: z.number().int(),
+      DITOLAK: z.number().int(),
+    })
+    .describe("Matches per status for the same search, hub and dates"),
+});
+export type RegistrationQueueResponse = z.infer<
+  typeof RegistrationQueueResponse
+>;
 
 /** Admin Hub reviews the motivation video first, then identifies the Calon Member from the KTP. */
 export const VerifyRegistrationRequest = z.object({
@@ -200,9 +246,34 @@ export const RejectRequest = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 
+export const ScreeningQueueFilter = z.enum([
+  "SEMUA",
+  "HARI_INI",
+  "BELUM_DIJADWALKAN",
+  "LEWAT_TENGGAT",
+]);
+export type ScreeningQueueFilter = z.infer<typeof ScreeningQueueFilter>;
+
+export const ScreeningQueueSort = z.enum(["TERBARU", "TERLAMA"]);
+export type ScreeningQueueSort = z.infer<typeof ScreeningQueueSort>;
+
 export const ScreeningQueueQuery = PaginationQuery.extend({
   status: ScreeningStatus.default("MENUNGGU_SKRINING"),
+  q: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .describe("Part of the name or Member ID, case-insensitive"),
+  filter: ScreeningQueueFilter.default("SEMUA").describe(
+    "MENUNGGU_SKRINING only: visit today (hub time, earliest first), no visit yet, or past tenggat",
+  ),
+  healthStatus: HealthStatus.optional().describe("SELESAI only"),
+  sort: ScreeningQueueSort.optional().describe(
+    "By verification time (MENUNGGU_SKRINING) or decision time (SELESAI). Default: earliest tenggat, or latest decision. Ignored for HARI_INI",
+  ),
 });
+export type ScreeningQueueQuery = z.infer<typeof ScreeningQueueQuery>;
 
 export const ScreeningQueueItem = z.object({
   screeningId: z.uuid(),
@@ -216,6 +287,13 @@ export const ScreeningQueueItem = z.object({
   overdue: z.boolean(),
   healthInfoSubmitted: z.boolean(),
   healthStatus: HealthStatus.nullable(),
+  visit: z
+    .object({
+      startsAt: z.string(),
+      officer: z.object({ userId: z.uuid(), name: z.string() }),
+    })
+    .nullable()
+    .describe("The open SKRINING visit at the hub, if booked"),
 });
 export type ScreeningQueueItem = z.infer<typeof ScreeningQueueItem>;
 export const ScreeningQueueResponse = paginated(ScreeningQueueItem);
@@ -228,6 +306,7 @@ export type ScreeningDetailView = z.infer<typeof ScreeningDetailView>;
 /** Form Hasil Skrining (SOP Skrining Lampiran 1). Kuning/Merah always need a written directive. */
 export const DecideScreeningRequest = z
   .object({
+    anamnesis: ScreeningAnamnesis,
     examination: z.string().trim().min(3).max(4000),
     clinicalAssessment: z.string().trim().min(3).max(4000),
     healthStatus: HealthStatus,
@@ -244,3 +323,9 @@ export const DecideScreeningRequest = z
     message: "Catatan pembatasan, monitoring, atau rujukan wajib diisi",
   });
 export type DecideScreeningRequest = z.infer<typeof DecideScreeningRequest>;
+
+/** What the doctor reads while building the program; Admin Hub gets the status only. */
+export const ProgramDetailView = ProgramView.extend({
+  profile: ProfileView.omit({ program: true }),
+});
+export type ProgramDetailView = z.infer<typeof ProgramDetailView>;

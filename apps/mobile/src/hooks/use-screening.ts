@@ -1,17 +1,36 @@
-import type { ScreeningDetailView, ScreeningQueueItem, ScreeningStatus } from "@repo/contracts";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  HealthStatus,
+  ScreeningDetailView,
+  ScreeningQueueFilter,
+  ScreeningQueueItem,
+  ScreeningQueueSort,
+  ScreeningStatus,
+} from "@repo/contracts";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query";
 
 type Page = { items: ScreeningQueueItem[]; nextCursor: string | null };
 
-export const useScreeningQueue = (status: ScreeningStatus) =>
+export type ScreeningSearch = {
+  q?: string;
+  filter?: ScreeningQueueFilter;
+  healthStatus?: HealthStatus;
+  sort?: ScreeningQueueSort;
+};
+
+export const useScreeningQueue = (status: ScreeningStatus, search: ScreeningSearch = {}) =>
   useInfiniteQuery({
-    queryKey: keys.screeningQueue(status),
+    queryKey: keys.screeningQueue(status, search),
     initialPageParam: null as string | null,
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ status, limit: "30" });
+      if (search.q) params.set("q", search.q);
+      if (search.filter) params.set("filter", search.filter);
+      if (search.healthStatus) params.set("healthStatus", search.healthStatus);
+      if (search.sort) params.set("sort", search.sort);
       if (pageParam) params.set("cursor", pageParam);
       return api.get<Page>(`/v1/screenings?${params}`);
     },

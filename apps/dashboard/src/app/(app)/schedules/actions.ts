@@ -8,7 +8,7 @@ import { hubDateTimeToIso } from "@/lib/format";
 import { GatewayError, staffApi } from "@/lib/gateway";
 import { requireRole, SCHEDULER_ROLES } from "@/lib/me";
 
-export type ActionState = { error?: string };
+export type ActionState = { error?: string; done?: boolean };
 
 const failure = (error: unknown): ActionState => ({
   error:
@@ -50,6 +50,7 @@ export async function createSchedule(
   }
   revalidatePath("/schedules", "layout");
   revalidatePath("/verifications", "layout");
+  if (form.get("stay")) return { done: true };
   redirect("/schedules");
 }
 

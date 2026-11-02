@@ -15,10 +15,6 @@ export default function VerifyStack() {
         name="reject/[profileId]"
         options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.6, 1] }}
       />
-      <Stack.Screen
-        name="coach/[profileId]"
-        options={{ presentation: "formSheet", sheetGrabberVisible: true, sheetAllowedDetents: [0.6, 1] }}
-      />
     </Stack>
   );
 }

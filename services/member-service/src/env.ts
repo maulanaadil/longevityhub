@@ -27,6 +27,11 @@ export const MemberEnv = BaseEnv.extend({
   /** Baseline must be scheduled within N business days of activation (SOP Registrasi langkah 11: ≤ 3 hari kerja). */
   BASELINE_SLA_BUSINESS_DAYS: z.coerce.number().int().default(3),
   BUSINESS_CLOSING_HOUR: z.coerce.number().int().min(0).max(23).default(17),
+  BUSINESS_OPENING_HOUR: z.coerce.number().int().min(0).max(23).default(8),
+  /** `expo` sends through the Expo push service; `log` only logs (tests, offline work). */
+  PUSH_TRANSPORT: z.enum(["expo", "log"]).default("expo"),
+  /** Optional Expo access token when "enhanced push security" is on for the EAS project. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
   /** National holidays `YYYY-MM-DD`, comma-separated (P1-D09). */
   HOLIDAYS: z.string().optional(),
 });

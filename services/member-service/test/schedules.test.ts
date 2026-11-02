@@ -183,11 +183,20 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     const reg = await t.registerReady(m.token);
     const profileId = reg.body.profileId as string;
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const doctor = await t.staff("DOKTER", [t.hubA]);
+    t.coaches.push({
+      userId: doctor.userId,
+      name: "dr. Rina",
+      email: "d@x",
+      hubId: t.hubA,
+      role: "DOKTER",
+    });
     const visit = {
       profileId,
       type: "SKRINING",
       startsAt: new Date(Date.now() + 86_400_000).toISOString(),
       location: "Hub Jakarta",
+      officerUserId: doctor.userId,
     };
     expect((await create(admin.token, visit)).status).toBe(409);
 
@@ -197,14 +206,37 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
       t.verifyReview(),
       { token: admin.token },
     );
+    const { officerUserId: _, ...noDoctor } = visit;
+    expect((await create(admin.token, noDoctor)).status).toBe(400);
+    const coach = await t.staff("HEALTH_COACH", [t.hubA]);
+    t.coaches.push({
+      userId: coach.userId,
+      name: "Health Coach JKT01",
+      email: "c@x",
+      hubId: t.hubA,
+    });
+    expect(
+      (await create(admin.token, { ...visit, officerUserId: coach.userId }))
+        .body.code,
+    ).toBe("OFFICER_NOT_FOUND");
+    const doctors = await t.call(
+      "GET",
+      `/v1/doctors?hubId=${t.hubA}`,
+      undefined,
+      { token: admin.token },
+    );
+    expect(doctors.body.items.map((d: { name: string }) => d.name)).toEqual([
+      "dr. Rina",
+    ]);
+
     const res = await create(admin.token, visit);
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       type: "SKRINING",
       status: "TERJADWAL",
+      officer: { userId: doctor.userId, name: "dr. Rina" },
       motivationNote: t.verifyReview().motivationNote,
     });
-    const coach = await t.staff("HEALTH_COACH", [t.hubA]);
     const listed = await t.call("GET", "/v1/schedules", undefined, {
       token: coach.token,
     });

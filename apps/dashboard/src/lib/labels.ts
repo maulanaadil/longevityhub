@@ -115,6 +115,7 @@ export const SCHEDULE_TYPE_LABEL = {
   MONITORING_MINGGU_12: "Monitoring minggu 12",
   ONBOARDING: "Onboarding",
   KONSULTASI: "Konsultasi",
+  SESI_COACHING: "Sesi coaching",
 } as const;
 
 export const SCHEDULE_TYPE_COLOR = {
@@ -124,6 +125,7 @@ export const SCHEDULE_TYPE_COLOR = {
   MONITORING_MINGGU_12: "blue",
   ONBOARDING: "green",
   KONSULTASI: "orange",
+  SESI_COACHING: "green",
 } as const;
 
 export const SCHEDULE_STATUS_LABEL = {

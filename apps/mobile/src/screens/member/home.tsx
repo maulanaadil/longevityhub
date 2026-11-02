@@ -1,4 +1,4 @@
-import type { ProfileView } from "@repo/contracts";
+import type { ProfileView, ProgramStatus } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
@@ -11,6 +11,7 @@ import { Button } from "@/components/button";
 import { Body, Card, Heading } from "@/components/card";
 import { ProgressTrack } from "@/components/header";
 import { ListRow, ListSection, type Symbol } from "@/components/list";
+import { NotificationBell } from "@/components/notification-bell";
 import { RegistrationStatusPill, ScreeningCard, ScreeningResult } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
 import { MySchedulesCard } from "@/components/schedule";
@@ -30,7 +31,15 @@ import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
 
-type Step = { key: "documents" | "verification" | "screening" | "agreements" | "passportData" | "payment"; title: string; done: boolean; detail?: string | null };
+type Step = {
+  key: "documents" | "verification" | "screening" | "agreements" | "program" | "coach" | "passportData" | "payment";
+  title: string;
+  done: boolean;
+  detail?: string | null;
+};
+
+const APPROVED: ProgramStatus[] = ["PILIH_COACH", "MENUNGGU_JADWAL", "BERJALAN"];
+const COACH_CHOSEN: ProgramStatus[] = ["MENUNGGU_JADWAL", "BERJALAN"];
 
 const journey = (p: ProfileView): Step[] => [
   {
@@ -51,6 +60,13 @@ const journey = (p: ProfileView): Step[] => [
     detail: p.screening?.eligibility && ELIGIBILITY_LABEL[p.screening.eligibility],
   },
   { key: "agreements", title: "Ketentuan & persetujuan", done: p.agreementsComplete },
+  { key: "program", title: "Program dari dokter", done: !!p.program && APPROVED.includes(p.program.status) },
+  {
+    key: "coach",
+    title: "Pilih Health Coach",
+    done: !!p.program && COACH_CHOSEN.includes(p.program.status),
+    detail: p.program?.coach?.name,
+  },
   { key: "passportData", title: "Data diri & kontak darurat", done: p.passportDataComplete },
   { key: "payment", title: "Pilih paket & bayar", done: p.invoice?.status === "LUNAS" },
 ];
@@ -69,6 +85,7 @@ export function MemberHome() {
   const refresh = () => {
     registration.refetch();
     client.invalidateQueries({ queryKey: keys.mySchedules });
+    client.invalidateQueries({ queryKey: keys.notifications });
   };
 
   return (
@@ -79,14 +96,17 @@ export function MemberHome() {
       header={
         <BrandHeader
           right={
-            <PressableScale
-              testID="home-profile"
-              accessibilityRole="button"
-              accessibilityLabel="Buka profil"
-              onPress={() => router.navigate("/account")}
-              style={{ borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.7)" }}>
-              <Avatar name={profile.fullName} size={40} />
-            </PressableScale>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <NotificationBell onBrand />
+              <PressableScale
+                testID="home-profile"
+                accessibilityRole="button"
+                accessibilityLabel="Buka profil"
+                onPress={() => router.navigate("/account")}
+                style={{ borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.7)" }}>
+                <Avatar name={profile.fullName} size={40} />
+              </PressableScale>
+            </View>
           }>
           <HeaderName
             eyebrow={profile.status === "TERVERIFIKASI" ? "Selamat datang, Member ILCH" : "Selamat datang, Calon Member"}
@@ -236,6 +256,7 @@ function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"
           audience="member"
           hubName={profile.hubName}
           onFillHealthInfo={() => router.push("/health-info")}
+          onBookVisit={() => router.push("/screening-visit")}
         />
       ) : null;
     case "agreements":
@@ -247,6 +268,9 @@ function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"
           action={{ testID: "agreements-open", label: "Baca dan setujui", href: "/agreements" }}
         />
       );
+    case "program":
+    case "coach":
+      return <ProgramStepCard profile={profile} />;
     case "passportData":
       return (
         <NextStepCard
@@ -261,25 +285,139 @@ function CurrentStep({ profile, step }: { profile: ProfileView; step: Step["key"
   }
 }
 
-type Href = "/registration-documents" | "/agreements" | "/passport-data" | "/packages" | "/invoice" | "/member-onboarding";
+type Href =
+  | "/registration-documents"
+  | "/agreements"
+  | "/passport-data"
+  | "/packages"
+  | "/invoice"
+  | "/member-onboarding"
+  | "/program"
+  | "/choose-coach"
+  | "/coaching"
+  | "/community-sessions";
+
+type Action = { testID: string; label: string; href: Href };
 
 function NextStepCard({
   testID,
   title,
   body,
   action,
+  secondary,
+  pill = "Langkah berikutnya",
 }: {
   testID: string;
   title: string;
   body: string;
-  action: { testID: string; label: string; href: Href };
+  action?: Action;
+  secondary?: Action;
+  pill?: string;
 }) {
   return (
     <Card testID={testID}>
-      <StatusPill label="Langkah berikutnya" tone="primary" />
+      <StatusPill label={pill} tone={action ? "primary" : "neutral"} />
       <Heading>{title}</Heading>
       <Body>{body}</Body>
-      <Button testID={action.testID} label={action.label} onPress={() => router.push(action.href)} />
+      {action && <Button testID={action.testID} label={action.label} onPress={() => router.push(action.href)} />}
+      {secondary && (
+        <Button
+          testID={secondary.testID}
+          label={secondary.label}
+          variant="secondary"
+          onPress={() => router.push(secondary.href)}
+        />
+      )}
+    </Card>
+  );
+}
+
+function ProgramStepCard({ profile }: { profile: ProfileView }) {
+  const program = profile.program;
+  const reason = program?.versions.find((v) => v.decision?.decision === "DITOLAK")?.decision?.reason;
+  switch (program?.status ?? "MENUNGGU_PROGRAM") {
+    case "MENUNGGU_PROGRAM":
+      return (
+        <NextStepCard
+          testID="program-card"
+          pill="Order program"
+          title="Dokter sedang menyusun program Anda"
+          body="Program 12 minggu berisi latihan, pola makan, dan nutrisi khusus dari hasil skrining. Kami kirim pemberitahuan begitu siap ditinjau."
+        />
+      );
+    case "PERLU_REVISI":
+      return (
+        <NextStepCard
+          testID="program-card"
+          pill="Direvisi dokter"
+          title="Dokter sedang merevisi program"
+          body={reason ? `Berdasarkan alasan Anda: "${reason}". Kami beri tahu begitu versi baru siap.` : "Kami beri tahu begitu versi baru siap."}
+        />
+      );
+    case "MENUNGGU_PERSETUJUAN":
+      return (
+        <NextStepCard
+          testID="program-card"
+          title="Program Anda siap ditinjau"
+          body="Baca latihan, pola makan, dan nutrisi khusus dari dokter. Setujui bila sesuai, atau tulis alasannya bila ada yang memberatkan."
+          action={{ testID: "program-open", label: "Tinjau program", href: "/program" }}
+        />
+      );
+    case "PILIH_COACH":
+      return (
+        <NextStepCard
+          testID="program-card"
+          title="Pilih Health Coach"
+          body="Health Coach mendampingi Anda lewat sesi 1:1 sekitar 15 menit, seminggu sekali selama 12 minggu."
+          action={{ testID: "choose-coach-open", label: "Pilih Health Coach", href: "/choose-coach" }}
+        />
+      );
+    case "MENUNGGU_JADWAL":
+      return profile.membership ? (
+        <NextStepCard
+          testID="program-card"
+          pill="Menunggu jadwal"
+          title="Admin Hub menyiapkan jadwal program"
+          body={`Bersama ${program?.coach?.name ?? "Health Coach Anda"}. Kami beri tahu tanggal mulai dan sesi komunitas Anda.`}
+          secondary={{ testID: "program-open", label: "Lihat program", href: "/program" }}
+        />
+      ) : (
+        <PaymentCard profile={profile} />
+      );
+    case "BERJALAN":
+      return <RunningProgramCard profile={profile} />;
+  }
+}
+
+const weekOf = (startDate: string) => {
+  const [y, m, d] = startDate.split("-").map(Number);
+  const start = new Date(y!, m! - 1, d!).getTime();
+  return Math.floor((Date.now() - start) / (7 * 86_400_000)) + 1;
+};
+
+function RunningProgramCard({ profile }: { profile: ProfileView }) {
+  const program = profile.program!;
+  const week = program.startDate ? weekOf(program.startDate) : 1;
+  const started = week >= 1;
+  return (
+    <Card testID="program-running-card">
+      <StatusPill
+        label={started ? `Minggu ${Math.min(week, 12)} dari 12` : `Mulai ${formatLocalDateShort(program.startDate)}`}
+        tone="success"
+      />
+      <Heading>Program 12 minggu</Heading>
+      <Body>
+        {`${formatLocalDateShort(program.startDate)} – ${formatLocalDateShort(program.endDate)} bersama ${program.coach?.name ?? "Health Coach Anda"}. Pesan satu sesi coaching tiap minggu.`}
+      </Body>
+      <Button testID="coaching-open" label="Atur sesi coaching" onPress={() => router.push("/coaching")} />
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Button testID="program-open" label="Program" variant="secondary" onPress={() => router.push("/program")} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button testID="community-open" label="Komunitas" variant="secondary" onPress={() => router.push("/community-sessions")} />
+        </View>
+      </View>
     </Card>
   );
 }
@@ -404,6 +542,7 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
   const onboardedAt = membership.onboardingCompletedAt;
   return (
     <>
+      <ProgramStepCard profile={profile} />
       {!onboardedAt && (
         <NextStepCard
           testID="onboarding-card"
@@ -416,8 +555,13 @@ function ActiveMember({ profile }: { profile: ProfileView }) {
       <ListSection title="Program Anda">
         <ListRow
           label="Health Coach"
-          value={membership.coach?.name ?? "Ditentukan Admin Hub"}
+          value={membership.coach?.name ?? profile.program?.coach?.name ?? "Belum dipilih"}
           testID="membership-coach"
+          onPress={
+            profile.program && ["PILIH_COACH", "MENUNGGU_JADWAL"].includes(profile.program.status)
+              ? () => router.push("/choose-coach")
+              : undefined
+          }
         />
         <ListRow label="Paspor Sehat" value={membership.passportNumber} testID="passport-number" />
         <ListRow label="Kondisi awal (baseline)" value="Lihat" testID="baseline-open" onPress={() => router.push("/baseline")} />

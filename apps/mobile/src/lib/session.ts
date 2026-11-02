@@ -51,7 +51,11 @@ export const useSession = create<SessionState>((set, get) => ({
   setUser: (user) => set({ user }),
 
   signOut: async () => {
-    const { refreshToken } = get();
+    const { refreshToken, accessToken } = get();
+    if (accessToken) {
+      const { unregisterPush } = await import("@/lib/push");
+      await unregisterPush(accessToken);
+    }
     set({ accessToken: null, refreshToken: null, user: null, mfaPending: false });
     await SecureStore.deleteItemAsync(REFRESH_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);

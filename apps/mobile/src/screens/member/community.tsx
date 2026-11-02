@@ -1,0 +1,64 @@
+import { COMMUNITY_SESSION } from "@repo/contracts";
+import { router } from "expo-router";
+import { useState } from "react";
+import { Text, View } from "react-native";
+
+import { Card, Row } from "@/components/card";
+import { Title, TopBar } from "@/components/header";
+import { Refresh, ScreenScroll } from "@/components/screen";
+import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { StatusPill } from "@/components/status-pill";
+import { useMyCommunityEvents } from "@/hooks/use-community";
+import { formatScheduleLong, formatTime } from "@/lib/format";
+import { colors } from "@/theme/colors";
+
+const endOf = (startsAt: string, minutes: number) => new Date(new Date(startsAt).getTime() + minutes * 60_000);
+
+export function MemberCommunityScreen() {
+  const events = useMyCommunityEvents();
+  const [now] = useState(() => Date.now());
+  if (events.isPending) return <LoadingState />;
+  if (events.isError) return <ErrorState error={events.error} onRetry={() => events.refetch()} />;
+  const items = events.data;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <TopBar onBack={() => router.back()} />
+      <ScreenScroll
+        testID="member-community"
+        hasTopBar
+        refreshControl={<Refresh refreshing={events.isRefetching} onRefresh={() => events.refetch()} />}>
+        <Title
+          subtitle={`Seminggu sekali di Hub, ${COMMUNITY_SESSION.durationMinutes / 60} jam: 1 jam edukasi, lalu 1 jam latihan bersama.`}>
+          Sesi komunitas
+        </Title>
+        {items.length === 0 ? (
+          <EmptyState
+            testID="member-community-empty"
+            title="Belum ada sesi untuk Anda"
+            message="Admin Hub atau Health Coach akan mendaftarkan Anda. Kami kirim pemberitahuan saat terdaftar."
+          />
+        ) : (
+          items.map((e) => {
+            const end = endOf(e.startsAt, e.durationMinutes);
+            const past = end.getTime() < now;
+            const cancelled = e.status === "DIBATALKAN";
+            const educationEnd = endOf(e.startsAt, e.educationMinutes);
+            return (
+              <Card key={e.eventId} testID={`member-community-${e.eventId}`} style={{ opacity: past || cancelled ? 0.6 : 1 }}>
+                {(cancelled || past) && <StatusPill label={cancelled ? "Dibatalkan" : "Sudah lewat"} />}
+                <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
+                  {`${formatScheduleLong(e.startsAt)}–${formatTime(end)}`}
+                </Text>
+                <Row label="Tempat" value={e.location} />
+                <Row label={`Edukasi · ${formatTime(e.startsAt)}`} value={e.educationTopic} />
+                <Row label={`Latihan · ${formatTime(educationEnd)}`} value={e.exerciseFocus} />
+                {e.notes ? <Text style={{ color: colors.secondaryLabel, fontSize: 14, lineHeight: 19 }}>{e.notes}</Text> : null}
+              </Card>
+            );
+          })
+        )}
+      </ScreenScroll>
+    </View>
+  );
+}

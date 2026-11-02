@@ -1,6 +1,9 @@
+import { View } from "react-native";
+
 import { HeaderProfile } from "@/components/avatar";
 import { BrandHeader, BrandScreen, SummaryCard } from "@/components/brand-header";
 import { ListRow, ListSection } from "@/components/list";
+import { NotificationBell } from "@/components/notification-bell";
 import { AboutRow, SignOutButton } from "@/components/sign-out";
 import { ROLE_LABEL } from "@/lib/labels";
 import { useSession } from "@/lib/session";
@@ -12,7 +15,13 @@ export function StaffAccount() {
     <BrandScreen
       testID="staff-account"
       header={
-        <BrandHeader right={<SignOutButton />}>
+        <BrandHeader
+          right={
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <NotificationBell onBrand />
+              <SignOutButton />
+            </View>
+          }>
           <HeaderProfile name={user?.name ?? user?.email ?? "Staf"} caption={user?.name ? user.email : user?.phone} />
         </BrandHeader>
       }

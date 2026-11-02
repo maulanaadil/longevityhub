@@ -73,6 +73,7 @@ beforeAll(async () => {
       note: "",
     },
     storage: storage.driver,
+    push: { send: async () => ({ invalidTokens: [] }) },
     identity: {
       baseUrl: "http://identity",
       client: async <T>(
@@ -353,6 +354,11 @@ describe("Phase 1 golden path through the gateway", () => {
       "POST",
       `/v1/screenings/${screenings.body.items[0].screeningId}/decision`,
       {
+        anamnesis: {
+          complaintsGoals: "Ingin lebih bugar",
+          relevantHistory: "",
+          medicationsAllergies: "",
+        },
         examination: "TD 120/80 mmHg, BMI 23",
         clinicalAssessment: "Tidak ada hambatan mengikuti program",
         healthStatus: "HIJAU",

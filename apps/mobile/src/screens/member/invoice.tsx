@@ -130,7 +130,11 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   });
 
   const pick = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7 });
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      quality: 0.7,
+      preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+    });
     const asset = result.assets?.[0];
     if (result.canceled || !asset) return;
     const contentType = asset.mimeType === "image/png" ? "image/png" : "image/jpeg";

@@ -1,9 +1,20 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import type {
   DecideScreeningRequest,
   HealthInfoRequest,
   ScreeningDetailView,
-  ScreeningStatus,
+  ScreeningQueueQuery,
 } from "@repo/contracts";
 import {
   AppError,
@@ -13,11 +24,12 @@ import {
   type DbOrTx,
   type Principal,
 } from "@repo/service-kit";
-import { hubRefs, profiles, screenings } from "../db/schema";
+import { hubRefs, profiles, schedules, screenings } from "../db/schema";
 import {
   assertSameHub,
   cursorOffset,
   getProfile,
+  likePattern,
   profileView,
   recordAudit,
   screeningView,
@@ -52,11 +64,24 @@ const detailView = async (
 export const listScreenings = async (
   deps: MemberDeps,
   actor: Principal,
-  q: { status: ScreeningStatus; cursor?: string; limit: number },
+  q: ScreeningQueueQuery,
 ) => {
   const scope = hubScope(actor);
   if (scope && !scope.length) return { items: [], nextCursor: null };
   const offset = cursorOffset(q.cursor);
+  const waiting = q.status === "MENUNGGU_SKRINING";
+  const visit = deps.db
+    .select({
+      profileId: schedules.profileId,
+      startsAt: sql<Date>`min(${schedules.startsAt})`.as("visit_starts_at"),
+    })
+    .from(schedules)
+    .where(
+      and(eq(schedules.type, "SKRINING"), eq(schedules.status, "TERJADWAL")),
+    )
+    .groupBy(schedules.profileId)
+    .as("visit");
+  const filter = waiting ? q.filter : "SEMUA";
   const rows = await deps.db
     .select({
       s: screenings,
@@ -67,39 +92,92 @@ export const listScreenings = async (
     .from(screenings)
     .innerJoin(profiles, eq(profiles.id, screenings.profileId))
     .leftJoin(hubRefs, eq(hubRefs.hubId, screenings.hubId))
+    .leftJoin(visit, eq(visit.profileId, screenings.profileId))
     .where(
       and(
         eq(screenings.status, q.status),
         scope ? inArray(screenings.hubId, scope) : undefined,
+        q.q
+          ? or(
+              ilike(profiles.fullName, likePattern(q.q)),
+              ilike(profiles.memberNumber, likePattern(q.q)),
+            )
+          : undefined,
+        filter === "HARI_INI"
+          ? sql`(${visit.startsAt} at time zone ${hubRefs.timezone})::date = (now() at time zone ${hubRefs.timezone})::date`
+          : filter === "BELUM_DIJADWALKAN"
+            ? isNull(visit.startsAt)
+            : filter === "LEWAT_TENGGAT"
+              ? lt(screenings.dueAt, new Date())
+              : undefined,
+        !waiting && q.healthStatus
+          ? eq(screenings.healthStatus, q.healthStatus)
+          : undefined,
       ),
     )
     .orderBy(
-      q.status === "MENUNGGU_SKRINING"
-        ? asc(screenings.dueAt)
-        : desc(screenings.decidedAt),
+      filter === "HARI_INI"
+        ? asc(visit.startsAt)
+        : q.sort
+          ? (q.sort === "TERBARU" ? desc : asc)(
+              waiting ? screenings.createdAt : screenings.decidedAt,
+            )
+          : waiting
+            ? asc(screenings.dueAt)
+            : desc(screenings.decidedAt),
       asc(screenings.id),
     )
     .limit(q.limit + 1)
     .offset(offset);
+  const page = rows.slice(0, q.limit);
+  const visits = page.length
+    ? await deps.db
+        .select({
+          profileId: schedules.profileId,
+          startsAt: schedules.startsAt,
+          officerUserId: schedules.officerUserId,
+          officerName: schedules.officerName,
+        })
+        .from(schedules)
+        .where(
+          and(
+            inArray(
+              schedules.profileId,
+              page.map((r) => r.s.profileId),
+            ),
+            eq(schedules.type, "SKRINING"),
+            eq(schedules.status, "TERJADWAL"),
+          ),
+        )
+        .orderBy(asc(schedules.startsAt))
+    : [];
+  const visitOf = (profileId: string) => {
+    const v = visits.find((x) => x.profileId === profileId);
+    return v
+      ? {
+          startsAt: v.startsAt.toISOString(),
+          officer: { userId: v.officerUserId, name: v.officerName },
+        }
+      : null;
+  };
   return {
-    items: rows
-      .slice(0, q.limit)
-      .map(({ s, fullName, memberNumber, hubName }) => {
-        const v = screeningView(s);
-        return {
-          screeningId: s.id,
-          profileId: s.profileId,
-          fullName,
-          memberNumber,
-          hubId: s.hubId,
-          hubName,
-          status: v.status,
-          dueAt: v.dueAt,
-          overdue: v.overdue,
-          healthInfoSubmitted: !!v.healthInfo,
-          healthStatus: v.healthStatus,
-        };
-      }),
+    items: page.map(({ s, fullName, memberNumber, hubName }) => {
+      const v = screeningView(s);
+      return {
+        screeningId: s.id,
+        profileId: s.profileId,
+        fullName,
+        memberNumber,
+        hubId: s.hubId,
+        hubName,
+        status: v.status,
+        dueAt: v.dueAt,
+        overdue: v.overdue,
+        healthInfoSubmitted: !!v.healthInfo,
+        healthStatus: v.healthStatus,
+        visit: visitOf(s.profileId),
+      };
+    }),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
   };
 };
@@ -129,6 +207,10 @@ export const decide = async (
       .update(screenings)
       .set({
         status: "SELESAI",
+        anamnesisComplaintsGoals: input.anamnesis.complaintsGoals,
+        anamnesisRelevantHistory: input.anamnesis.relevantHistory || null,
+        anamnesisMedicationsAllergies:
+          input.anamnesis.medicationsAllergies || null,
         examination: input.examination,
         clinicalAssessment: input.clinicalAssessment,
         healthStatus: input.healthStatus,

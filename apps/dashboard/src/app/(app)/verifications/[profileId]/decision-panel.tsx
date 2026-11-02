@@ -1,8 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import type { CoachView } from "@repo/contracts";
+import { useActionState, useState } from "react";
 
+import { DatePicker } from "@/components/date-picker";
 import { Button, Card, inputClass } from "@/components/ui";
+import { addDays } from "@/lib/calendar";
+import { zoneLabel } from "@/lib/format";
 
 import { rejectMember, verifyMember, type ActionState } from "../actions";
 
@@ -35,12 +39,21 @@ export function DecisionPanel({
   fullName,
   birthDate,
   documentsComplete,
+  doctors,
+  today,
+  timezone,
+  defaultLocation,
 }: {
   profileId: string;
   fullName: string;
   birthDate: string;
   documentsComplete: boolean;
+  doctors: CoachView[];
+  today: string;
+  timezone: string;
+  defaultLocation: string;
 }) {
+  const [scheduleLater, setScheduleLater] = useState(doctors.length === 0);
   const [verifyState, verifyAction, verifying] = useActionState<
     ActionState,
     FormData
@@ -98,16 +111,112 @@ export function DecisionPanel({
                 </span>
               </label>
             </Step>
+            <Step
+              number={3}
+              title="Jadwalkan skrining awal di Hub"
+              hint="Pilih dokter dan waktu kedatangan, maks. 2 hari kerja setelah verifikasi. Member melihat jadwal dan nama dokter di aplikasi."
+            >
+              <input type="hidden" name="timezone" value={timezone} />
+              {doctors.length === 0 && (
+                <p className="rounded-2xl bg-warning-tint px-4 py-3 text-[14px] leading-relaxed text-warning">
+                  Belum ada akun dokter di Hub ini. Verifikasi dulu, lalu
+                  jadwalkan skrining setelah dokter ditambahkan.
+                </p>
+              )}
+              {!scheduleLater && (
+                <div className="flex flex-col gap-4">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[14px] font-medium">
+                      Dokter pemeriksa
+                    </span>
+                    <select
+                      name="officerUserId"
+                      required
+                      defaultValue={
+                        doctors.length === 1 ? doctors[0]!.userId : ""
+                      }
+                      className={inputClass}
+                    >
+                      <option value="" disabled>
+                        Pilih dokter
+                      </option>
+                      {doctors.map((d) => (
+                        <option key={d.userId} value={d.userId}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-col gap-2">
+                    <label
+                      htmlFor="verify-screening-date"
+                      className="text-[14px] font-medium"
+                    >
+                      Tanggal
+                    </label>
+                    <DatePicker
+                      id="verify-screening-date"
+                      name="date"
+                      defaultValue={addDays(today, 1)}
+                      min={today}
+                      today={today}
+                    />
+                  </div>
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[14px] font-medium">
+                      Jam ({zoneLabel(timezone)})
+                    </span>
+                    <input
+                      type="time"
+                      name="time"
+                      required
+                      defaultValue="09:00"
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-2">
+                    <span className="text-[14px] font-medium">Lokasi</span>
+                    <input
+                      name="location"
+                      required
+                      defaultValue={defaultLocation}
+                      className={inputClass}
+                    />
+                  </label>
+                </div>
+              )}
+              <label className="flex items-center gap-3 text-[15px]">
+                <input
+                  type="checkbox"
+                  name="scheduleLater"
+                  checked={scheduleLater}
+                  disabled={doctors.length === 0}
+                  onChange={(e) => setScheduleLater(e.target.checked)}
+                  className="size-5 accent-brand"
+                />
+                Atur jadwal nanti
+              </label>
+              {doctors.length === 0 && (
+                <input type="hidden" name="scheduleLater" value="on" />
+              )}
+            </Step>
             {verifyState.error && (
-              <p className="text-[15px] text-danger">{verifyState.error}</p>
+              <p role="alert" className="text-[15px] text-danger">
+                {verifyState.error}
+              </p>
             )}
             <div>
               <Button type="submit" disabled={verifying}>
-                {verifying ? "Memverifikasi…" : "Verifikasi"}
+                {verifying
+                  ? "Menyimpan…"
+                  : scheduleLater
+                    ? "Verifikasi"
+                    : "Verifikasi & jadwalkan skrining"}
               </Button>
               <p className="mt-3 text-[14px] leading-relaxed text-muted">
-                Menerbitkan Member ID dan membuka skrining awal di Hub (maks. 2
-                hari kerja).
+                {scheduleLater
+                  ? "Menerbitkan Member ID dan membuka skrining awal di Hub (maks. 2 hari kerja). Jadwal kedatangan bisa dibuat dari kartu Jadwal skrining."
+                  : "Menerbitkan Member ID dan langsung membuat jadwal kedatangan skrining dengan dokter."}
               </p>
             </div>
           </form>

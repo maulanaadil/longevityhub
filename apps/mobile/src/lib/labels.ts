@@ -4,7 +4,9 @@ import type {
   Eligibility,
   HealthStatus,
   InvoiceStatus,
+  MealTime,
   MembershipStatus,
+  ProgramStatus,
   ProofStatus,
   RedFlag,
   RegistrationStatus,
@@ -181,12 +183,12 @@ export const SCHEDULE_TYPE_LABEL: Record<ScheduleType, string> = {
   MONITORING_MINGGU_12: "Monitoring minggu 12",
   ONBOARDING: "Onboarding",
   KONSULTASI: "Konsultasi",
+  SESI_COACHING: "Sesi coaching",
 };
 
-export const SCHEDULE_TYPE_OPTIONS = (Object.keys(SCHEDULE_TYPE_LABEL) as ScheduleType[]).map((value) => ({
-  value,
-  label: SCHEDULE_TYPE_LABEL[value],
-}));
+export const SCHEDULE_TYPE_OPTIONS = (Object.keys(SCHEDULE_TYPE_LABEL) as ScheduleType[])
+  .filter((value) => value !== "SESI_COACHING")
+  .map((value) => ({ value, label: SCHEDULE_TYPE_LABEL[value] }));
 
 export const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
   TERJADWAL: "Terjadwal",
@@ -198,4 +200,28 @@ export const SCHEDULE_STATUS_TONE: Record<ScheduleStatus, Tone> = {
   TERJADWAL: "primary",
   SELESAI: "success",
   DIBATALKAN: "neutral",
+};
+
+export const PROGRAM_STATUS_LABEL: Record<ProgramStatus, string> = {
+  MENUNGGU_PROGRAM: "Order program",
+  MENUNGGU_PERSETUJUAN: "Menunggu persetujuan member",
+  PERLU_REVISI: "Perlu revisi",
+  PILIH_COACH: "Memilih Health Coach",
+  MENUNGGU_JADWAL: "Perlu jadwal pelaksanaan",
+  BERJALAN: "Program berjalan",
+};
+
+export const PROGRAM_STATUS_TONE: Record<ProgramStatus, Tone> = {
+  MENUNGGU_PROGRAM: "primary",
+  MENUNGGU_PERSETUJUAN: "neutral",
+  PERLU_REVISI: "warning",
+  PILIH_COACH: "neutral",
+  MENUNGGU_JADWAL: "primary",
+  BERJALAN: "success",
+};
+
+export const MEAL_TIME_LABEL: Record<MealTime, string> = {
+  PAGI: "Pagi",
+  SIANG: "Siang",
+  MALAM: "Malam",
 };

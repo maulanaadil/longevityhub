@@ -1,7 +1,19 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import type {
   RegisterProfileRequest,
-  RegistrationStatus,
+  RegistrationQueueQuery,
   VerifyRegistrationRequest,
 } from "@repo/contracts";
 import {
@@ -26,6 +38,7 @@ import {
   getHub,
   getProfile,
   latestDocuments,
+  likePattern,
   profileView,
   recordAudit,
   withoutClinicalNotes,
@@ -91,34 +104,72 @@ export const getMine = async (deps: MemberDeps, userId: string) => {
   return profileView(deps.db, p);
 };
 
+const phoneDigits = (q: string) => {
+  const digits = q.replace(/\D/g, "");
+  return digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+};
+
 export const listQueue = async (
   deps: MemberDeps,
   actor: Principal,
-  q: { status?: RegistrationStatus; cursor?: string; limit: number },
+  q: RegistrationQueueQuery,
 ) => {
   const scope = hubScope(actor);
-  if (scope && !scope.length) return { items: [], nextCursor: null };
+  const empty = {
+    items: [],
+    nextCursor: null,
+    counts: { SEMUA: 0, MENUNGGU_VERIFIKASI: 0, TERVERIFIKASI: 0, DITOLAK: 0 },
+  };
+  if (scope && !scope.length) return empty;
+  if (q.hubId && scope && !scope.includes(q.hubId)) return empty;
   const offset = cursorOffset(q.cursor);
-  const rows = await deps.db
-    .select({ p: profiles, hubName: hubRefs.name })
-    .from(profiles)
-    .leftJoin(hubRefs, eq(hubRefs.hubId, profiles.hubId))
-    .where(
-      and(
-        q.status ? eq(profiles.status, q.status) : undefined,
-        scope ? inArray(profiles.hubId, scope) : undefined,
-      ),
-    )
-    .orderBy(
-      q.status === "MENUNGGU_VERIFIKASI"
-        ? asc(sql`coalesce(${profiles.reappliedAt}, ${profiles.createdAt})`)
-        : q.status
-          ? desc(profiles.updatedAt)
-          : desc(profiles.createdAt),
-      asc(profiles.id),
-    )
-    .limit(q.limit + 1)
-    .offset(offset);
+  const registeredOn = sql`(${profiles.createdAt} at time zone coalesce(${hubRefs.timezone}, 'Asia/Jakarta'))::date`;
+  const digits = q.q ? phoneDigits(q.q) : "";
+  const filters = and(
+    scope ? inArray(profiles.hubId, scope) : undefined,
+    q.hubId ? eq(profiles.hubId, q.hubId) : undefined,
+    q.q
+      ? or(
+          ilike(profiles.fullName, likePattern(q.q)),
+          ilike(profiles.memberNumber, likePattern(q.q)),
+          digits.length >= 4
+            ? ilike(profiles.phone, likePattern(digits))
+            : undefined,
+        )
+      : undefined,
+    q.from ? sql`${registeredOn} >= ${q.from}::date` : undefined,
+    q.to ? sql`${registeredOn} <= ${q.to}::date` : undefined,
+  );
+
+  const [rows, totals] = await Promise.all([
+    deps.db
+      .select({ p: profiles, hubName: hubRefs.name })
+      .from(profiles)
+      .leftJoin(hubRefs, eq(hubRefs.hubId, profiles.hubId))
+      .where(and(filters, q.status ? eq(profiles.status, q.status) : undefined))
+      .orderBy(
+        q.sort === "NAMA"
+          ? asc(sql`lower(${profiles.fullName})`)
+          : q.sort
+            ? (q.sort === "TERBARU" ? desc : asc)(profiles.createdAt)
+            : q.status === "MENUNGGU_VERIFIKASI"
+              ? asc(
+                  sql`coalesce(${profiles.reappliedAt}, ${profiles.createdAt})`,
+                )
+              : q.status
+                ? desc(profiles.updatedAt)
+                : desc(profiles.createdAt),
+        asc(profiles.id),
+      )
+      .limit(q.limit + 1)
+      .offset(offset),
+    deps.db
+      .select({ status: profiles.status, total: count() })
+      .from(profiles)
+      .leftJoin(hubRefs, eq(hubRefs.hubId, profiles.hubId))
+      .where(filters)
+      .groupBy(profiles.status),
+  ]);
   const page = rows.slice(0, q.limit);
   const uploaded = page.length
     ? await deps.db
@@ -137,6 +188,11 @@ export const listQueue = async (
           ),
         )
     : [];
+  const counts = { ...empty.counts };
+  for (const { status, total } of totals) {
+    counts[status] = total;
+    counts.SEMUA += total;
+  }
   return {
     items: page.map(({ p, hubName }) => ({
       profileId: p.id,
@@ -145,6 +201,7 @@ export const listQueue = async (
       hubName,
       status: p.status,
       memberNumber: p.memberNumber,
+      phone: p.phone,
       documentsComplete: documentsComplete(
         uploaded.filter((d) => d.profileId === p.id),
       ),
@@ -152,6 +209,7 @@ export const listQueue = async (
       createdAt: p.createdAt.toISOString(),
     })),
     nextCursor: rows.length > q.limit ? String(offset + q.limit) : null,
+    counts,
   };
 };
 

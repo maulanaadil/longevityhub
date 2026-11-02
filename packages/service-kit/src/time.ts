@@ -6,6 +6,8 @@ export interface BusinessCalendar {
   holidays: ReadonlySet<string>;
   /** End of the business day in hub local time, e.g. 17. */
   closingHour: number;
+  /** Start of the business day in hub local time; defaults to 8. */
+  openingHour?: number;
 }
 
 export const DEFAULT_CALENDAR: BusinessCalendar = {
@@ -50,6 +52,24 @@ export const addBusinessDays = (
     timezone,
   );
   return new Date(due.getTime());
+};
+
+/** Weekday that is not a holiday, for a hub local date `YYYY-MM-DD`. */
+export const isBusinessDate = (day: string, cal: BusinessCalendar) => {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return weekday !== 0 && weekday !== 6 && !cal.holidays.has(day);
+};
+
+export const nextLocalDate = (day: string) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+/** The instant of hub wall-clock `day` + `HH:MM` in `timezone`. */
+export const atLocalTime = (day: string, time: string, timezone: string) => {
+  const [y, m, d] = day.split("-").map(Number);
+  const [hh, mm] = time.split(":").map(Number);
+  return new Date(new TZDate(y!, m! - 1, d!, hh!, mm!, 0, timezone).getTime());
 };
 
 /** Formats a date as `YYMM` in the given timezone (member number period). */

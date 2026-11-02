@@ -59,8 +59,14 @@ export const ErrorCode = z.enum([
   "COACH_NOT_FOUND",
   "PASSPORT_NOT_FOUND",
   "SCHEDULE_NOT_FOUND",
+  "SCREENING_VISIT_EXISTS",
+  "SLOT_UNAVAILABLE",
   "MEMBERSHIP_NOT_ACTIVE",
   "OFFICER_NOT_FOUND",
+  "PROGRAM_NOT_FOUND",
+  "COMMUNITY_EVENT_NOT_FOUND",
+  "COACHING_WEEK_TAKEN",
+  "COMMUNITY_WEEK_TAKEN",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
@@ -129,8 +135,16 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   COACH_NOT_FOUND: "Health Coach tidak ditemukan di Hub ini",
   PASSPORT_NOT_FOUND: "Paspor tidak ditemukan",
   SCHEDULE_NOT_FOUND: "Jadwal tidak ditemukan",
+  SCREENING_VISIT_EXISTS: "Skrining awal sudah dijadwalkan",
+  SLOT_UNAVAILABLE: "Jam ini sudah terisi. Pilih jam lain.",
   MEMBERSHIP_NOT_ACTIVE: "Member belum memiliki membership aktif",
   OFFICER_NOT_FOUND: "Petugas tidak ditemukan di Hub ini",
+  PROGRAM_NOT_FOUND: "Program tidak ditemukan",
+  COMMUNITY_EVENT_NOT_FOUND: "Sesi komunitas tidak ditemukan",
+  COACHING_WEEK_TAKEN:
+    "Sesi coaching minggu ini sudah selesai. Pilih minggu lain.",
+  COMMUNITY_WEEK_TAKEN:
+    "Member sudah terdaftar di sesi komunitas lain pada minggu yang sama",
 };
 
 /** RFC 9457 problem details. */

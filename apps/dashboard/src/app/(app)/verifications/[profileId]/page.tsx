@@ -1,7 +1,9 @@
 import {
   AGREEMENT_DOCUMENTS,
   AgreementType,
+  ScheduleType,
   type CoachView,
+  type HubView,
   type ProfileView,
   type RegistrationDocumentView,
   type ScheduleView,
@@ -19,7 +21,8 @@ import {
   formatRupiah,
   formatScheduleTime,
 } from "@/lib/format";
-import { GatewayError, staffApi } from "@/lib/gateway";
+import { addDays, todayIn } from "@/lib/calendar";
+import { gateway, GatewayError, staffApi } from "@/lib/gateway";
 import {
   COMMUNICATION_PREFERENCE_LABEL,
   ELIGIBILITY_LABEL,
@@ -37,8 +40,9 @@ import {
 import { requireRole, VERIFIER_ROLES } from "@/lib/me";
 import { newScheduleHref } from "@/lib/schedules";
 
-import { CoachForm } from "./coach-form";
 import { DecisionPanel } from "./decision-panel";
+import { RegistrationTimeline } from "./registration-timeline";
+import { ScheduleDrawer } from "./schedule-drawer";
 
 export default async function VerificationDetail({
   params,
@@ -70,6 +74,25 @@ export default async function VerificationDetail({
         )
       ).items
     : [];
+  const verifying =
+    profile.status === "MENUNGGU_VERIFIKASI" && profile.documentsComplete;
+  const doctors =
+    awaitingScreening || verifying
+      ? (
+          await staffApi<{ items: CoachView[] }>(
+            `/v1/doctors?hubId=${profile.hubId}`,
+          )
+        ).items
+      : [];
+  const hub =
+    profile.membership || awaitingScreening || verifying
+      ? (await gateway<{ items: HubView[] }>("/v1/hubs")).items.find(
+          (h) => h.id === profile.hubId,
+        )
+      : undefined;
+  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const today = todayIn(timezone);
+  const screeningVisit = schedules.find((s) => s.type === "SKRINING");
 
   return (
     <>
@@ -173,10 +196,22 @@ export default async function VerificationDetail({
                   />
                 )}
                 {screening.status === "MENUNGGU_SKRINING" && (
-                  <Field
-                    label="Tenggat"
-                    value={formatDueDate(screening.dueAt)}
-                  />
+                  <>
+                    <Field
+                      label="Tenggat"
+                      value={formatDueDate(screening.dueAt)}
+                    />
+                    <Field
+                      label="Dokter"
+                      value={
+                        screeningVisit?.officer.name ?? (
+                          <span className="text-muted">
+                            Dipilih saat menjadwalkan
+                          </span>
+                        )
+                      }
+                    />
+                  </>
                 )}
                 <Field
                   label="Informasi kesehatan member"
@@ -222,7 +257,9 @@ export default async function VerificationDetail({
                 />
                 <Field
                   label="Health Coach"
-                  value={profile.membership.coach?.name ?? "Belum ditentukan"}
+                  value={
+                    profile.membership.coach?.name ?? "Belum dipilih member"
+                  }
                 />
                 <Field
                   label="Onboarding"
@@ -239,11 +276,6 @@ export default async function VerificationDetail({
                 />
               </dl>
               <div className="mt-5 flex flex-col gap-4">
-                <CoachForm
-                  membershipId={profile.membership.membershipId}
-                  coaches={coaches}
-                  currentCoachId={profile.membership.coach?.userId ?? null}
-                />
                 <Link
                   href={`/passports/${profile.membership.passportId}`}
                   className="text-[15px] font-semibold text-brand hover:underline"
@@ -276,24 +308,56 @@ export default async function VerificationDetail({
                       </p>
                       <p className="text-[13px] text-muted">
                         {formatScheduleTime(s.startsAt)} · {s.location} ·{" "}
-                        {s.officer.name}
+                        {s.type === "SKRINING"
+                          ? `Dokter: ${s.officer.name}`
+                          : s.officer.name}
                       </p>
                     </li>
                   ))}
                 </ul>
               )}
-              <Link
-                href={newScheduleHref(
-                  profile.profileId,
-                  profile.fullName,
-                  profile.membership ? "BASELINE" : "SKRINING",
-                )}
-                className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
-              >
-                {profile.membership
-                  ? "Buat jadwal"
-                  : "Jadwalkan skrining di Hub"}
-              </Link>
+              {!profile.membership && screeningVisit ? (
+                <Link
+                  href="/schedules"
+                  className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+                >
+                  Ubah atau batalkan di halaman Jadwal
+                </Link>
+              ) : (
+                <ScheduleDrawer
+                  triggerLabel={
+                    profile.membership
+                      ? "Buat jadwal"
+                      : "Jadwalkan skrining di Hub"
+                  }
+                  title={
+                    profile.membership ? "Buat jadwal" : "Jadwal skrining awal"
+                  }
+                  memberName={`${profile.fullName}${profile.memberNumber ? ` · ${profile.memberNumber}` : ""}`}
+                  calendarHref={newScheduleHref(
+                    profile.profileId,
+                    profile.fullName,
+                    profile.membership ? "BASELINE" : "SKRINING",
+                  )}
+                  profileId={profile.profileId}
+                  types={
+                    profile.membership
+                      ? ScheduleType.options.filter(
+                          (t) => t !== "SKRINING" && t !== "SESI_COACHING",
+                        )
+                      : ["SKRINING"]
+                  }
+                  defaultType={profile.membership ? "BASELINE" : "SKRINING"}
+                  defaultDate={addDays(today, 1)}
+                  defaultTime="09:00"
+                  minDate={today}
+                  today={today}
+                  timezone={timezone}
+                  coaches={profile.membership ? coaches : null}
+                  doctors={awaitingScreening ? doctors : null}
+                  defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+                />
+              )}
             </Card>
           )}
 
@@ -399,14 +463,24 @@ export default async function VerificationDetail({
           )}
         </div>
 
-        {profile.status === "MENUNGGU_VERIFIKASI" && (
-          <DecisionPanel
-            profileId={profile.profileId}
-            fullName={profile.fullName}
-            birthDate={formatBirthDate(profile.birthDate)}
-            documentsComplete={profile.documentsComplete}
+        <aside className="flex flex-col gap-6">
+          {profile.status === "MENUNGGU_VERIFIKASI" && (
+            <DecisionPanel
+              profileId={profile.profileId}
+              fullName={profile.fullName}
+              birthDate={formatBirthDate(profile.birthDate)}
+              documentsComplete={profile.documentsComplete}
+              doctors={doctors}
+              today={today}
+              timezone={timezone}
+              defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+            />
+          )}
+          <RegistrationTimeline
+            profile={profile}
+            screeningVisit={screeningVisit}
           />
-        )}
+        </aside>
       </div>
     </>
   );

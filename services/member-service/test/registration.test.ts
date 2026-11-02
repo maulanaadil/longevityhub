@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { asc } from "drizzle-orm";
-import { auditLog } from "../src/db/schema";
+import { asc, eq } from "drizzle-orm";
+import { auditLog, profiles } from "../src/db/schema";
 import { setupMember } from "./helpers";
 
 let t: Awaited<ReturnType<typeof setupMember>>;
@@ -163,6 +163,53 @@ describe("verification by admin hub", () => {
       { token: admin.token },
     );
     expect(onlyWaiting.body.items).toHaveLength(1);
+  });
+
+  it("searches by name, Member ID or phone and counts every status", async () => {
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const budi = await t.member();
+    const budiProfile = (
+      await t.registerReady(budi.token, { fullName: "Budi Santoso" })
+    ).body.profileId as string;
+    await t.db
+      .update(profiles)
+      .set({ phone: "+6281299887766" })
+      .where(eq(profiles.id, budiProfile));
+    const siti = await registered();
+    const verified = await verify(admin.token, siti.profileId);
+    await registered(t.hubB);
+
+    const list = async (query: string) =>
+      (
+        await t.call("GET", `/v1/registrations?${query}`, undefined, {
+          token: admin.token,
+        })
+      ).body;
+    const names = (body: { items: { fullName: string }[] }) =>
+      body.items.map((i) => i.fullName);
+
+    expect(names(await list("q=budi"))).toEqual(["Budi Santoso"]);
+    expect(names(await list("q=0812-9988"))).toEqual(["Budi Santoso"]);
+    expect((await list("q=0812-9988")).items[0].phone).toBe("+6281299887766");
+    expect(
+      names(await list(`q=${encodeURIComponent(verified.body.memberNumber)}`)),
+    ).toEqual(["Siti Rahmawati"]);
+    expect(names(await list("q=100%25"))).toEqual([]);
+
+    const all = await list("sort=NAMA");
+    expect(names(all)).toEqual(["Budi Santoso", "Siti Rahmawati"]);
+    expect(all.counts).toEqual({
+      SEMUA: 2,
+      MENUNGGU_VERIFIKASI: 1,
+      TERVERIFIKASI: 1,
+      DITOLAK: 0,
+    });
+    expect((await list("status=DITOLAK&q=budi")).counts).toMatchObject({
+      SEMUA: 1,
+      MENUNGGU_VERIFIKASI: 1,
+    });
+    expect((await list(`hubId=${t.hubB}`)).items).toEqual([]);
+    expect((await list("from=2000-01-01&to=2000-12-31")).counts.SEMUA).toBe(0);
   });
 
   it("rejects with a reason and keeps the decision in the audit log", async () => {
@@ -390,6 +437,11 @@ describe("first screening (SOP Skrining)", () => {
     redFlags: [],
   };
   const kuning = {
+    anamnesis: {
+      complaintsGoals: "Ingin menurunkan tekanan darah",
+      relevantHistory: "Hipertensi sejak 2020",
+      medicationsAllergies: "Amlodipin 5 mg; alergi udang",
+    },
     examination: "TD 150/95 mmHg, BMI 29",
     clinicalAssessment: "Hipertensi grade 1 terkontrol obat",
     healthStatus: "KUNING",
@@ -434,6 +486,7 @@ describe("first screening (SOP Skrining)", () => {
       healthStatus: "KUNING",
       directive: "LANJUT_DENGAN_MONITORING",
       eligibility: "LAYAK_BERSYARAT",
+      anamnesis: kuning.anamnesis,
       doctorId: doctor.userId,
       profile: { profileId: m.profileId },
     });
@@ -450,6 +503,37 @@ describe("first screening (SOP Skrining)", () => {
       token: m.token,
     });
     expect(mine.body.screening.eligibility).toBe("LAYAK_BERSYARAT");
+  });
+
+  it("doctor types the Lampiran 1 anamnesis; riwayat and obat may stay blank", async () => {
+    const m = await verifiedMember();
+    await submitHealthInfo(m.token);
+    const doctor = await t.staff("DOKTER", [t.hubA]);
+
+    const noComplaint = await decide(doctor.token, m.screeningId, {
+      ...kuning,
+      anamnesis: { ...kuning.anamnesis, complaintsGoals: "" },
+    });
+    expect(noComplaint.status).toBe(400);
+
+    const res = await decide(doctor.token, m.screeningId, {
+      ...kuning,
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      status: "SELESAI",
+      healthInfo: { medicalHistory: "Hipertensi sejak 2020" },
+      anamnesis: {
+        complaintsGoals: "Ingin lebih bugar",
+        relevantHistory: "",
+        medicationsAllergies: "",
+      },
+    });
   });
 
   it("validates the result form: arahan must match the status, Merah needs notes", async () => {
@@ -522,6 +606,7 @@ describe("first screening (SOP Skrining)", () => {
       expect(view.body.screening).toMatchObject({
         healthInfoSubmitted: true,
         healthInfo: null,
+        anamnesis: null,
         examination: null,
         clinicalAssessment: null,
         directiveNotes: null,

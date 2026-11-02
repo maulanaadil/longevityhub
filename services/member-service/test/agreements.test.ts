@@ -54,6 +54,11 @@ const screenedMember = async (healthStatus: "KUNING" | "MERAH" | null) => {
       "POST",
       `/v1/screenings/${verified.body.screening.screeningId}/decision`,
       {
+        anamnesis: {
+          complaintsGoals: "Ingin lebih bugar",
+          relevantHistory: "",
+          medicationsAllergies: "",
+        },
         examination: "TD 130/85",
         clinicalAssessment: "Perlu pemantauan",
         healthStatus,
