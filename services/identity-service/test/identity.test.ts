@@ -4,7 +4,7 @@ import { outbox, auditLog } from "@repo/service-kit";
 import { createJwtVerifier } from "@repo/service-kit";
 import { TEST_AUDIENCE, TEST_ISSUER } from "@repo/service-kit/testing";
 import { currentTotp } from "../src/domain/totp";
-import { users } from "../src/db/schema";
+import { users } from "../src/modules/users/schema";
 import { toPushBody } from "@repo/events";
 import type { JSONWebKeySet } from "jose";
 import { PASSWORD, setupIdentity } from "./helpers";

@@ -6,7 +6,7 @@
 import { eq } from "drizzle-orm";
 import { createDb, createFieldCipher } from "@repo/service-kit";
 import { currentTotp } from "../domain/totp";
-import { users } from "./schema";
+import { users } from "../modules/users/schema";
 
 const arg = process.argv[2];
 if (!arg) throw new Error("Usage: bun run totp <email | BASE32_SECRET>");

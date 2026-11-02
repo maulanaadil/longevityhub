@@ -61,14 +61,14 @@ Extend the workspace that already owns a concern before writing new code; one me
 
 A **module** is one backend OpenAPI tag (`registration`, `verification`, `screening`, `schedules`, `invoices`, …) and keeps that name in every tier, so a feature lives in the same-named folder everywhere. Keep modules **deep**: apply the **deletion test** to every function you add, and inline anything that only forwards a call.
 
-Services (`services/member-service/src`):
+Services (`services/member-service/src`, `services/identity-service/src`):
 
-- `app.ts` only builds the app: `createService`, `authenticate` on `/v1/*`, then one `<module>Controller(app, deps)` per module. Controllers mount on that single app so its validation hook turns zod failures into problem+json; a sub-app would bypass it.
-- `modules/<module>/routes.ts` holds one `createRoute` per endpoint: path, tag, role guard, request and response schemas from `@repo/contracts`.
-- `modules/<module>/controller.ts` wires each route to a handler that reads `c.req.valid(...)`, calls the service and picks the status code.
+- `app.ts` only builds the app: `createService`, authentication, event routes, then one `<module>Controller(app, deps, …)` per module. Controllers mount on that single app so its validation hook turns zod failures into problem+json; a sub-app would bypass it. Register a path's `app.use` middleware before the routes it guards.
+- `modules/<module>/routes.ts` holds one `createRoute` per endpoint: path, tag, role guard, request and response schemas from `@repo/contracts`. When a route's `middleware` needs runtime deps (JWT verifier, idempotency store), export a function of `Guards` that returns the routes, as identity `hubs/routes.ts` does.
+- `modules/<module>/controller.ts` wires each route to a handler that reads `c.req.valid(...)`, calls the service and picks the status code. Plain `/internal/*` routes live in the controller of the module that owns the resource.
 - `modules/<module>/service.ts` holds the business rules, transactions, locks and audit entries; it takes `deps` and plain values, never the Hono context.
-- `modules/<module>/schema.ts` holds the Drizzle tables and enums the module owns. Import other modules' tables directly; keep enums in the owning module so schema imports stay acyclic. `db/schema.ts` keeps shared columns, `hub_ref` and the `audit_log` re-export.
-- `shared/` holds what several modules use: views and lookups (`data.ts`), param schemas, role guards and `ctx` (`http.ts`).
+- `modules/<module>/schema.ts` holds the Drizzle tables and enums the module owns. Import other modules' tables directly; keep enums in the owning module so schema imports stay acyclic. `db/schema.ts` keeps shared columns and the service-kit/events table re-exports (`audit_log`, `outbox`, …) that drizzle-kit must see.
+- `shared/` holds what several modules use: member-service views and lookups (`data.ts`); param schemas, role guards and `ctx` (`http.ts`); in identity-service, `createGuards(deps)` and `IdentityAppDeps`.
 
 Mobile app (`apps/mobile/src`):
 

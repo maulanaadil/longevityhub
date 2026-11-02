@@ -9,7 +9,7 @@ import {
 } from "jose";
 import type { AccessTokenClaims } from "@repo/contracts";
 import type { Db } from "@repo/service-kit";
-import { signingKeys } from "../db/schema";
+import { signingKeys } from "../modules/auth/schema";
 
 export interface SigningKeys {
   kid: string;

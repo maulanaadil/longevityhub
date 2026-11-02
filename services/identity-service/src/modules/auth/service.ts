@@ -19,21 +19,16 @@ import {
   type DbOrTx,
   type FieldCipher,
 } from "@repo/service-kit";
-import {
-  invitations,
-  passwordResets,
-  roleAssignments,
-  sessions,
-  users,
-} from "../db/schema";
-import { signAccessToken, type SigningKeys } from "../domain/keys";
+import { invitations, roleAssignments, users } from "../users/schema";
+import { passwordResets, sessions } from "./schema";
+import { signAccessToken, type SigningKeys } from "../../domain/keys";
 import {
   assertPasswordPolicy,
   burnPasswordCheck,
   hashPassword,
   verifyPassword,
-} from "../domain/password";
-import { generateTotpSecret, verifyTotp } from "../domain/totp";
+} from "../../domain/password";
+import { generateTotpSecret, verifyTotp } from "../../domain/totp";
 
 export const MAX_FAILED_SIGN_INS = 5;
 export const LOCK_MINUTES = 15;

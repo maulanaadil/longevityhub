@@ -7,7 +7,8 @@ import {
 } from "@repo/service-kit";
 import { transportFromEnv } from "@repo/events";
 import { fileURLToPath } from "node:url";
-import { buildApp, SERVICE } from "./app";
+import { buildApp } from "./app";
+import { SERVICE } from "./shared/http";
 import { loadSigningKeys } from "./domain/keys";
 import { loadIdentityEnv } from "./env";
 
