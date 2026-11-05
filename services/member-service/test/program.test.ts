@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { MEAL_FOODS_MAX, MEAL_WATER_MAX_LITRES } from "@repo/contracts";
 import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
 import { communityEvents } from "../src/modules/community/schema";
 import { hubWeek } from "../src/modules/community/service";
@@ -428,6 +429,57 @@ describe("pola makan", () => {
     const second = await submit(doctor.token, programId, noMeals);
     expect(second.body.versions[0].content.mealPattern).toEqual({
       portions: {},
+    });
+  });
+
+  it("round-trips the foods and the water of each meal time", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const m = await t.consentedMember();
+    const { programId } = await myProgram(m.token);
+    const mealPattern = {
+      portions: {
+        PAGI: {
+          foods: [
+            { name: "Nasi merah", amount: 1, unit: "centong" },
+            { name: "Sayur bening" },
+          ],
+          waterLitres: 0.5,
+        },
+        SIANG: { waterLitres: 1.5 },
+        MALAM: { amount: 1, unit: "piring kecil" },
+      },
+      notes: "Perbanyak sayur",
+    };
+    const res = await submit(doctor.token, programId, {
+      ...content(),
+      mealPattern,
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.versions[0].content.mealPattern).toEqual(mealPattern);
+  });
+
+  it("refuses an empty meal time, water over the cap and an amount without a unit", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const m = await t.consentedMember();
+    const { programId } = await myProgram(m.token);
+    const reject = async (portions: unknown) => {
+      const res = await submit(doctor.token, programId, {
+        ...content(),
+        mealPattern: { portions },
+      });
+      expect(res.body.code).toBe("VALIDATION_FAILED");
+    };
+
+    await reject({ PAGI: {} });
+    await reject({ PAGI: { waterLitres: MEAL_WATER_MAX_LITRES + 1 } });
+    await reject({ PAGI: { amount: 2 } });
+    await reject({ PAGI: { foods: [{ name: "Nasi", amount: 1 }] } });
+    await reject({
+      PAGI: {
+        foods: Array.from({ length: MEAL_FOODS_MAX + 1 }, (_, i) => ({
+          name: `Makanan ${i + 1}`,
+        })),
+      },
     });
   });
 });

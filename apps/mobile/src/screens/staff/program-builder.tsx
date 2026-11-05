@@ -1,5 +1,7 @@
 import {
+  MEAL_FOODS_MAX,
   MEAL_TIMES,
+  MEAL_WATER_MAX_LITRES,
   PROGRAM_EXERCISES,
   PROGRAM_NUTRITION_MAX,
   PROGRAM_OPTIONS,
@@ -26,97 +28,22 @@ import { TextField } from "@/components/text-field";
 import { useProgramCache, useProgramDetail } from "@/hooks/program/use-program";
 import { exerciseIcon } from "@/lib/exercise-icon";
 import { MEAL_TIME_LABEL } from "@/lib/labels";
+import {
+  draftFrom,
+  emptyFood,
+  problem,
+  toContent,
+  type Draft,
+  type ExerciseDraft,
+  type FoodDraft,
+  type MealDraft,
+  type NutritionDraft,
+} from "@/lib/program-draft";
 import { brand, colors, type } from "@/theme/colors";
 import { api } from "@/services";
 
-type ExerciseDraft = { name: string; amount: string; unit: string; frequency: string; notes: string };
-type NutritionDraft = { name: string; timing: string; amount: string; unit: string };
-type Draft = {
-  exercises: ExerciseDraft[];
-  meals: Record<MealTime, string>;
-  mealUnit: string;
-  mealNotes: string;
-  nutrition: NutritionDraft[];
-  notes: string;
-};
-
-const text = (n: number) => String(n).replace(".", ",");
-const number = (value: string) => Number(value.trim().replace(",", "."));
 const ADD_ICON: Symbol = { ios: "plus", android: "add", web: "add" };
 const NUTRITION_ICON: Symbol = { ios: "pills", android: "medication", web: "medication" };
-
-const draftFrom = (program: ProgramDetailView): Draft => {
-  const content = program.versions[0]?.content;
-  if (!content)
-    return {
-      exercises: [],
-      meals: { PAGI: "", SIANG: "", MALAM: "" },
-      mealUnit: "",
-      mealNotes: "",
-      nutrition: [],
-      notes: "",
-    };
-  return {
-    exercises: content.exercises.map((e) => ({
-      name: e.name,
-      amount: text(e.amount),
-      unit: e.unit,
-      frequency: e.frequency ?? "",
-      notes: e.notes ?? "",
-    })),
-    meals: Object.fromEntries(
-      MEAL_TIMES.map((t) => {
-        const portion = content.mealPattern.portions[t];
-        return [t, portion ? text(portion.amount) : ""];
-      }),
-    ) as Record<MealTime, string>,
-    mealUnit: MEAL_TIMES.map((t) => content.mealPattern.portions[t]?.unit).find(Boolean) ?? "",
-    mealNotes: content.mealPattern.notes ?? "",
-    nutrition: content.nutrition.map((n) => ({ ...n, amount: text(n.amount) })),
-    notes: content.notes ?? "",
-  };
-};
-
-const optional = (value: string) => (value.trim() ? value.trim() : undefined);
-
-const toContent = (d: Draft) => ({
-  exercises: d.exercises.map((e) => ({
-    name: e.name.trim(),
-    amount: number(e.amount),
-    unit: e.unit.trim(),
-    frequency: optional(e.frequency),
-    notes: optional(e.notes),
-  })),
-  mealPattern: {
-    portions: Object.fromEntries(
-      MEAL_TIMES.filter((t) => d.meals[t].trim()).map((t) => [t, { amount: number(d.meals[t]), unit: d.mealUnit.trim() }]),
-    ) as Partial<Record<MealTime, { amount: number; unit: string }>>,
-    notes: optional(d.mealNotes),
-  },
-  nutrition: d.nutrition.map((n) => ({
-    name: n.name.trim(),
-    timing: n.timing.trim(),
-    amount: number(n.amount),
-    unit: n.unit.trim(),
-  })),
-  notes: optional(d.notes),
-});
-
-const filled = (amount: string) => amount.trim() !== "" && number(amount) > 0;
-
-const problem = (d: Draft) => {
-  if (d.exercises.length < PROGRAM_EXERCISES.min)
-    return `Tambahkan ${PROGRAM_EXERCISES.min - d.exercises.length} latihan lagi. Minimal ${PROGRAM_EXERCISES.min} latihan.`;
-  if (d.exercises.some((e) => e.name.trim().length < 2 || !filled(e.amount) || !e.unit.trim()))
-    return "Lengkapi nama, jumlah, dan satuan setiap latihan.";
-  const meals = MEAL_TIMES.filter((t) => d.meals[t].trim());
-  if (meals.some((t) => !filled(d.meals[t]))) return "Porsi makan harus berupa angka lebih dari 0, atau kosongkan.";
-  if (meals.length > 0 && !d.mealUnit.trim()) return "Isi satuan porsi makan.";
-  if (d.nutrition.some((n) => n.name.trim().length < 2 || n.timing.trim().length < 2 || !filled(n.amount) || !n.unit.trim()))
-    return "Lengkapi setiap nutrisi khusus, atau hapus barisnya.";
-  if (!ProgramContent.safeParse(toContent(d)).success) return "Periksa kembali isian program.";
-  return null;
-};
 
 export function ProgramBuilder({ programId }: { programId: string }) {
   const detail = useProgramDetail(programId);
@@ -126,7 +53,7 @@ export function ProgramBuilder({ programId }: { programId: string }) {
 }
 
 function BuilderForm({ program }: { program: ProgramDetailView }) {
-  const [draft, setDraft] = useState(() => draftFrom(program));
+  const [draft, setDraft] = useState(() => draftFrom(program.versions[0]?.content));
   const cache = useProgramCache();
   const revising = program.versions.length > 0;
   const rejection = program.status === "PERLU_REVISI" ? program.versions[0]?.decision?.reason : null;
@@ -136,6 +63,8 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
     update({ exercises: draft.exercises.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
   const setNutrition = (i: number, patch: Partial<NutritionDraft>) =>
     update({ nutrition: draft.nutrition.map((n, j) => (j === i ? { ...n, ...patch } : n)) });
+  const setMeal = (t: MealTime, patch: Partial<MealDraft>) =>
+    update({ meals: { ...draft.meals, [t]: { ...draft.meals[t], ...patch } } });
 
   const exercisesFull = draft.exercises.length >= PROGRAM_EXERCISES.max;
   const nutritionFull = draft.nutrition.length >= PROGRAM_NUTRITION_MAX;
@@ -235,31 +164,13 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
 
         <Section title="Pola makan" caption="Opsional · isi hanya waktu makan yang perlu diatur untuk member ini">
           {MEAL_TIMES.map((t) => (
-            <View key={t} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <Text style={{ width: 64, color: colors.label, fontSize: 17, fontWeight: "500" }}>{MEAL_TIME_LABEL[t]}</Text>
-              <View style={{ flex: 1 }}>
-                <TextField
-                  testID={`meal-${t}`}
-                  accessibilityLabel={`Porsi makan ${MEAL_TIME_LABEL[t].toLowerCase()}`}
-                  placeholder="Tidak diatur"
-                  keyboardType="decimal-pad"
-                  value={draft.meals[t]}
-                  onChangeText={(v) => update({ meals: { ...draft.meals, [t]: v } })}
-                />
-              </View>
-            </View>
+            <MealGroup
+              key={t}
+              time={t}
+              meal={draft.meals[t]}
+              onChange={(patch) => setMeal(t, patch)}
+            />
           ))}
-          <ChoiceField
-            testID="meal-unit"
-            label="Satuan porsi"
-            options={PROGRAM_OPTIONS.mealUnits}
-            value={draft.mealUnit}
-            onChange={(mealUnit) => update({ mealUnit })}
-            otherLabel="Satuan porsi lainnya"
-            otherPlaceholder="Contoh: mangkuk"
-            maxLength={40}
-            clearable
-          />
           <TextField
             testID="meal-notes"
             label="Catatan pola makan (opsional)"
@@ -355,6 +266,62 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
           </Text>
         </View>
       </ScreenScroll>
+    </View>
+  );
+}
+
+function MealGroup({ time, meal, onChange }: { time: MealTime; meal: MealDraft; onChange: (patch: Partial<MealDraft>) => void }) {
+  const label = MEAL_TIME_LABEL[time];
+  const full = meal.foods.length >= MEAL_FOODS_MAX;
+  const setFood = (i: number, patch: Partial<FoodDraft>) =>
+    onChange({ foods: meal.foods.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
+
+  return (
+    <View testID={`meal-${time}`} style={{ gap: 12 }}>
+      <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>{label}</Text>
+      {meal.foods.map((f, i) => (
+        <RowCard
+          key={i}
+          title={f.name.trim() || `Makanan ${i + 1}`}
+          removeLabel={`Hapus makanan ${i + 1} ${label.toLowerCase()}`}
+          testID={`meal-${time}-food-${i}`}
+          onRemove={() => onChange({ foods: meal.foods.filter((_, j) => j !== i) })}>
+          <TextField
+            testID={`meal-${time}-food-${i}-name`}
+            label="Makanan"
+            placeholder="Contoh: Nasi merah"
+            maxLength={80}
+            value={f.name}
+            onChangeText={(name) => setFood(i, { name })}
+          />
+          <AmountUnit
+            testID={`meal-${time}-food-${i}`}
+            amount={f.amount}
+            unit={f.unit}
+            units={PROGRAM_OPTIONS.mealUnits}
+            unitPlaceholder="Contoh: mangkuk"
+            onAmount={(amount) => setFood(i, { amount })}
+            onUnit={(unit) => setFood(i, { unit })}
+          />
+        </RowCard>
+      ))}
+      {!full && (
+        <AddOption
+          testID={`meal-${time}-add`}
+          icon={ADD_ICON}
+          label={`Tambah makanan ${label.toLowerCase()}`}
+          onPress={() => onChange({ foods: [...meal.foods, emptyFood()] })}
+        />
+      )}
+      <TextField
+        testID={`meal-${time}-water`}
+        label="Air (liter)"
+        hint={`Maksimal ${MEAL_WATER_MAX_LITRES} liter. Kosongkan bila tidak diatur.`}
+        placeholder="Contoh: 0,5"
+        keyboardType="decimal-pad"
+        value={meal.water}
+        onChangeText={(water) => onChange({ water })}
+      />
     </View>
   );
 }
