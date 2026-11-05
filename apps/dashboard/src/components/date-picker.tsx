@@ -101,7 +101,7 @@ export function DatePicker({
           setMonth(firstOfMonth(value || today));
           setFocused(value || today);
         }}
-        className={`flex h-14 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-5 text-left text-[17px] outline-none transition-colors focus-visible:border-brand ${open ? "border-brand" : "border-field"}`}
+        className={`flex h-14 w-full items-center justify-between gap-3 rounded-2xl border bg-white px-5 text-left text-lg outline-none transition-colors focus-visible:border-brand ${open ? "border-brand" : "border-field"}`}
       >
         <span className={value ? "text-ink" : "text-[#9b9ba1]"}>
           {value ? dayLabel.format(asDate(value)) : "Pilih tanggal"}
@@ -133,13 +133,13 @@ export function DatePicker({
               aria-label="Bulan sebelumnya"
               disabled={!!min && shift("month", month, -1) < firstOfMonth(min)}
               onClick={() => setMonth(shift("month", month, -1))}
-              className="flex size-10 items-center justify-center rounded-full text-[20px] text-ink hover:bg-fill disabled:opacity-30"
+              className="flex size-10 items-center justify-center rounded-full text-2xl text-ink hover:bg-fill disabled:opacity-30"
             >
               ‹
             </button>
             <p
               aria-live="polite"
-              className="text-[15px] font-semibold capitalize text-ink"
+              className="text-md font-semibold capitalize text-ink"
             >
               {monthLabel.format(asDate(month))}
             </p>
@@ -147,7 +147,7 @@ export function DatePicker({
               type="button"
               aria-label="Bulan berikutnya"
               onClick={() => setMonth(shift("month", month, 1))}
-              className="flex size-10 items-center justify-center rounded-full text-[20px] text-ink hover:bg-fill"
+              className="flex size-10 items-center justify-center rounded-full text-2xl text-ink hover:bg-fill"
             >
               ›
             </button>
@@ -157,7 +157,7 @@ export function DatePicker({
               <span
                 key={w}
                 aria-hidden
-                className="pb-1 text-[12px] font-semibold text-muted"
+                className="pb-1 text-xs font-semibold text-muted"
               >
                 {w}
               </span>
@@ -178,7 +178,7 @@ export function DatePicker({
                   aria-label={dayLabel.format(asDate(day))}
                   onClick={() => choose(day)}
                   onFocus={() => setFocused(day)}
-                  className={`mx-auto flex size-10 items-center justify-center rounded-full text-[15px] transition-colors disabled:cursor-not-allowed disabled:text-[#c7c7cc] ${
+                  className={`mx-auto flex size-10 items-center justify-center rounded-full text-md transition-colors disabled:cursor-not-allowed disabled:text-[#c7c7cc] ${
                     selected
                       ? "bg-brand font-semibold text-white"
                       : day === today
@@ -203,7 +203,7 @@ export function DatePicker({
                 type="button"
                 disabled={isDisabled(q.day)}
                 onClick={() => choose(q.day)}
-                className="rounded-full bg-fill px-4 py-2 text-[14px] font-medium text-ink hover:bg-brand-tint hover:text-brand disabled:opacity-40"
+                className="rounded-full bg-fill px-4 py-2 text-base font-medium text-ink hover:bg-brand-tint hover:text-brand disabled:opacity-40"
               >
                 {q.label}
               </button>

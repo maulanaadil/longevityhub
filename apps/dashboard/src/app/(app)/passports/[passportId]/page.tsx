@@ -43,7 +43,7 @@ function Sheet({ children, number }: { children: ReactNode; number?: number }) {
       )}
       <div className="flex flex-1 flex-col px-[12mm] py-[10mm]">{children}</div>
       {number !== undefined && (
-        <p className="absolute bottom-[6mm] right-[10mm] text-[11px] text-[#9b9ba1]">
+        <p className="absolute bottom-[6mm] right-[10mm] text-2xs text-[#9b9ba1]">
           {number}
         </p>
       )}
@@ -54,7 +54,7 @@ function Sheet({ children, number }: { children: ReactNode; number?: number }) {
 function Eyebrow({ children }: { children: string }) {
   return (
     <p
-      className="text-[11px] font-bold tracking-[0.18em]"
+      className="text-2xs font-bold tracking-[0.18em]"
       style={{ color: GREEN }}
     >
       {children}
@@ -65,7 +65,7 @@ function Eyebrow({ children }: { children: string }) {
 function Heading({ children }: { children: string }) {
   return (
     <h2
-      className="mb-6 mt-1 font-serif text-[30px] font-bold leading-tight"
+      className="mb-6 mt-1 font-serif text-5xl font-bold leading-tight"
       style={{ color: GREEN, fontFamily: "Georgia, serif" }}
     >
       {children}
@@ -76,10 +76,10 @@ function Heading({ children }: { children: string }) {
 function Line({ label, value }: { label: string; value?: string | null }) {
   return (
     <div className="flex items-end gap-3 py-[2.2mm]">
-      <span className="shrink-0 text-[13px] font-semibold text-ink">
+      <span className="shrink-0 text-sm font-semibold text-ink">
         {label}
       </span>
-      <span className="min-h-[18px] flex-1 border-b border-[#9cc7a1] pb-[1px] text-[13px] text-ink">
+      <span className="min-h-4.5 flex-1 border-b border-[#9cc7a1] pb-px text-sm text-ink">
         {value ?? ""}
       </span>
     </div>
@@ -89,10 +89,10 @@ function Line({ label, value }: { label: string; value?: string | null }) {
 function Note({ title, children }: { title: string; children: string }) {
   return (
     <div className="mt-6 rounded-xl bg-[#edf4ea] px-5 py-4">
-      <p className="text-[13px] font-bold" style={{ color: GREEN }}>
+      <p className="text-sm font-bold" style={{ color: GREEN }}>
         {title}
       </p>
-      <p className="mt-1 text-[12px] leading-relaxed text-ink">{children}</p>
+      <p className="mt-1 text-xs leading-relaxed text-ink">{children}</p>
     </div>
   );
 }
@@ -119,14 +119,14 @@ export default async function PassportPrintPage({
         <div>
           <Link
             href="/verifications?status=TERVERIFIKASI"
-            className="text-[15px] text-muted hover:text-ink"
+            className="text-md text-muted hover:text-ink"
           >
             ← Kembali
           </Link>
-          <h1 className="mt-2 text-[30px] font-medium tracking-[-0.5px]">
+          <h1 className="mt-2 text-5xl font-medium tracking-[-0.5px]">
             Paspor Sehat {p.passportNumber}
           </h1>
-          <p className="text-[15px] text-muted">
+          <p className="text-md text-muted">
             Ukuran A5. Tempel pas foto 3×4 setelah dicetak; pembatasan dan tanda
             tangan diisi dokter/petugas.
           </p>
@@ -150,11 +150,11 @@ export default async function PassportPrintPage({
                 height={110}
               />
             </div>
-            <p className="mt-8 text-[12px] font-bold uppercase tracking-[0.2em]">
+            <p className="mt-8 text-xs font-bold uppercase tracking-[0.2em]">
               {p.packageName.replace(" (DRAF)", "")}
             </p>
             <h2
-              className="mt-8 text-[52px] font-bold leading-[1.02]"
+              className="mt-8 text-6xl font-bold leading-[1.02]"
               style={{ fontFamily: "Georgia, serif" }}
             >
               PASPOR
@@ -164,11 +164,11 @@ export default async function PassportPrintPage({
               MEMBER
             </h2>
             <div className="mt-8 h-px w-40 bg-white/60" />
-            <p className="mt-5 text-[15px] font-semibold tracking-[0.15em]">
+            <p className="mt-5 text-md font-semibold tracking-[0.15em]">
               Sehat • Aktif • Mandiri
             </p>
-            <p className="mt-12 text-[13px] text-white/80">Nama Member</p>
-            <p className="mt-2 w-[85%] border-b border-white/70 pb-2 text-[18px] font-semibold">
+            <p className="mt-12 text-sm text-white/80">Nama Member</p>
+            <p className="mt-2 w-[85%] border-b border-white/70 pb-2 text-xl font-semibold">
               {p.fullName}
             </p>
           </div>
@@ -186,7 +186,7 @@ export default async function PassportPrintPage({
               <Line label="Health Coach" value={p.coachName} />
             </div>
             <div
-              className="flex h-[40mm] w-[30mm] shrink-0 flex-col items-center justify-center rounded-lg border-2 border-dashed text-center text-[12px] font-bold"
+              className="flex h-[40mm] w-[30mm] shrink-0 flex-col items-center justify-center rounded-lg border-2 border-dashed text-center text-xs font-bold"
               style={{ borderColor: PURPLE, color: PURPLE }}
             >
               PAS FOTO
@@ -213,7 +213,7 @@ export default async function PassportPrintPage({
                 : null
             }
           />
-          <p className="mt-4 text-[15px] font-bold" style={{ color: PURPLE }}>
+          <p className="mt-4 text-md font-bold" style={{ color: PURPLE }}>
             Kontak Darurat
           </p>
           <Line label="Nama" value={p.emergencyContact?.name} />
@@ -228,7 +228,7 @@ export default async function PassportPrintPage({
         <Sheet number={6}>
           <Eyebrow>DIISI PETUGAS</Eyebrow>
           <Heading>Status Keselamatan</Heading>
-          <p className="-mt-4 mb-4 text-[13px] text-muted">
+          <p className="-mt-4 mb-4 text-sm text-muted">
             Status ditetapkan dari hasil skrining dan asesmen yang telah
             diverifikasi.
           </p>
@@ -245,9 +245,9 @@ export default async function PassportPrintPage({
                     style={{ background: s.color }}
                   />
                   <div>
-                    <p className="text-[12px] font-bold">{s.label}</p>
-                    <p className="mt-1 flex items-center gap-2 text-[12px]">
-                      <span className="inline-flex size-4 items-center justify-center rounded border border-ink text-[11px] font-bold">
+                    <p className="text-xs font-bold">{s.label}</p>
+                    <p className="mt-1 flex items-center gap-2 text-xs">
+                      <span className="inline-flex size-4 items-center justify-center rounded border border-ink text-2xs font-bold">
                         {chosen ? "✓" : ""}
                       </span>
                       Dipilih
@@ -257,14 +257,14 @@ export default async function PassportPrintPage({
               );
             })}
           </div>
-          <p className="mt-6 text-[15px] font-bold" style={{ color: PURPLE }}>
+          <p className="mt-6 text-md font-bold" style={{ color: PURPLE }}>
             Pembatasan / Monitoring / Arahan
           </p>
-          <p className="mt-2 min-h-[18px] border-b border-[#9cc7a1] text-[13px]">
+          <p className="mt-2 min-h-4.5 border-b border-[#9cc7a1] text-sm">
             {p.directive ? `Arahan: ${DIRECTIVE_LABEL[p.directive]}` : ""}
           </p>
-          <p className="min-h-[24px] border-b border-[#9cc7a1]" />
-          <div className="mt-auto grid grid-cols-2 gap-8 pt-6 text-center text-[13px] font-bold">
+          <p className="min-h-6 border-b border-[#9cc7a1]" />
+          <div className="mt-auto grid grid-cols-2 gap-8 pt-6 text-center text-sm font-bold">
             <div>
               Dokter/Petugas
               <p className="mt-10 border-b-2" style={{ borderColor: GREEN }} />

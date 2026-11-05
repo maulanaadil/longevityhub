@@ -3,12 +3,11 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { Select } from "@repo/ui/web";
+
 import { PERIOD_OPTIONS } from "./queue-params";
 
 const SEARCH_DELAY_MS = 300;
-
-const selectClass =
-  "h-11 cursor-pointer rounded-full border border-field bg-white pr-9 pl-4 text-[15px] text-ink outline-none transition-colors hover:border-muted focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20";
 
 export function QueueFilters({
   hubs,
@@ -86,14 +85,14 @@ export function QueueFilters({
       aria-label="Cari dan saring pendaftar"
       className="mb-4 flex flex-wrap items-center gap-3"
     >
-      <div className="relative min-w-[260px] flex-1">
+      <div className="relative min-w-field flex-1">
         <label htmlFor="queue-search" className="sr-only">
           Cari nama, Member ID atau nomor HP
         </label>
         <svg
           viewBox="0 0 20 20"
           aria-hidden
-          className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute top-1/2 left-4 size-4.5 -translate-y-1/2 text-muted"
         >
           <circle
             cx="9"
@@ -125,7 +124,7 @@ export function QueueFilters({
           }}
           placeholder="Cari nama, Member ID atau nomor HP"
           autoComplete="off"
-          className="h-11 w-full rounded-full border border-field bg-white pr-12 pl-11 text-[15px] text-ink outline-none transition-colors placeholder:text-[#8a8a90] hover:border-muted focus:border-brand focus:ring-2 focus:ring-brand/20 [&::-webkit-search-cancel-button]:hidden"
+          className="h-11 w-full rounded-full border border-field bg-white pr-12 pl-11 text-md text-ink outline-none transition-colors placeholder:text-[#8a8a90] hover:border-muted focus:border-brand focus:ring-2 focus:ring-brand/20 [&::-webkit-search-cancel-button]:hidden"
         />
         {query ? (
           <button
@@ -147,49 +146,38 @@ export function QueueFilters({
             </svg>
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-md border border-line px-1.5 text-[12px] text-muted">
+          <kbd className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 rounded-md border border-line px-1.5 text-xs text-muted">
             /
           </kbd>
         )}
       </div>
 
       {hubs.length > 1 && (
-        <>
-          <label htmlFor="queue-hub" className="sr-only">
-            Hub
-          </label>
-          <select
-            id="queue-hub"
-            value={hubId}
-            onChange={(e) => apply({ hubId: e.target.value || null })}
-            className={selectClass}
-          >
-            <option value="">Semua Hub</option>
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </select>
-        </>
+        <Select
+          id="queue-hub"
+          label="Hub"
+          labelHidden
+          value={hubId}
+          onChange={(e) => apply({ hubId: e.target.value || null })}
+          placeholder="Semua Hub"
+          options={hubs.map((h) => ({ value: h.id, label: h.name }))}
+          size="filter"
+        />
       )}
 
-      <label htmlFor="queue-period" className="sr-only">
-        Tanggal daftar
-      </label>
-      <select
+      <Select
         id="queue-period"
+        label="Tanggal daftar"
+        labelHidden
         value={period}
         onChange={(e) => apply({ periode: e.target.value || null })}
-        className={selectClass}
-      >
-        <option value="">Semua tanggal daftar</option>
-        {PERIOD_OPTIONS.map((p) => (
-          <option key={p.value} value={p.value}>
-            {p.label}
-          </option>
-        ))}
-      </select>
+        placeholder="Semua tanggal daftar"
+        options={PERIOD_OPTIONS.map((p) => ({
+          value: p.value,
+          label: p.label,
+        }))}
+        size="filter"
+      />
 
       {filtered && (
         <button
@@ -198,7 +186,7 @@ export function QueueFilters({
             setQuery("");
             apply({ q: null, hubId: null, periode: null });
           }}
-          className="h-11 cursor-pointer rounded-full px-4 text-[15px] font-semibold text-brand transition-colors hover:bg-brand-tint"
+          className="h-11 cursor-pointer rounded-full px-4 text-md font-semibold text-brand transition-colors hover:bg-brand-tint"
         >
           Hapus filter
         </button>
@@ -206,7 +194,7 @@ export function QueueFilters({
 
       <span
         role="status"
-        className={`text-[13px] text-muted transition-opacity ${pending ? "opacity-100" : "opacity-0"}`}
+        className={`text-sm text-muted transition-opacity ${pending ? "opacity-100" : "opacity-0"}`}
       >
         {pending ? "Memuat…" : ""}
       </span>

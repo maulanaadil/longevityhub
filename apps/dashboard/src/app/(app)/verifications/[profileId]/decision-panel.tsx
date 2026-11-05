@@ -4,7 +4,7 @@ import type { CoachView } from "@repo/contracts";
 import { useActionState, useState } from "react";
 
 import { DatePicker } from "@/components/date-picker";
-import { Button, Card, inputClass } from "@/components/ui";
+import { Button, Card, Select, inputClass } from "@repo/ui/web";
 import { addDays } from "@/lib/calendar";
 import { zoneLabel } from "@/lib/format";
 
@@ -24,10 +24,10 @@ function Step({
   return (
     <div className="flex flex-col gap-3">
       <div>
-        <p className="text-[15px] font-semibold text-ink">
+        <p className="text-md font-semibold text-ink">
           {number}. {title}
         </p>
-        <p className="text-[14px] leading-relaxed text-muted">{hint}</p>
+        <p className="text-base leading-relaxed text-muted">{hint}</p>
       </div>
       {children}
     </div>
@@ -80,7 +80,7 @@ export function DecisionPanel({
                 maxLength={1000}
                 rows={4}
                 placeholder="Contoh: ingin menurunkan tekanan darah dan lebih aktif bersama komunitas"
-                className="w-full rounded-2xl border border-field px-5 py-4 text-[15px] outline-none transition-colors focus:border-brand"
+                className="w-full rounded-2xl border border-field px-5 py-4 text-md outline-none transition-colors focus:border-brand"
               />
             </Step>
             <Step
@@ -98,7 +98,7 @@ export function DecisionPanel({
                 title="NIK terdiri dari 16 angka"
                 className={`${inputClass} tabular-nums`}
               />
-              <label className="flex items-start gap-3 text-[15px] leading-relaxed">
+              <label className="flex items-start gap-3 text-md leading-relaxed">
                 <input
                   type="checkbox"
                   name="identityMatches"
@@ -118,39 +118,30 @@ export function DecisionPanel({
             >
               <input type="hidden" name="timezone" value={timezone} />
               {doctors.length === 0 && (
-                <p className="rounded-2xl bg-warning-tint px-4 py-3 text-[14px] leading-relaxed text-warning">
+                <p className="rounded-2xl bg-warning-tint px-4 py-3 text-base leading-relaxed text-warning">
                   Belum ada akun dokter di Hub ini. Verifikasi dulu, lalu
                   jadwalkan skrining setelah dokter ditambahkan.
                 </p>
               )}
               {!scheduleLater && (
                 <div className="flex flex-col gap-4">
-                  <label className="flex flex-col gap-2">
-                    <span className="text-[14px] font-medium">
-                      Dokter pemeriksa
-                    </span>
-                    <select
-                      name="officerUserId"
-                      required
-                      defaultValue={
-                        doctors.length === 1 ? doctors[0]!.userId : ""
-                      }
-                      className={inputClass}
-                    >
-                      <option value="" disabled>
-                        Pilih dokter
-                      </option>
-                      {doctors.map((d) => (
-                        <option key={d.userId} value={d.userId}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Select
+                    name="officerUserId"
+                    label="Dokter pemeriksa"
+                    required
+                    defaultValue={
+                      doctors.length === 1 ? doctors[0]!.userId : ""
+                    }
+                    placeholder="Pilih dokter"
+                    options={doctors.map((d) => ({
+                      value: d.userId,
+                      label: d.name,
+                    }))}
+                  />
                   <div className="flex flex-col gap-2">
                     <label
                       htmlFor="verify-screening-date"
-                      className="text-[14px] font-medium"
+                      className="text-base font-medium"
                     >
                       Tanggal
                     </label>
@@ -163,7 +154,7 @@ export function DecisionPanel({
                     />
                   </div>
                   <label className="flex flex-col gap-2">
-                    <span className="text-[14px] font-medium">
+                    <span className="text-base font-medium">
                       Jam ({zoneLabel(timezone)})
                     </span>
                     <input
@@ -175,7 +166,7 @@ export function DecisionPanel({
                     />
                   </label>
                   <label className="flex flex-col gap-2">
-                    <span className="text-[14px] font-medium">Lokasi</span>
+                    <span className="text-base font-medium">Lokasi</span>
                     <input
                       name="location"
                       required
@@ -185,7 +176,7 @@ export function DecisionPanel({
                   </label>
                 </div>
               )}
-              <label className="flex items-center gap-3 text-[15px]">
+              <label className="flex items-center gap-3 text-md">
                 <input
                   type="checkbox"
                   name="scheduleLater"
@@ -201,7 +192,7 @@ export function DecisionPanel({
               )}
             </Step>
             {verifyState.error && (
-              <p role="alert" className="text-[15px] text-danger">
+              <p role="alert" className="text-md text-danger">
                 {verifyState.error}
               </p>
             )}
@@ -213,7 +204,7 @@ export function DecisionPanel({
                     ? "Verifikasi"
                     : "Verifikasi & jadwalkan skrining"}
               </Button>
-              <p className="mt-3 text-[14px] leading-relaxed text-muted">
+              <p className="mt-3 text-base leading-relaxed text-muted">
                 {scheduleLater
                   ? "Menerbitkan Member ID dan membuka skrining awal di Hub (maks. 2 hari kerja). Jadwal kedatangan bisa dibuat dari kartu Jadwal skrining."
                   : "Menerbitkan Member ID dan langsung membuat jadwal kedatangan skrining dengan dokter."}
@@ -221,7 +212,7 @@ export function DecisionPanel({
             </div>
           </form>
         ) : (
-          <p className="text-[15px] leading-relaxed text-muted">
+          <p className="text-md leading-relaxed text-muted">
             Verifikasi dapat dilakukan setelah calon member mengunggah foto KTP
             dan video perkenalan.
           </p>
@@ -237,10 +228,10 @@ export function DecisionPanel({
             maxLength={500}
             rows={3}
             placeholder="Alasan penolakan, akan terlihat oleh calon member"
-            className="w-full rounded-2xl border border-field px-5 py-4 text-[15px] outline-none transition-colors focus:border-brand"
+            className="w-full rounded-2xl border border-field px-5 py-4 text-md outline-none transition-colors focus:border-brand"
           />
           {rejectState.error && (
-            <p className="text-[15px] text-danger">{rejectState.error}</p>
+            <p className="text-md text-danger">{rejectState.error}</p>
           )}
           <div>
             <Button type="submit" variant="danger" disabled={rejecting}>

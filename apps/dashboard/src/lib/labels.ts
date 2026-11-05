@@ -6,7 +6,7 @@ import type {
   Sex,
 } from "@repo/contracts";
 
-import type { Tone } from "@/components/ui";
+import type { Tone } from "@repo/ui/web";
 
 export const STATUS_LABEL: Record<RegistrationStatus, string> = {
   MENUNGGU_VERIFIKASI: "Menunggu verifikasi",

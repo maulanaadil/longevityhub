@@ -7,7 +7,7 @@ import {
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Badge, Card, Field, PageTitle } from "@/components/ui";
+import { Badge, Card, Field, PageTitle } from "@repo/ui/web";
 import { ApiError } from "@/config/http";
 import {
   ageFrom,
@@ -99,7 +99,7 @@ export default async function VerificationDetail({
     <>
       <Link
         href={`/verifications?status=${profile.status}`}
-        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+        className="mb-6 inline-block text-md text-muted hover:text-ink"
       >
         ← Kembali ke daftar
       </Link>
@@ -165,7 +165,7 @@ export default async function VerificationDetail({
 
           {profile.status === "DITOLAK" && (
             <Card title="Alasan penolakan">
-              <p className="text-[15px] leading-relaxed">
+              <p className="text-md leading-relaxed">
                 {profile.rejectionReason}
               </p>
             </Card>
@@ -279,7 +279,7 @@ export default async function VerificationDetail({
               <div className="mt-5 flex flex-col gap-4">
                 <Link
                   href={`/passports/${profile.membership.passportId}`}
-                  className="text-[15px] font-semibold text-brand hover:underline"
+                  className="text-md font-semibold text-brand hover:underline"
                 >
                   Lihat & cetak Paspor Sehat
                 </Link>
@@ -292,7 +292,7 @@ export default async function VerificationDetail({
               title={profile.membership ? "Jadwal" : "Jadwal skrining di Hub"}
             >
               {schedules.length === 0 ? (
-                <p className="text-[15px] text-muted">
+                <p className="text-md text-muted">
                   {profile.membership
                     ? "Belum ada jadwal mendatang."
                     : "Belum ada jadwal kedatangan. Skrining awal dilakukan dokter di Hub."}
@@ -302,12 +302,12 @@ export default async function VerificationDetail({
                   {schedules.map((s) => (
                     <li
                       key={s.scheduleId}
-                      className="rounded-2xl bg-fill px-5 py-3 text-[15px]"
+                      className="rounded-2xl bg-fill px-5 py-3 text-md"
                     >
                       <p className="font-semibold">
                         {SCHEDULE_TYPE_LABEL[s.type]}
                       </p>
-                      <p className="text-[13px] text-muted">
+                      <p className="text-sm text-muted">
                         {formatScheduleTime(s.startsAt)} · {s.location} ·{" "}
                         {s.type === "SKRINING"
                           ? `Dokter: ${s.officer.name}`
@@ -320,7 +320,7 @@ export default async function VerificationDetail({
               {!profile.membership && screeningVisit ? (
                 <Link
                   href="/schedules"
-                  className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+                  className="mt-4 inline-block text-md font-semibold text-brand hover:underline"
                 >
                   Ubah atau batalkan di halaman Jadwal
                 </Link>
@@ -408,7 +408,7 @@ export default async function VerificationDetail({
               </dl>
               <Link
                 href={`/payments/${profile.invoice.invoiceId}`}
-                className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+                className="mt-4 inline-block text-md font-semibold text-brand hover:underline"
               >
                 Buka tagihan {profile.invoice.invoiceNumber}
               </Link>
@@ -438,7 +438,7 @@ export default async function VerificationDetail({
                             <Badge tone={current ? "success" : "warning"}>
                               {current ? "Disetujui" : "Versi lama"}
                             </Badge>
-                            <span className="text-[13px] text-muted">
+                            <span className="text-sm text-muted">
                               {formatDateTime(record.decidedAt)}
                             </span>
                           </span>
@@ -453,8 +453,8 @@ export default async function VerificationDetail({
                 })}
               </dl>
               {profile.agreements.find((a) => a.notes)?.notes && (
-                <p className="mt-4 rounded-2xl bg-fill px-5 py-4 text-[15px] leading-relaxed">
-                  <span className="mb-1 block text-[13px] font-semibold text-muted">
+                <p className="mt-4 rounded-2xl bg-fill px-5 py-4 text-md leading-relaxed">
+                  <span className="mb-1 block text-sm font-semibold text-muted">
                     Pertanyaan dari member
                   </span>
                   {profile.agreements.find((a) => a.notes)?.notes}
@@ -485,6 +485,7 @@ export default async function VerificationDetail({
               profile.program && (
                 <ImplementationDrawer
                   programId={profile.program.programId}
+                  profileId={profile.profileId}
                   memberName={profile.fullName}
                   coachName={profile.program.coach?.name ?? null}
                   today={today}
@@ -518,7 +519,7 @@ function DocumentsCard({
     <Card title="KTP & video perkenalan">
       <div className="grid gap-6 md:grid-cols-2">
         <figure className="flex flex-col gap-2">
-          <figcaption className="text-[13px] font-semibold text-muted">
+          <figcaption className="text-sm font-semibold text-muted">
             Foto KTP
           </figcaption>
           {ktp?.downloadUrl ? (
@@ -527,15 +528,15 @@ function DocumentsCard({
               <img
                 src={ktp.downloadUrl}
                 alt="Foto KTP calon member"
-                className="max-h-[320px] w-auto rounded-2xl border border-line"
+                className="max-h-tile w-auto rounded-2xl border border-line"
               />
             </a>
           ) : (
-            <p className="text-[15px] text-muted">Belum diunggah</p>
+            <p className="text-md text-muted">Belum diunggah</p>
           )}
         </figure>
         <figure className="flex flex-col gap-2">
-          <figcaption className="text-[13px] font-semibold text-muted">
+          <figcaption className="text-sm font-semibold text-muted">
             Video perkenalan: kenapa ingin bergabung
           </figcaption>
           {video?.downloadUrl ? (
@@ -543,15 +544,15 @@ function DocumentsCard({
               src={video.downloadUrl}
               controls
               preload="metadata"
-              className="max-h-[320px] w-full rounded-2xl border border-line bg-ink"
+              className="max-h-tile w-full rounded-2xl border border-line bg-ink"
             />
           ) : (
-            <p className="text-[15px] text-muted">Belum diunggah</p>
+            <p className="text-md text-muted">Belum diunggah</p>
           )}
         </figure>
         {letter?.downloadUrl && (
           <figure className="flex flex-col gap-2">
-            <figcaption className="text-[13px] font-semibold text-muted">
+            <figcaption className="text-sm font-semibold text-muted">
               Surat dokter
             </figcaption>
             <a href={letter.downloadUrl} target="_blank" rel="noreferrer">
@@ -559,15 +560,15 @@ function DocumentsCard({
               <img
                 src={letter.downloadUrl}
                 alt="Surat dokter calon member"
-                className="max-h-[320px] w-auto rounded-2xl border border-line"
+                className="max-h-tile w-auto rounded-2xl border border-line"
               />
             </a>
           </figure>
         )}
       </div>
       {motivationNote && (
-        <p className="mt-5 rounded-2xl bg-fill px-5 py-4 text-[15px] leading-relaxed">
-          <span className="mb-1 block text-[13px] font-semibold text-muted">
+        <p className="mt-5 rounded-2xl bg-fill px-5 py-4 text-md leading-relaxed">
+          <span className="mb-1 block text-sm font-semibold text-muted">
             Catatan motivasi dari Admin Hub
           </span>
           {motivationNote}

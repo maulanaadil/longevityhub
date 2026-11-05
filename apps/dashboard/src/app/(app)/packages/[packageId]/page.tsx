@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PageTitle } from "@/components/ui";
+import { PageTitle } from "@repo/ui/web";
 import { ApiError } from "@/config/http";
 import { PACKAGE_ADMIN_ROLES, requireRole } from "@/lib/me";
 import { api } from "@/services";
@@ -25,7 +25,7 @@ export default async function EditPackagePage({
     <>
       <Link
         href="/packages"
-        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+        className="mb-6 inline-block text-md text-muted hover:text-ink"
       >
         ← Kembali ke daftar
       </Link>

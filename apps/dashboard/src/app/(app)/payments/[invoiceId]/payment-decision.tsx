@@ -2,7 +2,7 @@
 
 import { useActionState, useState, useTransition } from "react";
 
-import { Button, Card } from "@/components/ui";
+import { Button, Card } from "@repo/ui/web";
 
 import { rejectProof, verifyPayment, type ActionState } from "../actions";
 
@@ -24,7 +24,7 @@ export function PaymentDecision({
   return (
     <div className="flex flex-col gap-6">
       <Card title="Verifikasi pembayaran">
-        <p className="mb-5 text-[15px] leading-relaxed text-muted">
+        <p className="mb-5 text-md leading-relaxed text-muted">
           Pastikan nominal {total}, rekening tujuan, dan nama pengirim sesuai
           dengan bukti. Jangan menandai lunas tanpa bukti pembayaran yang
           sesuai.
@@ -55,7 +55,7 @@ export function PaymentDecision({
           <Button onClick={() => setConfirming(true)}>Verifikasi lunas</Button>
         )}
         {verifyError && (
-          <p className="mt-4 text-[15px] text-danger">{verifyError}</p>
+          <p className="mt-4 text-md text-danger">{verifyError}</p>
         )}
       </Card>
 
@@ -68,10 +68,10 @@ export function PaymentDecision({
             maxLength={500}
             rows={3}
             placeholder="Contoh: nominal transfer tidak sesuai. Member akan mengunggah ulang."
-            className="w-full rounded-2xl border border-field px-5 py-4 text-[15px] outline-none transition-colors focus:border-brand"
+            className="w-full rounded-2xl border border-field px-5 py-4 text-md outline-none transition-colors focus:border-brand"
           />
           {rejectState.error && (
-            <p className="text-[15px] text-danger">{rejectState.error}</p>
+            <p className="text-md text-danger">{rejectState.error}</p>
           )}
           <div>
             <Button type="submit" variant="danger" disabled={rejecting}>

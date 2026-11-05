@@ -1,7 +1,7 @@
 import { InvoiceStatus } from "@repo/contracts";
 import Link from "next/link";
 
-import { Badge, PageTitle } from "@/components/ui";
+import { Badge, PageTitle } from "@repo/ui/web";
 import { formatDate, formatDueDate, formatRupiah } from "@/lib/format";
 import {
   INVOICE_FILTERS,
@@ -43,7 +43,7 @@ export default async function PaymentsQueue({
             role="tab"
             aria-selected={f.value === status}
             href={`/payments?status=${f.value}`}
-            className={`rounded-full px-5 py-2 text-[15px] transition-colors ${
+            className={`rounded-full px-5 py-2 text-md transition-colors ${
               f.value === status
                 ? "bg-white font-semibold text-ink shadow-sm"
                 : "text-muted hover:text-ink"
@@ -55,13 +55,13 @@ export default async function PaymentsQueue({
       </div>
 
       {page.items.length === 0 ? (
-        <p className="rounded-[20px] border border-line px-6 py-12 text-center text-[17px] text-muted">
+        <p className="rounded-card border border-line px-6 py-12 text-center text-lg text-muted">
           Tidak ada tagihan {INVOICE_STATUS_LABEL[status].toLowerCase()}.
         </p>
       ) : (
-        <div className="overflow-hidden rounded-[20px] border border-line">
-          <table className="w-full text-left text-[15px]">
-            <thead className="bg-fill text-[13px] uppercase tracking-wide text-muted">
+        <div className="overflow-hidden rounded-card border border-line">
+          <table className="w-full text-left text-md">
+            <thead className="bg-fill text-sm uppercase tracking-wide text-muted">
               <tr>
                 <th className="px-6 py-3 font-semibold">Member</th>
                 <th className="px-6 py-3 font-semibold">Paket</th>
@@ -85,7 +85,7 @@ export default async function PaymentsQueue({
                     >
                       {item.fullName}
                     </Link>
-                    <p className="text-[13px] text-muted">
+                    <p className="text-sm text-muted">
                       {item.invoiceNumber}
                     </p>
                   </td>
@@ -121,7 +121,7 @@ export default async function PaymentsQueue({
         <div className="mt-6 text-center">
           <Link
             href={`/payments?status=${status}&cursor=${page.nextCursor}`}
-            className="text-[15px] font-semibold text-brand hover:underline"
+            className="text-md font-semibold text-brand hover:underline"
           >
             Halaman berikutnya
           </Link>

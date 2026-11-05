@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
 
-import { Drawer } from "@/components/drawer";
+import { Drawer } from "@repo/ui/web";
 
 import { ScheduleForm } from "./schedule-form";
 

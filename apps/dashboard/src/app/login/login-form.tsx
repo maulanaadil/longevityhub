@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 
-import { Button, inputClass } from "@/components/ui";
+import { Button, inputClass } from "@repo/ui/web";
 
 import { signIn, type SignInState } from "./actions";
 
@@ -14,7 +14,7 @@ export function LoginForm() {
   return (
     <form action={action} className="flex flex-col gap-5">
       <label className="flex flex-col gap-2">
-        <span className="text-[17px] text-muted">Email</span>
+        <span className="text-lg text-muted">Email</span>
         <input
           name="identifier"
           type="email"
@@ -26,7 +26,7 @@ export function LoginForm() {
         />
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-[17px] text-muted">Kata sandi</span>
+        <span className="text-lg text-muted">Kata sandi</span>
         <input
           name="password"
           type="password"
@@ -36,7 +36,7 @@ export function LoginForm() {
         />
       </label>
       <label className="flex flex-col gap-2">
-        <span className="text-[17px] text-muted">
+        <span className="text-lg text-muted">
           Kode verifikasi dua langkah
         </span>
         <input
@@ -53,7 +53,7 @@ export function LoginForm() {
       {state.error && (
         <p
           role="alert"
-          className="rounded-2xl bg-danger-tint px-5 py-4 text-[15px] text-danger"
+          className="rounded-2xl bg-danger-tint px-5 py-4 text-md text-danger"
         >
           {state.error}
         </p>
@@ -61,7 +61,7 @@ export function LoginForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="mt-2 h-14 text-[17px]"
+        className="mt-2 h-14 text-lg"
       >
         {pending ? "Memeriksa…" : "Masuk"}
       </Button>

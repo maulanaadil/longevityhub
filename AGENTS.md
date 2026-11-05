@@ -54,7 +54,8 @@ Extend the workspace that already owns a concern before writing new code; one me
 - DTOs, enums, error codes, events and their Indonesian labels: `@repo/contracts` (shared by services, app and dashboard).
 - HTTP app factory, auth and role guards, problem+json errors, DB helpers, audit log, business-day time, phone and crypto helpers: `@repo/service-kit`.
 - Uploads and signed URLs: `@repo/storage`. Outbox and event delivery: `@repo/events`.
-- UI: `apps/mobile/src/components` and `apps/dashboard/src/components/ui.tsx`; formatting and labels in each app's `src/lib`.
+- UI: reusable primitives in `@repo/ui` (`/web` for the dashboard, `/native` for mobile); app-only pieces in `apps/mobile/src/components` and `apps/dashboard/src/components`; formatting and labels in each app's `src/lib`.
+- Dashboard sizing: rem tokens from `@theme` (`text-md`, `max-w-drawer`, `size-4.5`), never `[16px]` arbitrary values; ESLint fails the build on px.
 - A new package or service only when no existing workspace fits. A new dependency at the version another workspace already pins.
 
 ## Module layout

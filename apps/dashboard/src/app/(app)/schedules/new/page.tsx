@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { CalendarToolbar, TimeGrid } from "@/components/calendar";
-import { PageTitle } from "@/components/ui";
+import { PageTitle } from "@repo/ui/web";
 import {
   addDays,
   formatRange,
@@ -94,7 +94,7 @@ export default async function NewSchedulePage({
     <>
       <Link
         href="/schedules"
-        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+        className="mb-6 inline-block text-md text-muted hover:text-ink"
       >
         ← Kembali ke jadwal
       </Link>
@@ -107,7 +107,7 @@ export default async function NewSchedulePage({
           <Link
             href={href({ date: addDays(today, 1), time: 9 * 60 })}
             scroll={false}
-            className="inline-flex h-11 items-center rounded-full border border-field bg-white px-5 text-[15px] font-semibold text-ink hover:bg-fill"
+            className="inline-flex h-11 items-center rounded-full border border-field bg-white px-5 text-md font-semibold text-ink hover:bg-fill"
           >
             Isi tanggal sendiri
           </Link>

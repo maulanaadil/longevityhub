@@ -6,7 +6,8 @@
   "exports": {
     "./choice": "./src/choice.ts",
     "./tokens": "./src/tokens.ts",
-    "./native": "./src/native/index.ts"
+    "./native": "./src/native/index.ts",
+    "./web": "./src/web/index.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit -p tsconfig.json",

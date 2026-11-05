@@ -65,7 +65,7 @@ function DayNumber({
 }) {
   return (
     <span
-      className={`inline-flex size-8 items-center justify-center rounded-full text-[15px] font-semibold tabular-nums ${
+      className={`inline-flex size-8 items-center justify-center rounded-full text-md font-semibold tabular-nums ${
         day === today
           ? "bg-brand text-white"
           : muted
@@ -101,29 +101,29 @@ export function CalendarToolbar({
     <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-4">
         <div className="flex w-14 flex-col overflow-hidden rounded-xl border border-line text-center">
-          <span className="bg-fill py-0.5 text-[11px] font-semibold uppercase text-muted">
+          <span className="bg-fill py-0.5 text-2xs font-semibold uppercase text-muted">
             {formatMonthShort(today)}
           </span>
-          <span className="py-1 text-[20px] font-semibold text-brand tabular-nums">
+          <span className="py-1 text-2xl font-semibold text-brand tabular-nums">
             {dayOfMonth(today)}
           </span>
         </div>
         <div>
-          <h2 className="text-[20px] font-semibold capitalize text-ink">
+          <h2 className="text-2xl font-semibold capitalize text-ink">
             {title}
           </h2>
-          {subtitle && <p className="text-[14px] text-muted">{subtitle}</p>}
+          {subtitle && <p className="text-base text-muted">{subtitle}</p>}
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <nav
           aria-label="Navigasi kalender"
-          className="inline-flex h-10 overflow-hidden rounded-full border border-field text-[14px] font-semibold"
+          className="inline-flex h-10 overflow-hidden rounded-full border border-field text-base font-semibold"
         >
           <Link
             href={prevHref}
             aria-label="Sebelumnya"
-            className="flex w-10 items-center justify-center text-[18px] hover:bg-fill"
+            className="flex w-10 items-center justify-center text-xl hover:bg-fill"
           >
             ‹
           </Link>
@@ -136,7 +136,7 @@ export function CalendarToolbar({
           <Link
             href={nextHref}
             aria-label="Berikutnya"
-            className="flex w-10 items-center justify-center text-[18px] hover:bg-fill"
+            className="flex w-10 items-center justify-center text-xl hover:bg-fill"
           >
             ›
           </Link>
@@ -149,7 +149,7 @@ export function CalendarToolbar({
                 role="tab"
                 aria-selected={v.active}
                 href={v.href}
-                className={`rounded-full px-4 py-1.5 text-[14px] transition-colors ${
+                className={`rounded-full px-4 py-1.5 text-base transition-colors ${
                   v.active
                     ? "bg-white font-semibold text-ink shadow-sm"
                     : "text-muted hover:text-ink"
@@ -200,7 +200,7 @@ function EventBlock({ event }: { event: Placed }) {
   const compact = height < 44;
   const body = (
     <div
-      className={`flex h-full flex-col overflow-hidden rounded-lg border px-2 text-[12px] leading-tight transition-shadow hover:shadow-md ${
+      className={`flex h-full flex-col overflow-hidden rounded-lg border px-2 text-xs leading-tight transition-shadow hover:shadow-md ${
         compact ? "justify-center" : "py-1"
       } ${COLORS[event.color].chip} ${event.done ? "opacity-60" : ""}`}
     >
@@ -277,7 +277,7 @@ export function TimeGrid({
   );
   const columns = `64px repeat(${days.length}, minmax(0, 1fr))`;
   return (
-    <div className="overflow-hidden rounded-[20px] border border-line bg-white">
+    <div className="overflow-hidden rounded-card border border-line bg-white">
       <div
         className="grid border-b border-line"
         style={{ gridTemplateColumns: columns }}
@@ -288,14 +288,14 @@ export function TimeGrid({
             key={day}
             className="flex flex-col items-center gap-0.5 border-l border-line py-3"
           >
-            <span className="text-[12px] font-medium uppercase text-muted">
+            <span className="text-xs font-medium uppercase text-muted">
               {formatWeekday(day)}
             </span>
             <DayNumber day={day} today={today} />
           </div>
         ))}
       </div>
-      <div className="max-h-[640px] overflow-y-auto">
+      <div className="max-h-sheet overflow-y-auto">
         <div
           className="relative grid"
           style={{
@@ -307,7 +307,7 @@ export function TimeGrid({
             {hours.slice(1).map((h) => (
               <span
                 key={h}
-                className="absolute right-3 -translate-y-1/2 text-[12px] text-muted tabular-nums"
+                className="absolute right-3 -translate-y-1/2 text-xs text-muted tabular-nums"
                 style={{ top: (h - START_HOUR) * HOUR_PX }}
               >
                 {formatClock(h * 60)}
@@ -340,7 +340,7 @@ export function TimeGrid({
                 ))}
               {selection?.day === day && (
                 <div
-                  className="pointer-events-none absolute inset-x-0.5 z-20 rounded-lg border-2 border-dashed border-brand bg-brand-tint/80 px-2 py-1 text-[12px] font-semibold text-brand"
+                  className="pointer-events-none absolute inset-x-0.5 z-20 rounded-lg border-2 border-dashed border-brand bg-brand-tint/80 px-2 py-1 text-xs font-semibold text-brand"
                   style={{
                     top: top(selection.start),
                     height: Math.max(
@@ -363,7 +363,7 @@ export function TimeGrid({
                     className="pointer-events-none absolute inset-x-0 z-30 border-t-2 border-danger"
                     style={{ top: top(nowMinutes) }}
                   >
-                    <span className="absolute -left-1 -top-[5px] size-2 rounded-full bg-danger" />
+                    <span className="absolute -left-1 -top-1.25 size-2 rounded-full bg-danger" />
                   </div>
                 )}
             </div>
@@ -390,12 +390,12 @@ export function MonthGrid({
   dayHref: (day: string) => string;
 }) {
   return (
-    <div className="overflow-hidden rounded-[20px] border border-line bg-white">
+    <div className="overflow-hidden rounded-card border border-line bg-white">
       <div className="grid grid-cols-7 border-b border-line">
         {days.slice(0, 7).map((day) => (
           <span
             key={day}
-            className="py-2 text-center text-[12px] font-medium uppercase text-muted"
+            className="py-2 text-center text-xs font-medium uppercase text-muted"
           >
             {formatWeekday(day)}
           </span>
@@ -410,7 +410,7 @@ export function MonthGrid({
           return (
             <div
               key={day}
-              className={`flex min-h-[124px] flex-col gap-1 border-line p-1.5 ${
+              className={`flex min-h-chip flex-col gap-1 border-line p-1.5 ${
                 i % 7 ? "border-l" : ""
               } ${i >= 7 ? "border-t" : ""} ${
                 day.slice(0, 7) === month ? "" : "bg-fill/50"
@@ -432,7 +432,7 @@ export function MonthGrid({
                   key={e.id}
                   href={e.href ?? dayHref(day)}
                   scroll={false}
-                  className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[12px] hover:bg-fill ${
+                  className={`flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs hover:bg-fill ${
                     e.done ? "opacity-60" : ""
                   }`}
                 >
@@ -452,7 +452,7 @@ export function MonthGrid({
               {more > 0 && (
                 <Link
                   href={dayHref(day)}
-                  className="px-1.5 text-[12px] font-semibold text-muted hover:text-ink"
+                  className="px-1.5 text-xs font-semibold text-muted hover:text-ink"
                 >
                   {`+${more} lainnya`}
                 </Link>
@@ -471,7 +471,7 @@ export function CalendarLegend({
   items: { label: string; color: EventColor }[];
 }) {
   return (
-    <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted">
+    <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted">
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-2">
           <span className={`size-2 rounded-full ${COLORS[item.color].dot}`} />

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { Badge, Card, Field, PageTitle } from "@/components/ui";
+import { Badge, Card, Field, PageTitle } from "@repo/ui/web";
 import { ApiError } from "@/config/http";
 import { formatDateTime, formatDueDate, formatRupiah } from "@/lib/format";
 import {
@@ -36,7 +36,7 @@ export default async function PaymentDetail({
     <>
       <Link
         href={`/payments?status=${invoice.status}`}
-        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+        className="mb-6 inline-block text-md text-muted hover:text-ink"
       >
         ← Kembali ke daftar
       </Link>
@@ -95,7 +95,7 @@ export default async function PaymentDetail({
 
           <Card title="Bukti pembayaran">
             {!latest ? (
-              <p className="text-[15px] text-muted">
+              <p className="text-md text-muted">
                 Member belum mengunggah bukti transfer.
               </p>
             ) : (
@@ -106,7 +106,7 @@ export default async function PaymentDetail({
                     <img
                       src={invoice.proofDownloadUrl}
                       alt={`Bukti transfer ${invoice.invoiceNumber}`}
-                      className="max-h-[520px] w-auto self-start rounded-2xl border border-line"
+                      className="max-h-drawer w-auto self-start rounded-2xl border border-line"
                     />
                   ) : (
                     <a
@@ -122,14 +122,14 @@ export default async function PaymentDetail({
                   {invoice.proofs.map((p) => (
                     <li
                       key={p.proofId}
-                      className="rounded-2xl bg-fill px-5 py-4 text-[15px]"
+                      className="rounded-2xl bg-fill px-5 py-4 text-md"
                     >
                       <div className="flex flex-wrap items-center gap-3">
                         <Badge tone={PROOF_STATUS_TONE[p.status]}>
                           {PROOF_STATUS_LABEL[p.status]}
                         </Badge>
                         <span className="text-muted">{p.fileName}</span>
-                        <span className="text-[13px] text-muted">
+                        <span className="text-sm text-muted">
                           {formatDateTime(p.uploadedAt)}
                         </span>
                       </div>
