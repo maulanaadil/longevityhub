@@ -18,6 +18,18 @@ export const attendanceEnum = pgEnum("kehadiran", [
   "IZIN",
 ]);
 
+/** Photo shown to members on a sesi komunitas; the object key is set by the server, never by the client. */
+export const communityImages = pgTable("gambar_acara_komunitas", {
+  id: id(),
+  hubId: uuid("hub_id").notNull(),
+  objectKey: text("object_key").notNull(),
+  contentType: text("tipe_mime").notNull(),
+  sizeBytes: integer("ukuran_byte").notNull(),
+  uploadedAt: tstz("diunggah_pada"),
+  createdBy: uuid("dibuat_oleh").notNull(),
+  ...timestamps(),
+});
+
 /** Weekly sesi komunitas at the hub (2 jam: 1 jam edukasi, 1 jam latihan bersama), created by Admin Hub. */
 export const communityEvents = pgTable(
   "acara_komunitas",
@@ -31,6 +43,7 @@ export const communityEvents = pgTable(
     educationTopic: text("topik_edukasi").notNull(),
     exerciseFocus: text("latihan_bersama").notNull(),
     notes: text("catatan"),
+    imageId: uuid("gambar_id").references(() => communityImages.id),
     status: scheduleStatusEnum("status").notNull().default("TERJADWAL"),
     createdBy: uuid("dibuat_oleh").notNull(),
     ...timestamps(),

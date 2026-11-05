@@ -255,15 +255,54 @@ export const ImplementationRequest = z.object({
 });
 export type ImplementationRequest = z.infer<typeof ImplementationRequest>;
 
+export const COMMUNITY_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+export const CommunityImageUploadRequest = z.object({
+  hubId: z
+    .uuid()
+    .optional()
+    .describe("Needed when the actor works in more than one hub"),
+  contentType: z.enum(["image/jpeg", "image/png"]),
+  sizeBytes: z
+    .number()
+    .int()
+    .positive()
+    .max(COMMUNITY_IMAGE_MAX_BYTES, "Gambar maksimal 5 MB"),
+});
+export type CommunityImageUploadRequest = z.infer<
+  typeof CommunityImageUploadRequest
+>;
+
+export const CommunityImageUploadResponse = z.object({
+  imageId: z.uuid(),
+  uploadUrl: z.string(),
+  method: z
+    .enum(["PUT", "POST"])
+    .describe("PUT on GCS, POST on the local emulator"),
+  headers: z.record(z.string(), z.string()),
+  expiresAt: z.string(),
+});
+export type CommunityImageUploadResponse = z.infer<
+  typeof CommunityImageUploadResponse
+>;
+
+const communitySessionFields = {
+  location: z.string().trim().min(2).max(200),
+  educationTopic: z.string().trim().min(3).max(200),
+  exerciseFocus: z.string().trim().min(3).max(200),
+  notes: z.string().trim().max(1000),
+  imageId: z.uuid(),
+};
+
 export const CreateCommunityEventRequest = z.object({
   hubId: z
     .uuid()
     .optional()
     .describe("Needed when the actor works in more than one hub"),
   startsAt: z.iso.datetime({ offset: true }),
-  location: z.string().trim().min(2).max(200).optional(),
-  educationTopic: z.string().trim().min(3).max(200),
-  exerciseFocus: z.string().trim().min(3).max(200),
+  location: communitySessionFields.location.optional(),
+  educationTopic: communitySessionFields.educationTopic,
+  exerciseFocus: communitySessionFields.exerciseFocus,
   repeatWeeks: z
     .number()
     .int()
@@ -271,10 +310,33 @@ export const CreateCommunityEventRequest = z.object({
     .max(PROGRAM_WEEKS)
     .default(1)
     .describe("Creates one session per week at the same time"),
-  notes: z.string().trim().max(1000).optional(),
+  notes: communitySessionFields.notes.optional(),
+  imageId: communitySessionFields.imageId
+    .optional()
+    .describe("Applies to every session in the series"),
 });
 export type CreateCommunityEventRequest = z.input<
   typeof CreateCommunityEventRequest
+>;
+
+/** Edits one session before it starts; every enrolled member is notified. */
+export const UpdateCommunityEventRequest = z
+  .object({
+    startsAt: z.iso
+      .datetime({ offset: true })
+      .optional()
+      .describe("Must stay inside the same hub week, so enrolment holds"),
+    location: communitySessionFields.location.optional(),
+    educationTopic: communitySessionFields.educationTopic.optional(),
+    exerciseFocus: communitySessionFields.exerciseFocus.optional(),
+    notes: communitySessionFields.notes.nullable().optional(),
+    imageId: communitySessionFields.imageId.nullable().optional(),
+  })
+  .refine((v) => Object.values(v).some((f) => f !== undefined), {
+    message: "Tidak ada perubahan untuk disimpan",
+  });
+export type UpdateCommunityEventRequest = z.infer<
+  typeof UpdateCommunityEventRequest
 >;
 
 export const ATTENDANCE_LABEL: Record<Attendance, string> = {
@@ -304,7 +366,14 @@ export const CommunityEventView = z.object({
   educationTopic: z.string(),
   exerciseFocus: z.string(),
   notes: z.string().nullable(),
+  imageUrl: z
+    .string()
+    .nullable()
+    .describe("Short-lived signed URL; null when the session has no image"),
   status: ScheduleStatus,
+  editable: z
+    .boolean()
+    .describe("Staff may still edit: scheduled and not yet started"),
   participantCount: z.number().int(),
   participants: z
     .array(CommunityParticipant)

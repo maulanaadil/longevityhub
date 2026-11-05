@@ -693,6 +693,186 @@ describe("sesi komunitas", () => {
   });
 });
 
+describe("sesi komunitas: gambar dan perubahan", () => {
+  const IMAGE = { contentType: "image/jpeg" as const, sizeBytes: 300_000 };
+
+  const uploadImage = async (token: string, sizeBytes = IMAGE.sizeBytes) => {
+    const target = await t.call(
+      "POST",
+      "/v1/community-events/images/upload-url",
+      { ...IMAGE, sizeBytes },
+      { token },
+    );
+    expect(target.status).toBe(201);
+    t.storage.put(target.body.uploadUrl.replace("memory://upload/", ""), {
+      sizeBytes,
+      contentType: IMAGE.contentType,
+    });
+    return target.body.imageId as string;
+  };
+
+  const createSession = (token: string, startsAt: string, body = {}) =>
+    t.call(
+      "POST",
+      "/v1/community-events",
+      {
+        startsAt,
+        educationTopic: "Pola makan seimbang",
+        exerciseFocus: "Senam kelompok",
+        repeatWeeks: 1,
+        ...body,
+      },
+      { token },
+    );
+
+  const edit = (token: string, eventId: string, body: unknown) =>
+    t.call("PATCH", `/v1/community-events/${eventId}`, body, { token });
+
+  const changeNotices = async (token: string) =>
+    (await inbox(token)).items.filter(
+      (n: { type: string }) => n.type === "SESI_KOMUNITAS_DIUBAH",
+    );
+
+  const moveTo = (eventId: string, startsAt: Date) =>
+    t.db
+      .update(communityEvents)
+      .set({ startsAt })
+      .where(eq(communityEvents.id, eventId));
+
+  it("shows the image to members and only accepts an image of the same Hub", async () => {
+    const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+
+    const imageId = await uploadImage(admin.token);
+    const session = await createSession(admin.token, inDays(2, "09:00"), {
+      imageId,
+    });
+    expect(session.status).toBe(201);
+    expect(session.body.items[0].imageUrl).toContain("memory://download/");
+    expect(session.body.items[0].editable).toBe(true);
+
+    const m = await runningMember(doctor, coach);
+    const mine = await t.call("GET", "/v1/me/community-events", undefined, {
+      token: m.token,
+    });
+    expect(mine.body.items[0].imageUrl).toContain("memory://download/");
+
+    const neverUploaded = await t.call(
+      "POST",
+      "/v1/community-events/images/upload-url",
+      IMAGE,
+      { token: admin.token },
+    );
+    expect(
+      (
+        await createSession(admin.token, inDays(3, "09:00"), {
+          imageId: neverUploaded.body.imageId,
+        })
+      ).body.code,
+    ).toBe("COMMUNITY_IMAGE_NOT_FOUND");
+
+    const otherHub = await t.staff("ADMIN_CRM", [t.hubB]);
+    const otherImage = await uploadImage(otherHub.token);
+    expect(
+      (
+        await createSession(admin.token, inDays(4, "09:00"), {
+          imageId: otherImage,
+        })
+      ).body.code,
+    ).toBe("COMMUNITY_IMAGE_NOT_FOUND");
+  });
+
+  it("notifies every enrolled member on a real change and stays silent otherwise", async () => {
+    const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const session = await createSession(admin.token, inDays(2, "09:00"));
+    const eventId = session.body.items[0].eventId as string;
+    const m = await runningMember(doctor, coach);
+    expect(
+      (await t.call("GET", `/v1/community-events/${eventId}`, undefined, {
+        token: admin.token,
+      })).body.participantCount,
+    ).toBe(1);
+    expect(await changeNotices(m.token)).toHaveLength(0);
+
+    const imageId = await uploadImage(admin.token);
+    const changed = await edit(admin.token, eventId, {
+      educationTopic: "Tidur berkualitas",
+      notes: "Bawa matras",
+      imageId,
+    });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({
+      educationTopic: "Tidur berkualitas",
+      notes: "Bawa matras",
+      exerciseFocus: "Senam kelompok",
+    });
+    expect(changed.body.imageUrl).toContain("memory://download/");
+    expect(await changeNotices(m.token)).toHaveLength(1);
+
+    const same = await edit(admin.token, eventId, {
+      educationTopic: "Tidur berkualitas",
+    });
+    expect(same.status).toBe(200);
+    expect(await changeNotices(m.token)).toHaveLength(1);
+
+    const cleared = await edit(admin.token, eventId, {
+      notes: null,
+      imageId: null,
+    });
+    expect(cleared.body.notes).toBeNull();
+    expect(cleared.body.imageUrl).toBeNull();
+    expect(await changeNotices(m.token)).toHaveLength(2);
+  });
+
+  it("keeps the new time inside the same Hub week and refuses a session that started or was cancelled", async () => {
+    const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
+    const session = await createSession(admin.token, inDays(2, "09:00"));
+    const eventId = session.body.items[0].eventId as string;
+    const week = hubWeek(new Date(session.body.items[0].startsAt), JAKARTA);
+
+    const outside = await edit(admin.token, eventId, {
+      startsAt: new Date(week.end.getTime() + 3_600_000).toISOString(),
+    });
+    expect(outside.body.code).toBe("VALIDATION_FAILED");
+    expect(
+      (await edit(admin.token, eventId, { startsAt: inDays(-1, "09:00") })).body
+        .code,
+    ).toBe("VALIDATION_FAILED");
+
+    const inside = new Date(
+      Math.min(week.end.getTime() - 3_600_000, Date.now() + 3 * 86_400_000),
+    );
+    const moved = await edit(admin.token, eventId, {
+      startsAt: inside.toISOString(),
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.startsAt).toBe(inside.toISOString());
+
+    const otherHub = await t.staff("ADMIN_CRM", [t.hubB]);
+    expect(
+      (await edit(otherHub.token, eventId, { educationTopic: "Lain" })).status,
+    ).toBe(404);
+
+    await t.call(`POST`, `/v1/community-events/${eventId}/cancel`, undefined, {
+      token: admin.token,
+    });
+    expect(
+      (await edit(admin.token, eventId, { educationTopic: "Lain" })).body.code,
+    ).toBe("COMMUNITY_EVENT_LOCKED");
+
+    const started = await createSession(admin.token, inDays(2, "09:00"));
+    const startedId = started.body.items[0].eventId as string;
+    await moveTo(startedId, new Date(Date.now() - 60_000));
+    expect(
+      (await edit(admin.token, startedId, { educationTopic: "Lain" })).body
+        .code,
+    ).toBe("COMMUNITY_EVENT_LOCKED");
+  });
+});
+
 describe("sesi coaching", () => {
   it("books one 15-minute session per program week with the chosen coach", async () => {
     const doctor = await hubStaff("DOKTER", "dr. Rina");

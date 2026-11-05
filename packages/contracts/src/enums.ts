@@ -236,5 +236,6 @@ export const NotificationType = z.enum([
   "PERLU_JADWAL_PELAKSANAAN",
   "PROGRAM_BERJALAN",
   "SESI_KOMUNITAS",
+  "SESI_KOMUNITAS_DIUBAH",
 ]);
 export type NotificationType = z.infer<typeof NotificationType>;

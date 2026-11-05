@@ -65,6 +65,8 @@ export const ErrorCode = z.enum([
   "OFFICER_NOT_FOUND",
   "PROGRAM_NOT_FOUND",
   "COMMUNITY_EVENT_NOT_FOUND",
+  "COMMUNITY_EVENT_LOCKED",
+  "COMMUNITY_IMAGE_NOT_FOUND",
   "COACHING_WEEK_TAKEN",
   "ATTENDANCE_NOT_OPEN",
   "ATTENDANCE_LOCKED",
@@ -142,6 +144,8 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   OFFICER_NOT_FOUND: "Petugas tidak ditemukan di Hub ini",
   PROGRAM_NOT_FOUND: "Program tidak ditemukan",
   COMMUNITY_EVENT_NOT_FOUND: "Sesi komunitas tidak ditemukan",
+  COMMUNITY_EVENT_LOCKED: "Sesi yang sudah berlangsung atau dibatalkan tidak bisa diubah",
+  COMMUNITY_IMAGE_NOT_FOUND: "Gambar sesi tidak ditemukan atau belum terunggah",
   COACHING_WEEK_TAKEN:
     "Sesi coaching minggu ini sudah selesai. Pilih minggu lain.",
   ATTENDANCE_NOT_OPEN: "Kehadiran bisa dicatat setelah sesi dimulai",

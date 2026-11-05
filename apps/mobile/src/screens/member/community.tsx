@@ -1,4 +1,5 @@
 import { ATTENDANCE_LABEL, COMMUNITY_SESSION } from "@repo/contracts";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -11,6 +12,7 @@ import { StatusPill } from "@/components/status-pill";
 import { useMyCommunityEvents } from "@/hooks/community/use-community";
 import { formatScheduleLong, formatTime } from "@/lib/format";
 import { ATTENDANCE_TONE } from "@/lib/labels";
+import { reachableUploadUrl } from "@/lib/upload";
 import { colors } from "@/theme/colors";
 
 const endOf = (startsAt: string, minutes: number) => new Date(new Date(startsAt).getTime() + minutes * 60_000);
@@ -57,6 +59,15 @@ export function MemberCommunityScreen() {
                   />
                 ) : past ? (
                   <StatusPill label="Sudah lewat" />
+                ) : null}
+                {e.imageUrl ? (
+                  <Image
+                    testID={`member-community-image-${e.eventId}`}
+                    source={{ uri: reachableUploadUrl(e.imageUrl) }}
+                    contentFit="cover"
+                    accessibilityLabel={`Gambar sesi komunitas: ${e.educationTopic}`}
+                    style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12, backgroundColor: colors.fill }}
+                  />
                 ) : null}
                 <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
                   {`${formatScheduleLong(e.startsAt)}–${formatTime(end)}`}

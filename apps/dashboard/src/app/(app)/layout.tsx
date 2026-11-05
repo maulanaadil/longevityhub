@@ -10,6 +10,7 @@ import {
   SCHEDULER_ROLES,
   VERIFIER_ROLES,
 } from "@/lib/me";
+import { QueryProvider } from "@/components/query-provider";
 import { canUseDashboard } from "@/lib/session";
 
 import { signOut } from "./actions";
@@ -20,6 +21,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const allowed = canUseDashboard(me.roles);
 
   return (
+    <QueryProvider>
     <div className="flex min-h-dvh">
       <aside className="sticky top-0 flex h-dvh w-64 shrink-0 flex-col border-r border-line px-4 py-6 print:hidden">
         <div className="mb-8 flex items-center gap-3 px-2">
@@ -45,6 +47,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             )}
             {hasRole(me, ...SCHEDULER_ROLES) && (
               <NavLink href="/schedules">Jadwal</NavLink>
+            )}
+            {hasRole(me, ...SCHEDULER_ROLES) && (
+              <NavLink href="/community">Sesi komunitas</NavLink>
             )}
             {hasRole(me, ...PACKAGE_ADMIN_ROLES) && (
               <NavLink href="/packages">Paket & harga</NavLink>
@@ -79,5 +84,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )}
       </main>
     </div>
+    </QueryProvider>
   );
 }
