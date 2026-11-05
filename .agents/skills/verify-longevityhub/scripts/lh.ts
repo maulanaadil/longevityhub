@@ -345,6 +345,70 @@ const upload = async (
   );
 };
 
+const shot = async (
+  who: string,
+  route: string,
+  name: string,
+  viewport = "1440,900",
+) => {
+  if (!/^\/(?!\/)/.test(route))
+    throw new Error(`Route must be a path on the dashboard: ${route}`);
+  if (!existsSync(tokenFile(who)))
+    throw new Error(`No token for "${who}". Run: lh.ts staff <email>`);
+  const { accessToken, refreshToken } = JSON.parse(
+    readFileSync(tokenFile(who), "utf8"),
+  );
+  const session = { lh_at: accessToken, lh_rt: refreshToken };
+  const url = `http://localhost:${PORTS.dashboard}${route}`;
+  const page = await fetch(url, {
+    redirect: "manual",
+    headers: {
+      cookie: Object.entries(session)
+        .map(([key, value]) => `${key}=${value}`)
+        .join("; "),
+    },
+  });
+  if (page.status !== 200)
+    throw new Error(
+      `${route} answered ${page.status} for ${who} (${page.headers.get("location") ?? "no redirect"}); a screenshot would not show that page.`,
+    );
+  const state = join(RUN_DIR, "tokens", `${who}.state.json`);
+  writeFileSync(
+    state,
+    JSON.stringify({
+      cookies: Object.entries(session).map(([key, value]) => ({
+        name: key,
+        value,
+        domain: "localhost",
+        path: "/",
+        expires: -1,
+        httpOnly: true,
+        secure: false,
+        sameSite: "Lax",
+      })),
+      origins: [],
+    }),
+  );
+  const out = join(RUN_DIR, `${name}.png`);
+  const r = spawnSync(
+    "bunx",
+    [
+      "playwright@1.64",
+      "screenshot",
+      "--full-page",
+      `--load-storage=${state}`,
+      `--viewport-size=${viewport}`,
+      url,
+      out,
+    ],
+    { cwd: "/tmp", encoding: "utf8" },
+  );
+  rmSync(state);
+  if (r.status !== 0)
+    throw new Error(`Screenshot failed: ${r.error?.message ?? r.stderr}`);
+  console.log(out);
+};
+
 const [command, ...args] = process.argv.slice(2);
 const commands: Record<string, () => Promise<unknown> | unknown> = {
   doctor: async () => {
@@ -356,6 +420,7 @@ const commands: Record<string, () => Promise<unknown> | unknown> = {
   member: () => member(args[0] ?? "JKT01"),
   call: () => call(args[0]!, args[1]!, args[2]!, args[3]),
   upload: () => upload(args[0]!, args[1]!, args[2]!, args[3]),
+  shot: () => shot(args[0]!, args[1]!, args[2]!, args[3]),
 };
 
 const run = commands[command ?? ""];
@@ -367,7 +432,8 @@ if (!run) {
   lh.ts staff <email>                   sign a seeded staff user in (password + TOTP)
   lh.ts member [HUB_CODE]               sign up a fresh member; prints <who>
   lh.ts call <who|anon> <METHOD> <path> [json|@file]
-  lh.ts upload <who> <upload-url path> <file> [extra json]   e.g. /v1/me/registration/documents/upload-url ktp.jpg '{"type":"KTP"}'`);
+  lh.ts upload <who> <upload-url path> <file> [extra json]   e.g. /v1/me/registration/documents/upload-url ktp.jpg '{"type":"KTP"}'
+  lh.ts shot <who> <route> <name> [W,H]  screenshot a dashboard route signed in as <who>; default viewport 1440,900`);
   process.exitCode = 2;
 } else {
   try {

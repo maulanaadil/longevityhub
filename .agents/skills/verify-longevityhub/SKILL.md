@@ -61,16 +61,18 @@ Seeded staff (hubs `JKT01` and `DPS01`): `superadmin@longevityhub.local`,
 and per hub `admincrm.<hub>`, `hublead.<hub>`, `dokter.<hub>` and
 `healthcoach.<hub>`, all at `@longevityhub.local`.
 
-Dashboard (secondary surface): Playwright 1.56 matches the cached Chromium,
+Dashboard (secondary surface): Playwright 1.64 matches the cached Chromium,
 so no install is needed:
 
 ```sh
-(cd /tmp && bunx playwright@1.56 screenshot --full-page http://localhost:3000/<route> "$PWD/$LH_RUN_DIR/<name>.png")
+(cd /tmp && bunx playwright@1.64 screenshot --full-page http://localhost:3000/<route> "$PWD/$LH_RUN_DIR/<name>.png")
 ```
 
-Authenticated dashboard pages need a signed-in browser session, which the
-helper does not drive. For staff actions, prove them through the API that the
-dashboard calls.
+For an authenticated page, sign the staff user in with `$LH staff <email>`,
+then run `$LH shot <who> <route> <name> [W,H]`. It fails instead of capturing
+when the route does not answer 200 for that user, and writes
+`$LH_RUN_DIR/<name>.png`. It captures how a page renders only, so prove staff
+actions through the API that the dashboard calls.
 
 ## Evidence
 

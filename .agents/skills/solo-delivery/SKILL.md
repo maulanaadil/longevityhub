@@ -1,6 +1,6 @@
 ---
 name: solo-delivery
-description: Run a LongevityHub change from issue or stakeholder request through planning, implementation, verification, demo, and PR as one standalone owner. Use for end-to-end delivery coordination without a team or subagents.
+description: Run a LongevityHub change from issue or stakeholder request through planning, implementation, verification, demo, and PR as one standalone owner. Use for end-to-end delivery coordination without a team.
 ---
 
 # Solo Delivery
@@ -16,10 +16,11 @@ same person. Do not create team assignments or assume parallel capacity.
 3. Choose the smallest vertical slice that can be demonstrated end to end.
 4. Implement one logical change at a time and preserve existing user work.
 5. Verify focused behavior first, then run repository quality gates.
-6. Perform the manual happy path and one material failure path.
-7. Update durable docs when behavior, contracts, schema, or operations change.
-8. Commit and open a PR to `dev` only when requested or clearly part of the task.
-9. Prepare a concise demo: outcome, live flow, limitation, cost/risk, decision.
+6. In Claude Code, run the matching reviewer agent (see `.claude/rules/workflow.md`).
+7. Perform the manual happy path and one material failure path.
+8. Update durable docs when behavior, contracts, schema, or operations change.
+9. Commit and open a PR to `dev` only when requested or clearly part of the task.
+10. Prepare a concise demo: outcome, live flow, limitation, cost/risk, decision.
 
 ## Project invariants
 
