@@ -32,22 +32,22 @@ export function Drawer({
       aria-labelledby={titleId}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-[520px] bg-white p-0 shadow-2xl backdrop:bg-black/40 open:flex open:flex-col sm:rounded-l-[24px]"
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-drawer bg-white p-0 shadow-2xl backdrop:bg-black/40 open:flex open:flex-col sm:rounded-l-3xl"
     >
       <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div>
-          <h2 id={titleId} className="text-[20px] font-semibold text-ink">
+          <h2 id={titleId} className="text-2xl font-semibold text-ink">
             {title}
           </h2>
           {subtitle && (
-            <p className="mt-1 text-[15px] text-muted">{subtitle}</p>
+            <p className="mt-1 text-md text-muted">{subtitle}</p>
           )}
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup"
-          className="flex size-10 items-center justify-center rounded-full text-[22px] leading-none text-muted transition-colors hover:bg-fill hover:text-ink"
+          className="flex size-10 items-center justify-center rounded-full text-3xl leading-none text-muted transition-colors hover:bg-fill hover:text-ink"
         >
           ×
         </button>

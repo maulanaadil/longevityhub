@@ -4,13 +4,13 @@ import { BillingPeriod, type PackageView } from "@repo/contracts";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 
-import { Button, Card, inputClass } from "@/components/ui";
+import { Button, Card, inputClass } from "@repo/ui/web";
 import { PERIOD_LABEL } from "@/lib/labels";
 
 import { deletePackage, savePackage, type PackageFormState } from "./actions";
 
 const textareaClass =
-  "w-full rounded-2xl border border-field bg-white px-5 py-4 text-[15px] leading-relaxed outline-none transition-colors focus:border-brand";
+  "w-full rounded-2xl border border-field bg-white px-5 py-4 text-md leading-relaxed outline-none transition-colors focus:border-brand";
 
 function Label({
   title,
@@ -25,12 +25,12 @@ function Label({
 }) {
   return (
     <label className="flex flex-col gap-2">
-      <span className="text-[15px] font-medium text-ink">{title}</span>
+      <span className="text-md font-medium text-ink">{title}</span>
       {children}
       {error ? (
-        <span className="text-[14px] text-danger">{error}</span>
+        <span className="text-base text-danger">{error}</span>
       ) : (
-        hint && <span className="text-[14px] text-muted">{hint}</span>
+        hint && <span className="text-base text-muted">{hint}</span>
       )}
     </label>
   );
@@ -162,7 +162,7 @@ export function PackageForm({ initial }: { initial?: PackageView }) {
                 key={period}
                 className="flex flex-col gap-4 rounded-2xl border border-line p-5"
               >
-                <label className="flex items-center gap-3 text-[15px] font-semibold">
+                <label className="flex items-center gap-3 text-md font-semibold">
                   <input
                     type="checkbox"
                     name={`${period}.enabled`}
@@ -195,9 +195,9 @@ export function PackageForm({ initial }: { initial?: PackageView }) {
           })}
         </div>
         {errors.prices && (
-          <p className="mt-4 text-[14px] text-danger">{errors.prices}</p>
+          <p className="mt-4 text-base text-danger">{errors.prices}</p>
         )}
-        <label className="mt-6 flex items-center gap-3 text-[15px]">
+        <label className="mt-6 flex items-center gap-3 text-md">
           <input
             type="checkbox"
             name="active"
@@ -211,7 +211,7 @@ export function PackageForm({ initial }: { initial?: PackageView }) {
       {state.error && (
         <p
           role="alert"
-          className="rounded-2xl bg-danger-tint px-5 py-4 text-[15px] text-danger"
+          className="rounded-2xl bg-danger-tint px-5 py-4 text-md text-danger"
         >
           {state.error}
         </p>
@@ -223,14 +223,14 @@ export function PackageForm({ initial }: { initial?: PackageView }) {
         </Button>
         <Link
           href="/packages"
-          className="px-4 text-[15px] text-muted hover:text-ink"
+          className="px-4 text-md text-muted hover:text-ink"
         >
           Batal
         </Link>
         {initial && (
           <div className="ml-auto flex items-center gap-3">
             {deleteError && (
-              <span className="text-[14px] text-danger">{deleteError}</span>
+              <span className="text-base text-danger">{deleteError}</span>
             )}
             {confirmDelete ? (
               <Button

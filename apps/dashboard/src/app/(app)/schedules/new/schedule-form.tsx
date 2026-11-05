@@ -4,13 +4,13 @@ import type { CoachView, ScheduleType } from "@repo/contracts";
 import { useActionState, useEffect, useState } from "react";
 
 import { DatePicker } from "@/components/date-picker";
-import { Button, inputClass } from "@/components/ui";
+import { Button, Input, Select, Textarea } from "@repo/ui/web";
 import { zoneLabel } from "@/lib/format";
 import { SCHEDULE_TYPE_LABEL } from "@/lib/labels";
 
 import { createSchedule, type ActionState } from "../actions";
 
-const labelClass = "text-[15px] font-medium";
+const labelClass = "text-md font-medium";
 
 export function ScheduleForm({
   profileId,
@@ -58,74 +58,61 @@ export function ScheduleForm({
   const fields = (
     <div className="grid gap-5 md:grid-cols-2">
       {types.length > 1 ? (
-        <label className="flex flex-col gap-2 md:col-span-2">
-          <span className={labelClass}>Jenis</span>
-          <select
+        <div className="md:col-span-2">
+          <Select
             name="type"
+            label="Jenis"
             value={type}
             onChange={(e) => setType(e.target.value as ScheduleType)}
-            className={inputClass}
-          >
-            {types.map((t) => (
-              <option key={t} value={t}>
-                {SCHEDULE_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={types.map((t) => ({
+              value: t,
+              label: SCHEDULE_TYPE_LABEL[t],
+            }))}
+          />
+        </div>
       ) : (
         <input type="hidden" name="type" value={type} />
       )}
 
       {screening ? (
-        <div className="flex flex-col gap-2 md:col-span-2">
-          <label htmlFor="schedule-doctor" className={labelClass}>
-            Dokter pemeriksa
-          </label>
+        <div className="md:col-span-2">
           {noDoctor ? (
-            <p className="rounded-2xl bg-warning-tint px-5 py-4 text-[15px] text-warning">
-              Belum ada akun dokter di Hub ini. Minta Super Admin IT menambahkan
-              dokter sebelum menjadwalkan skrining.
-            </p>
-          ) : (
             <>
-              <select
-                id="schedule-doctor"
-                name="officerUserId"
-                required
-                defaultValue={doctors!.length === 1 ? doctors![0]!.userId : ""}
-                aria-describedby="schedule-doctor-hint"
-                className={inputClass}
-              >
-                <option value="" disabled>
-                  Pilih dokter
-                </option>
-                {doctors!.map((d) => (
-                  <option key={d.userId} value={d.userId}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-              <p id="schedule-doctor-hint" className="text-[13px] text-muted">
-                Skrining awal dilakukan oleh dokter Hub. Nama dokter tampil di
-                aplikasi member.
+              <p className={labelClass}>Dokter pemeriksa</p>
+              <p className="mt-2 rounded-2xl bg-warning-tint px-5 py-4 text-md text-warning">
+                Belum ada akun dokter di Hub ini. Minta Super Admin IT
+                menambahkan dokter sebelum menjadwalkan skrining.
               </p>
             </>
+          ) : (
+            <Select
+              name="officerUserId"
+              label="Dokter pemeriksa"
+              required
+              defaultValue={doctors!.length === 1 ? doctors![0]!.userId : ""}
+              placeholder="Pilih dokter"
+              options={doctors!.map((d) => ({
+                value: d.userId,
+                label: d.name,
+              }))}
+              hint="Skrining awal dilakukan oleh dokter Hub. Nama dokter tampil di aplikasi member."
+            />
           )}
         </div>
       ) : (
         coaches && (
-          <label className="flex flex-col gap-2 md:col-span-2">
-            <span className={labelClass}>Petugas</span>
-            <select name="officerUserId" defaultValue="" className={inputClass}>
-              <option value="">Saya sendiri</option>
-              {coaches.map((c) => (
-                <option key={c.userId} value={c.userId}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="md:col-span-2">
+            <Select
+              name="officerUserId"
+              label="Petugas"
+              defaultValue=""
+              placeholder="Saya sendiri"
+              options={coaches.map((c) => ({
+                value: c.userId,
+                label: c.name,
+              }))}
+            />
+          </div>
         )
       )}
 
@@ -141,47 +128,40 @@ export function ScheduleForm({
           today={today}
         />
       </div>
-      <label className="flex flex-col gap-2">
-        <span className={labelClass}>Jam ({zoneLabel(timezone)})</span>
-        <input
-          type="time"
-          name="time"
-          required
-          defaultValue={defaultTime}
-          className={inputClass}
-        />
-      </label>
-      <label className="flex flex-col gap-2">
-        <span className={labelClass}>Durasi</span>
-        <select name="durationMinutes" defaultValue="60" className={inputClass}>
-          {[30, 60, 90, 120].map((m) => (
-            <option key={m} value={m}>
-              {m} menit
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex flex-col gap-2 md:col-span-2">
-        <span className={labelClass}>Lokasi</span>
-        <input
+      <Input
+        type="time"
+        name="time"
+        label={`Jam (${zoneLabel(timezone)})`}
+        required
+        defaultValue={defaultTime}
+      />
+      <Select
+        name="durationMinutes"
+        label="Durasi"
+        defaultValue="60"
+        options={[30, 60, 90, 120].map((m) => ({
+          value: String(m),
+          label: `${m} menit`,
+        }))}
+      />
+      <div className="md:col-span-2">
+        <Input
           name="location"
+          label="Lokasi"
           required
           defaultValue={defaultLocation}
-          className={inputClass}
         />
-      </label>
-      <label className="flex flex-col gap-2 md:col-span-2">
-        <span className={labelClass}>Catatan untuk member (opsional)</span>
-        <textarea
+      </div>
+      <div className="md:col-span-2">
+        <Textarea
           name="notes"
-          rows={3}
+          label="Catatan untuk member (opsional)"
           maxLength={1000}
           placeholder={
             screening ? "Contoh: bawa hasil lab terakhir bila ada" : undefined
           }
-          className="w-full rounded-2xl border border-field px-5 py-4 text-[15px] outline-none placeholder:text-[#9b9ba1] focus:border-brand"
         />
-      </label>
+      </div>
     </div>
   );
 
@@ -195,7 +175,7 @@ export function ScheduleForm({
         {state.error && (
           <p
             role="alert"
-            className="rounded-2xl bg-danger-tint px-5 py-4 text-[15px] text-danger"
+            className="rounded-2xl bg-danger-tint px-5 py-4 text-md text-danger"
           >
             {state.error}
           </p>

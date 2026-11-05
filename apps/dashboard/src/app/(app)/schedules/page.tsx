@@ -7,7 +7,7 @@ import {
   MonthGrid,
   TimeGrid,
 } from "@/components/calendar";
-import { Badge, Button, Card, Field, PageTitle } from "@/components/ui";
+import { Badge, Button, Card, Field, PageTitle } from "@repo/ui/web";
 import {
   CALENDAR_VIEWS,
   formatClock,
@@ -146,20 +146,20 @@ function PendingBaselines({ items }: { items: PendingBaselineItem[] }) {
             className="flex flex-wrap items-center justify-between gap-4 py-3"
           >
             <div>
-              <p className="text-[15px] font-semibold">{item.fullName}</p>
-              <p className="text-[13px] text-muted">
+              <p className="text-md font-semibold">{item.fullName}</p>
+              <p className="text-sm text-muted">
                 {item.memberNumber} · {item.packageName} · Coach:{" "}
                 {item.coach?.name ?? "belum ditentukan"}
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-[13px] text-muted">
+              <span className="text-sm text-muted">
                 Tenggat {formatDueDate(item.dueAt)}
               </span>
               {item.overdue && <Badge tone="warning">Lewat tenggat</Badge>}
               <Link
                 href={newScheduleHref(item.profileId, item.fullName)}
-                className="inline-flex h-10 items-center rounded-full bg-brand px-5 text-[14px] font-semibold text-white hover:bg-brand-dark"
+                className="inline-flex h-10 items-center rounded-full bg-brand px-5 text-base font-semibold text-white hover:bg-brand-dark"
               >
                 Jadwalkan
               </Link>
@@ -195,14 +195,14 @@ function ScheduleDetail({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+            <p className="text-sm font-semibold uppercase tracking-wide text-muted">
               {SCHEDULE_TYPE_LABEL[schedule.type]}
             </p>
-            <h2 className="mt-1 text-[24px] font-semibold text-ink">
+            <h2 className="mt-1 text-4xl font-semibold text-ink">
               {schedule.fullName}
             </h2>
             {schedule.memberNumber && (
-              <p className="text-[15px] text-muted tabular-nums">
+              <p className="text-md text-muted tabular-nums">
                 {schedule.memberNumber}
               </p>
             )}
@@ -211,7 +211,7 @@ function ScheduleDetail({
             href={closeHref}
             scroll={false}
             aria-label="Tutup"
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-[20px] text-muted hover:bg-fill hover:text-ink"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-2xl text-muted hover:bg-fill hover:text-ink"
           >
             ×
           </Link>
@@ -271,7 +271,7 @@ function ScheduleDetail({
             schedule.fullName,
             "KONSULTASI",
           )}
-          className="text-[15px] font-semibold text-brand hover:underline"
+          className="text-md font-semibold text-brand hover:underline"
         >
           Buat jadwal lain untuk member ini
         </Link>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PageTitle } from "@/components/ui";
+import { PageTitle } from "@repo/ui/web";
 import { PACKAGE_ADMIN_ROLES, requireRole } from "@/lib/me";
 
 import { PackageForm } from "../package-form";
@@ -11,7 +11,7 @@ export default async function NewPackagePage() {
     <>
       <Link
         href="/packages"
-        className="mb-6 inline-block text-[15px] text-muted hover:text-ink"
+        className="mb-6 inline-block text-md text-muted hover:text-ink"
       >
         ← Kembali ke daftar
       </Link>

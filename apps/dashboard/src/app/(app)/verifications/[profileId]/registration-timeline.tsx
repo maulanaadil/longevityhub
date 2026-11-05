@@ -7,7 +7,7 @@ import {
 
 import type { ReactNode } from "react";
 
-import { Card } from "@/components/ui";
+import { Card } from "@repo/ui/web";
 import {
   formatBirthDate,
   formatDateTime,
@@ -390,7 +390,7 @@ export function RegistrationTimeline({
   return (
     <Card title="Riwayat pendaftaran">
       <div className="mb-5">
-        <p className="text-[15px] font-semibold text-ink tabular-nums">
+        <p className="text-md font-semibold text-ink tabular-nums">
           {doneCount} dari {steps.length} langkah selesai
         </p>
         <div
@@ -406,7 +406,7 @@ export function RegistrationTimeline({
             style={{ width: `${(doneCount / steps.length) * 100}%` }}
           />
         </div>
-        <p className="mt-2 text-[13px] text-muted">
+        <p className="mt-2 text-sm text-muted">
           Terdaftar {elapsed(profile.createdAt)} lalu
         </p>
       </div>
@@ -425,14 +425,14 @@ export function RegistrationTimeline({
               {!last && (
                 <span
                   aria-hidden
-                  className={`absolute top-6 bottom-0 left-[11px] w-0.5 ${step.state === "done" ? "bg-success/40" : "bg-line"}`}
+                  className={`absolute top-6 bottom-0 left-2.75 w-0.5 ${step.state === "done" ? "bg-success/40" : "bg-line"}`}
                 />
               )}
               <Marker state={step.state} />
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <p
-                    className={`text-[15px] font-semibold ${step.state === "upcoming" ? "text-muted" : "text-ink"}`}
+                    className={`text-md font-semibold ${step.state === "upcoming" ? "text-muted" : "text-ink"}`}
                   >
                     <span className="sr-only">{STATE_TEXT[step.state]}: </span>
                     {step.title}
@@ -441,7 +441,7 @@ export function RegistrationTimeline({
                     step.at &&
                     since &&
                     gap(since, step.at) && (
-                      <span className="shrink-0 text-[12px] text-muted tabular-nums">
+                      <span className="shrink-0 text-xs text-muted tabular-nums">
                         +{gap(since, step.at)}
                         <span className="sr-only">
                           {" "}
@@ -451,18 +451,18 @@ export function RegistrationTimeline({
                     )}
                 </div>
                 {step.state === "done" && step.at && (
-                  <p className="text-[13px] text-muted tabular-nums">
+                  <p className="text-sm text-muted tabular-nums">
                     {formatDateTime(step.at)}
                   </p>
                 )}
                 {step.detail && step.state !== "upcoming" && (
-                  <p className="text-[13px] whitespace-pre-line text-ink [overflow-wrap:anywhere]">
+                  <p className="text-sm whitespace-pre-line text-ink [overflow-wrap:anywhere]">
                     {step.detail}
                   </p>
                 )}
                 {open && step.waiting && (
                   <div
-                    className={`mt-1.5 rounded-xl px-3 py-2 text-[13px] leading-snug ${step.state === "attention" ? "bg-danger-tint text-danger" : "bg-brand-tint text-brand"}`}
+                    className={`mt-1.5 rounded-xl px-3 py-2 text-sm leading-snug ${step.state === "attention" ? "bg-danger-tint text-danger" : "bg-brand-tint text-brand"}`}
                   >
                     <p className="font-semibold">
                       Menunggu {step.waiting.owner}
@@ -477,7 +477,7 @@ export function RegistrationTimeline({
                   </div>
                 )}
                 {step.state === "upcoming" && step.blocked && (
-                  <p className="text-[13px] leading-snug text-muted">
+                  <p className="text-sm leading-snug text-muted">
                     {step.blocked}
                   </p>
                 )}
@@ -486,7 +486,7 @@ export function RegistrationTimeline({
                     {step.events.map((e, j) => (
                       <li
                         key={j}
-                        className={`text-[13px] leading-snug [overflow-wrap:anywhere] ${e.problem ? "text-danger" : "text-muted"}`}
+                        className={`text-sm leading-snug [overflow-wrap:anywhere] ${e.problem ? "text-danger" : "text-muted"}`}
                       >
                         {e.label}
                         {e.at && (

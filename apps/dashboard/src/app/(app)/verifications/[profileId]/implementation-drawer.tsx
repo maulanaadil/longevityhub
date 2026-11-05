@@ -1,10 +1,11 @@
 "use client";
 
 import { PROGRAM_WEEKS } from "@repo/contracts";
+import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
 
-import { Drawer } from "@/components/drawer";
-import { Button } from "@/components/ui";
+import { Drawer } from "@repo/ui/web";
+import { Button } from "@repo/ui/web";
 import { addDays, wallClock } from "@/lib/calendar";
 import { formatBirthDate, formatScheduleTime } from "@/lib/format";
 
@@ -43,10 +44,11 @@ const firstSessionIn = (
     })
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
 
-const sectionTitle = "text-[15px] font-semibold text-ink";
+const sectionTitle = "text-md font-semibold text-ink";
 
 export function ImplementationDrawer({
   programId,
+  profileId,
   memberName,
   coachName,
   today,
@@ -55,6 +57,7 @@ export function ImplementationDrawer({
   sessions,
 }: {
   programId: string;
+  profileId: string;
   memberName: string;
   coachName: string | null;
   today: string;
@@ -74,7 +77,7 @@ export function ImplementationDrawer({
           setOpen(true);
         }}
         aria-haspopup="dialog"
-        className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-full bg-brand px-4 text-[14px] font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        className="mt-3 inline-flex h-10 cursor-pointer items-center rounded-full bg-brand px-4 text-base font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         Buat jadwal pelaksanaan
       </button>
@@ -87,6 +90,7 @@ export function ImplementationDrawer({
         <ImplementationForm
           key={session}
           programId={programId}
+          profileId={profileId}
           today={today}
           timezone={timezone}
           coachName={coachName}
@@ -101,6 +105,7 @@ export function ImplementationDrawer({
 
 function ImplementationForm({
   programId,
+  profileId,
   today,
   timezone,
   coachName,
@@ -109,6 +114,7 @@ function ImplementationForm({
   onCancel,
 }: {
   programId: string;
+  profileId: string;
   today: string;
   timezone: string;
   coachName: string | null;
@@ -136,7 +142,7 @@ function ImplementationForm({
           <legend className={`${sectionTitle} mb-1`}>
             1. Pilih tanggal mulai
           </legend>
-          <p className="text-[14px] leading-snug text-muted">
+          <p className="text-base leading-snug text-muted">
             Minggu pertama dimulai pada tanggal ini. Program berjalan{" "}
             {PROGRAM_WEEKS} minggu.
           </p>
@@ -162,18 +168,18 @@ function ImplementationForm({
                     className="sr-only"
                   />
                   <span
-                    className={`text-[11px] font-semibold uppercase ${selected ? "text-white/80" : "text-muted"}`}
+                    className={`text-2xs font-semibold uppercase ${selected ? "text-white/80" : "text-muted"}`}
                   >
                     {day === today ? "Hari ini" : weekday.format(asDate(day))}
                   </span>
-                  <span className="text-[14px] font-semibold tabular-nums">
+                  <span className="text-base font-semibold tabular-nums">
                     {dayMonth.format(asDate(day))}
                   </span>
                 </label>
               );
             })}
           </div>
-          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-[14px]">
+          <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-base">
             <div>
               <dt className="text-muted">Mulai</dt>
               <dd className="font-semibold text-ink">
@@ -190,7 +196,7 @@ function ImplementationForm({
           {shortMembership && (
             <p
               role="note"
-              className="rounded-2xl bg-warning-tint px-4 py-3 text-[14px] leading-snug text-warning"
+              className="rounded-2xl bg-warning-tint px-4 py-3 text-base leading-snug text-warning"
             >
               <span className="font-semibold">
                 Membership berakhir {formatBirthDate(membershipEnd)}
@@ -203,13 +209,13 @@ function ImplementationForm({
 
         <section className="flex flex-col gap-3">
           <h3 className={sectionTitle}>2. Sesi komunitas mingguan</h3>
-          <p className="text-[14px] leading-snug text-muted">
+          <p className="text-base leading-snug text-muted">
             2 jam di Hub: 1 jam edukasi, lalu 1 jam latihan bersama. Member
             otomatis terdaftar di setiap sesi selama periode program, termasuk
             sesi yang dibuat Health Coach nanti.
           </p>
           {firstSession ? (
-            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-[14px]">
+            <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-fill px-4 py-3 text-base">
               <div>
                 <dt className="text-muted">Sesi pertama</dt>
                 <dd className="font-semibold text-ink">
@@ -224,16 +230,24 @@ function ImplementationForm({
               </div>
             </dl>
           ) : (
-            <p className="rounded-2xl border border-dashed border-field px-4 py-3 text-[14px] leading-snug text-muted">
-              Belum ada sesi komunitas dalam periode ini. Member otomatis
-              terdaftar begitu Health Coach membuat sesi mingguan di aplikasi.
-            </p>
+            <div className="rounded-2xl border border-dashed border-field px-4 py-3 text-base leading-snug text-muted">
+              <p>
+                Belum ada sesi komunitas dalam periode ini. Member otomatis
+                terdaftar begitu sesi mingguan dibuat.
+              </p>
+              <Link
+                href={`/community/new?profileId=${profileId}`}
+                className="mt-2 inline-block font-semibold text-brand hover:underline"
+              >
+                Buat sesi komunitas
+              </Link>
+            </div>
           )}
         </section>
 
         <section className="flex flex-col gap-2">
           <h3 className={sectionTitle}>Setelah disimpan</h3>
-          <ul className="flex flex-col gap-2 text-[14px] leading-snug text-ink">
+          <ul className="flex flex-col gap-2 text-base leading-snug text-ink">
             <Outcome>
               Status program menjadi <strong>Berjalan</strong> mulai{" "}
               {formatBirthDate(startDate)}.
@@ -253,7 +267,7 @@ function ImplementationForm({
 
       <footer className="flex flex-col gap-3 border-t border-line px-6 py-4">
         {state.error && (
-          <p role="alert" className="text-[14px] text-danger">
+          <p role="alert" className="text-base text-danger">
             {state.error}
           </p>
         )}

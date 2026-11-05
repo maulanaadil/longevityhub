@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
-export type Tone = "neutral" | "primary" | "success" | "warning" | "danger";
+import { cx, FOCUS, type Tone } from "./control";
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-fill text-muted",
@@ -19,7 +19,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-[13px] font-semibold ${TONES[tone]}`}
+      className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold ${TONES[tone]}`}
     >
       {children}
     </span>
@@ -37,10 +37,10 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-[20px] border border-line bg-white p-6 ${className}`}
+      className={`rounded-card border border-line bg-white p-6 ${className}`}
     >
       {title && (
-        <h2 className="mb-4 text-[13px] font-semibold uppercase tracking-wide text-muted">
+        <h2 className="mb-4 text-sm font-semibold tracking-wide text-muted uppercase">
           {title}
         </h2>
       )}
@@ -52,8 +52,8 @@ export function Card({
 export function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex justify-between gap-6 border-b border-line py-3 last:border-0">
-      <dt className="text-[15px] text-muted">{label}</dt>
-      <dd className="text-right text-[15px] text-ink">{value ?? "–"}</dd>
+      <dt className="text-md text-muted">{label}</dt>
+      <dd className="text-right text-md text-ink">{value ?? "–"}</dd>
     </div>
   );
 }
@@ -66,19 +66,21 @@ const BUTTON: Record<"primary" | "secondary" | "danger", string> = {
 
 export function Button({
   variant = "primary",
-  className = "",
+  className,
   ...props
 }: ComponentProps<"button"> & { variant?: keyof typeof BUTTON }) {
   return (
     <button
       {...props}
-      className={`inline-flex h-12 items-center justify-center rounded-full px-6 text-[15px] font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 ${BUTTON[variant]} ${className}`}
+      className={cx(
+        "inline-flex h-12 cursor-pointer items-center justify-center rounded-full px-6 text-md font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50",
+        FOCUS,
+        BUTTON[variant],
+        className,
+      )}
     />
   );
 }
-
-export const inputClass =
-  "h-14 w-full rounded-2xl border border-field bg-white px-5 text-[17px] text-ink outline-none transition-colors placeholder:text-[#9b9ba1] focus:border-brand";
 
 export function PageTitle({
   children,
@@ -89,10 +91,10 @@ export function PageTitle({
 }) {
   return (
     <header className="mb-8">
-      <h1 className="text-[30px] font-medium tracking-[-0.5px] text-ink">
+      <h1 className="text-5xl font-medium tracking-[-0.5px] text-ink">
         {children}
       </h1>
-      {subtitle && <p className="mt-1 text-[17px] text-muted">{subtitle}</p>}
+      {subtitle && <p className="mt-1 text-lg text-muted">{subtitle}</p>}
     </header>
   );
 }

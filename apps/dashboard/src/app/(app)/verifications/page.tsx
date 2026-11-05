@@ -2,7 +2,7 @@ import { RegistrationQueueSort, RegistrationStatus } from "@repo/contracts";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
-import { Badge, PageTitle } from "@/components/ui";
+import { Badge, PageTitle } from "@repo/ui/web";
 import { addDays, todayIn } from "@/lib/calendar";
 import { formatDate } from "@/lib/format";
 import { STATUS_FILTERS, STATUS_LABEL, STATUS_TONE } from "@/lib/labels";
@@ -95,7 +95,7 @@ export default async function VerificationQueue({
               href={hrefWith(params, {
                 status: f.value === ALL ? undefined : f.value,
               })}
-              className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-[15px] transition-colors ${
+              className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-md transition-colors ${
                 active
                   ? "bg-white font-semibold text-ink shadow-sm"
                   : "text-muted hover:text-ink"
@@ -103,7 +103,7 @@ export default async function VerificationQueue({
             >
               {f.label}
               <span
-                className={`min-w-6 rounded-full px-1.5 text-center text-[12px] font-semibold tabular-nums ${
+                className={`min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums ${
                   active ? "bg-brand-tint text-brand" : "bg-white/70 text-muted"
                 }`}
               >
@@ -115,15 +115,15 @@ export default async function VerificationQueue({
       </nav>
 
       {page.items.length === 0 ? (
-        <div className="rounded-[20px] border border-line px-6 py-12 text-center">
-          <p className="text-[17px] font-semibold text-ink">
+        <div className="rounded-card border border-line px-6 py-12 text-center">
+          <p className="text-lg font-semibold text-ink">
             {filtered
               ? "Tidak ada pendaftar yang cocok"
               : status
                 ? `Tidak ada data ${STATUS_LABEL[status].toLowerCase()}`
                 : "Belum ada pendaftar"}
           </p>
-          <p className="mt-1 text-[15px] text-muted">
+          <p className="mt-1 text-md text-muted">
             {filtered
               ? q
                 ? `Coba ejaan lain, Member ID lengkap, atau nomor HP tanpa spasi untuk “${q}”.`
@@ -133,7 +133,7 @@ export default async function VerificationQueue({
           {filtered && (
             <Link
               href={hrefWith({ status: params.status }, {})}
-              className="mt-4 inline-block text-[15px] font-semibold text-brand hover:underline"
+              className="mt-4 inline-block text-md font-semibold text-brand hover:underline"
             >
               Hapus filter
             </Link>
@@ -141,12 +141,12 @@ export default async function VerificationQueue({
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-[20px] border border-line">
-            <table className="w-full text-left text-[15px]">
+          <div className="overflow-x-auto rounded-card border border-line">
+            <table className="w-full text-left text-md">
               <caption className="sr-only">
                 Daftar pendaftar, {total} hasil
               </caption>
-              <thead className="bg-fill text-[13px] uppercase tracking-wide text-muted">
+              <thead className="bg-fill text-sm uppercase tracking-wide text-muted">
                 <tr>
                   <SortHeader
                     label="Nama"
@@ -195,7 +195,7 @@ export default async function VerificationQueue({
                         <Highlight text={item.fullName} query={q} />
                       </Link>
                       {item.phone && (
-                        <p className="text-[13px] text-muted tabular-nums">
+                        <p className="text-sm text-muted tabular-nums">
                           <Highlight text={item.phone} query={q} phone />
                         </p>
                       )}
@@ -238,7 +238,7 @@ export default async function VerificationQueue({
             </table>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[15px]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-md">
             <p className="text-muted tabular-nums">
               Menampilkan {offset + 1}–{offset + page.items.length} dari {total}{" "}
               pendaftar

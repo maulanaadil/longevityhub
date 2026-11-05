@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 
-import { Button } from "@/components/ui";
+import { Button } from "@repo/ui/web";
 import { ROLE_LABEL } from "@/lib/labels";
 import {
   getMe,
@@ -31,8 +31,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             className="rounded-lg"
           />
           <div className="leading-tight">
-            <p className="text-[15px] font-semibold">LongevityHub</p>
-            <p className="text-[13px] text-muted">Dashboard admin</p>
+            <p className="text-md font-semibold">LongevityHub</p>
+            <p className="text-sm text-muted">Dashboard admin</p>
           </div>
         </div>
         {allowed && (
@@ -52,17 +52,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           </nav>
         )}
         <div className="mt-auto border-t border-line px-2 pt-4">
-          <p className="truncate text-[15px] font-medium">
+          <p className="truncate text-md font-medium">
             {me.email ?? me.phone}
           </p>
-          <p className="mb-3 text-[13px] text-muted">
+          <p className="mb-3 text-sm text-muted">
             {me.roles.map((r) => ROLE_LABEL[r]).join(", ")}
           </p>
           <form action={signOut}>
             <Button
               type="submit"
               variant="secondary"
-              className="h-10 w-full text-[14px]"
+              className="h-10 w-full text-base"
             >
               Keluar
             </Button>
@@ -73,7 +73,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         {allowed ? (
           <div className="mx-auto max-w-5xl">{children}</div>
         ) : (
-          <p className="text-[17px] text-muted">
+          <p className="text-lg text-muted">
             Akun ini tidak memiliki akses ke dashboard admin.
           </p>
         )}

@@ -5,7 +5,7 @@ import { LoginForm } from "./login-form";
 export default function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-white px-6">
-      <div className="w-full max-w-[420px]">
+      <div className="w-full max-w-panel">
         <Image
           src="/logo.png"
           alt="LongevityHub"
@@ -14,10 +14,10 @@ export default function LoginPage() {
           priority
           className="mb-8 rounded-2xl"
         />
-        <h1 className="text-[30px] font-medium tracking-[-0.5px]">
+        <h1 className="text-5xl font-medium tracking-[-0.5px]">
           Masuk ke dashboard
         </h1>
-        <p className="mb-8 mt-2 text-[17px] text-muted">
+        <p className="mb-8 mt-2 text-lg text-muted">
           Untuk Admin Hub (Admin CRM dan Hub Lead), Health Coach, dan Super
           Admin IT.
         </p>
