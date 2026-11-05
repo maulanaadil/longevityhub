@@ -86,9 +86,31 @@ function MealPattern({ pattern }: { pattern: ProgramContent["mealPattern"] }) {
     );
   return (
     <ListSection title="Pola makan" footer={pattern.notes}>
-      {meals.map(({ time, p }) => (
-        <Item key={time} icon={ICON.meal} title={MEAL_TIME_LABEL[time]} value={amount(p.amount, p.unit)} />
-      ))}
+      {meals.map(({ time, p }) => {
+        const foods = p.foods ?? [];
+        const water = p.waterLitres === undefined ? null : `${amount(p.waterLitres, "liter")} air`;
+        if (!foods.length)
+          return (
+            <Item
+              key={time}
+              icon={ICON.meal}
+              title={MEAL_TIME_LABEL[time]}
+              value={p.amount === undefined ? (water ?? "") : amount(p.amount, p.unit ?? "")}
+              detail={p.amount === undefined ? null : water}
+            />
+          );
+        return (
+          <Item
+            key={time}
+            icon={ICON.meal}
+            title={MEAL_TIME_LABEL[time]}
+            value={water ?? ""}
+            detail={foods
+              .map((f) => (f.amount === undefined ? f.name : `${f.name} ${amount(f.amount, f.unit ?? "")}`))
+              .join(" · ")}
+          />
+        );
+      })}
     </ListSection>
   );
 }

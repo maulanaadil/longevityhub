@@ -87,7 +87,40 @@ export const ProgramExercise = z.object({
 });
 export type ProgramExercise = z.infer<typeof ProgramExercise>;
 
-export const MealPortion = z.object({ amount, unit });
+export const MEAL_FOODS_MAX = 6;
+export const MEAL_WATER_MAX_LITRES = 3;
+
+export const MealFood = z
+  .object({
+    name: z.string().trim().min(2, "Tulis nama makanan").max(80),
+    amount: amount.optional(),
+    unit: unit.optional(),
+  })
+  .refine((f) => (f.amount === undefined) === (f.unit === undefined), {
+    message: "Isi jumlah dan satuan makanan bersama, atau kosongkan keduanya",
+  });
+export type MealFood = z.infer<typeof MealFood>;
+
+/** `amount`/`unit` are the single portion older program versions were written with. */
+export const MealPortion = z
+  .object({
+    amount: amount.optional(),
+    unit: unit.optional(),
+    foods: z.array(MealFood).max(MEAL_FOODS_MAX).optional(),
+    waterLitres: z
+      .number()
+      .positive()
+      .max(MEAL_WATER_MAX_LITRES, `Air maksimal ${MEAL_WATER_MAX_LITRES} liter`)
+      .optional(),
+  })
+  .refine((p) => (p.amount === undefined) === (p.unit === undefined), {
+    message: "Isi jumlah dan satuan porsi bersama, atau kosongkan keduanya",
+  })
+  .refine(
+    (p) =>
+      p.amount !== undefined || p.foods?.length || p.waterLitres !== undefined,
+    { message: "Isi makanan atau air, atau kosongkan waktu makan ini" },
+  );
 
 /** Portions depend on the member, so the doctor sets only the meals that need one. */
 export const ProgramMealPattern = z.object({
