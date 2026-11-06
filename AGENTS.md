@@ -27,7 +27,6 @@ Write code that explains itself through names, types and small functions. **Do n
   - workarounds for library/platform behaviour, with the reason.
 - Keep any comment to one or two lines; prefer renaming or extracting a function over explaining code.
 - When editing existing code, remove comments made stale by your change; do not add new ones to code you did not change.
-- Before finishing, run `/no-comments` (pstack) over your diff and act on its accepted findings.
 
 ## Branches, commits and pull requests
 
