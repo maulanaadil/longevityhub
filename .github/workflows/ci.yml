@@ -30,7 +30,7 @@ jobs:
         run: bunx turbo run lint check-types
       - name: Migrations in sync with schema
         run: |
-          for s in identity-service member-service; do
+          for s in identity-service member-service notification-service; do
             (cd services/$s && ./node_modules/.bin/drizzle-kit generate --name ci-check)
           done
           git diff --exit-code -- services/*/drizzle || (echo "::error::Schema changed without a migration (run bun run db:generate)" && exit 1)
@@ -49,6 +49,7 @@ jobs:
           - { service: gateway, dir: apps/gateway }
           - { service: identity-service, dir: services/identity-service }
           - { service: member-service, dir: services/member-service }
+          - { service: notification-service, dir: services/notification-service }
     steps:
       - uses: actions/checkout@v4
       - name: Build image

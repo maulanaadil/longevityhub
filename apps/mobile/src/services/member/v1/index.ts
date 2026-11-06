@@ -3,7 +3,6 @@ export { coaching } from "./coaching";
 export { community } from "./community";
 export { invoices } from "./invoices";
 export { membership } from "./membership";
-export { notifications } from "./notifications";
 export { packages } from "./packages";
 export { passport } from "./passport";
 export { program } from "./program";

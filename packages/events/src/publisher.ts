@@ -5,7 +5,7 @@ import {
   type Db,
   type Logger,
 } from "@repo/service-kit";
-import { asc, eq, isNull, sql } from "drizzle-orm";
+import { asc, eq, isNull, lt, sql } from "drizzle-orm";
 import type { EventTransport } from "./transport";
 
 export interface OutboxPublisherOptions {
@@ -99,3 +99,12 @@ export const createOutboxPublisher = (opts: OutboxPublisherOptions) => {
 };
 
 export type OutboxPublisher = ReturnType<typeof createOutboxPublisher>;
+
+/** Deletes rows that were published before `before`; unpublished rows are never pruned. */
+export const pruneOutbox = async (db: Db, before: Date) =>
+  (
+    await db
+      .delete(outbox)
+      .where(lt(outbox.publishedAt, before))
+      .returning({ id: outbox.id })
+  ).length;

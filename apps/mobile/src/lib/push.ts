@@ -80,7 +80,7 @@ const register = async (Notifications: Notifications) => {
   const status = current.granted ? current.status : (await Notifications.requestPermissionsAsync()).status;
   if (status !== "granted") return;
   const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;
-  await api.member.v1.notifications.registerDevice({ token, platform: Platform.OS === "ios" ? "ios" : "android" });
+  await api.notification.v1.notifications.registerDevice({ token, platform: Platform.OS === "ios" ? "ios" : "android" });
   registeredToken = token;
 };
 
@@ -88,5 +88,5 @@ export const unregisterPush = async (accessToken: string) => {
   if (!registeredToken) return;
   const token = registeredToken;
   registeredToken = null;
-  await api.member.v1.notifications.unregisterDevice(token, accessToken).catch(() => undefined);
+  await api.notification.v1.notifications.unregisterDevice(token, accessToken).catch(() => undefined);
 };

@@ -1,4 +1,4 @@
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import {
   date,
   integer,
@@ -8,7 +8,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id } from "../../db/schema";
 import { memberships } from "../membership/schema";
 import { profiles } from "../registration/schema";
 

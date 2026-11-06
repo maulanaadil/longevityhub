@@ -250,7 +250,7 @@ export const createEvents = async (
       ],
     });
   const seriesId = uuidv7();
-  const { rows, joined } = await withTransaction(deps.db, async (tx) => {
+  const rows = await withTransaction(deps.db, async (tx) => {
     await lockHubCommunity(tx, hubId);
     if (input.imageId) await assertImageUsable(deps, tx, hubId, input.imageId);
     const rows = await tx
@@ -308,27 +308,32 @@ export const createEvents = async (
       },
     });
     const userOf = new Map(running.map((r) => [r.profileId, r.userId]));
-    return {
-      rows,
-      joined: joined.map((j) => ({ ...j, userId: userOf.get(j.profileId)! })),
-    };
+    const firstEventOf = new Map<string, EventRow>();
+    for (const j of joined) {
+      const userId = userOf.get(j.profileId);
+      if (userId && !firstEventOf.has(userId))
+        firstEventOf.set(userId, j.event);
+    }
+    const usersOf = new Map<string, { event: EventRow; userIds: string[] }>();
+    for (const [userId, event] of firstEventOf) {
+      const group = usersOf.get(event.id) ?? { event, userIds: [] };
+      group.userIds.push(userId);
+      usersOf.set(event.id, group);
+    }
+    for (const { event, userIds } of usersOf.values())
+      await notify(tx, {
+        userIds,
+        hubId,
+        type: "SESI_KOMUNITAS",
+        copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
+          startsAt: event.startsAt,
+          location: event.location,
+          timezone: hub.timezone,
+        }),
+        target: { kind: "COMMUNITY_EVENT", id: event.id },
+      });
+    return rows;
   });
-
-  const firstFor = new Map<string, EventRow>();
-  for (const j of joined)
-    if (!firstFor.has(j.userId)) firstFor.set(j.userId, j.event);
-  for (const [userId, event] of firstFor)
-    await notify(deps, {
-      userIds: [userId],
-      hubId,
-      type: "SESI_KOMUNITAS",
-      copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
-        startsAt: event.startsAt,
-        location: event.location,
-        timezone: hub.timezone,
-      }),
-      target: { kind: "COMMUNITY_EVENT", id: event.id },
-    });
 
   const n = await counts(
     deps.db,
@@ -438,7 +443,7 @@ export const updateEvent = async (
   eventId: string,
   input: UpdateCommunityEventRequest,
 ) => {
-  const changed = await withTransaction(deps.db, async (tx) => {
+  await withTransaction(deps.db, async (tx) => {
     const e = await loadEvent(tx, actor, eventId);
     if (!isEditable(e)) throw new AppError("COMMUNITY_EVENT_LOCKED");
     await lockHubCommunity(tx, e.hubId);
@@ -465,7 +470,8 @@ export const updateEvent = async (
           ],
         });
     }
-    if (input.imageId) await assertImageUsable(deps, tx, e.hubId, input.imageId);
+    if (input.imageId)
+      await assertImageUsable(deps, tx, e.hubId, input.imageId);
 
     const next = {
       startsAt,
@@ -508,28 +514,18 @@ export const updateEvent = async (
       .from(communityParticipants)
       .innerJoin(profiles, eq(profiles.id, communityParticipants.profileId))
       .where(eq(communityParticipants.eventId, e.id));
-    return {
+    await notify(tx, {
       userIds: participants.map((r) => r.userId),
       hubId: e.hubId,
-      timezone: hub.timezone,
-      startsAt: next.startsAt,
-      location: next.location,
-    };
+      type: "SESI_KOMUNITAS_DIUBAH",
+      copy: NOTIFICATION_COPY.SESI_KOMUNITAS_DIUBAH({
+        startsAt: next.startsAt,
+        location: next.location,
+        timezone: hub.timezone,
+      }),
+      target: { kind: "COMMUNITY_EVENT", id: e.id },
+    });
   });
-
-  if (changed)
-    for (const userId of changed.userIds)
-      await notify(deps, {
-        userIds: [userId],
-        hubId: changed.hubId,
-        type: "SESI_KOMUNITAS_DIUBAH",
-        copy: NOTIFICATION_COPY.SESI_KOMUNITAS_DIUBAH({
-          startsAt: changed.startsAt,
-          location: changed.location,
-          timezone: changed.timezone,
-        }),
-        target: { kind: "COMMUNITY_EVENT", id: eventId },
-      });
 
   return eventDetail(deps, actor, eventId);
 };

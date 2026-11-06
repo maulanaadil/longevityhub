@@ -1,5 +1,5 @@
 import type { NotificationTarget } from "@repo/contracts";
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import {
   index,
   jsonb,
@@ -9,7 +9,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
 
 export const notificationTypeEnum = pgEnum("jenis_notifikasi", [
   "ORDER_PROGRAM",
@@ -27,6 +26,7 @@ export const notifications = pgTable(
   "notifikasi",
   {
     id: id(),
+    sourceEventId: uuid("id_event_sumber").notNull(),
     userId: uuid("user_id").notNull(),
     hubId: uuid("hub_id"),
     type: notificationTypeEnum("jenis").notNull(),
@@ -36,7 +36,10 @@ export const notifications = pgTable(
     readAt: tstz("dibaca_pada"),
     createdAt: tstz("dibuat_pada").notNull().defaultNow(),
   },
-  (t) => [index("notifikasi_user_idx").on(t.userId, t.createdAt)],
+  (t) => [
+    index("notifikasi_user_idx").on(t.userId, t.createdAt),
+    uniqueIndex("notifikasi_event_user_uq").on(t.sourceEventId, t.userId),
+  ],
 );
 
 export const pushDevices = pgTable(
@@ -46,7 +49,11 @@ export const pushDevices = pgTable(
     userId: uuid("user_id").notNull(),
     token: text("token").notNull(),
     platform: text("platform").notNull(),
-    ...timestamps(),
+    createdAt: tstz("dibuat_pada").notNull().defaultNow(),
+    updatedAt: tstz("diperbarui_pada")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
   },
   (t) => [
     uniqueIndex("perangkat_push_token_uq").on(t.token),

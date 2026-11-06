@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { HubStatus, HubTimezone, Role } from "./enums";
+import { HubStatus, HubTimezone, NotificationType, Role } from "./enums";
+import { NotificationTarget } from "./program";
 
 /**
- * Integration events. Payloads carry IDs and statuses only — never PII
- * (no names, phone numbers, identity numbers, addresses).
+ * Integration events. Payloads never carry PII (no names, phone numbers, identity numbers,
+ * addresses) or health status; notification copy is lock-screen safe for the same reason.
  */
 export const EventActor = z.object({
   userId: z.uuid().nullable(),
@@ -61,6 +62,14 @@ export const EventPayloads = {
     role: Role,
     hubId: z.uuid().nullable(),
   }),
+  "notification.requested.v1": z.object({
+    userIds: z.array(z.uuid()).min(1),
+    hubId: z.uuid().nullable(),
+    type: NotificationType,
+    title: z.string().min(1).max(120),
+    body: z.string().min(1).max(1000),
+    target: NotificationTarget.nullable(),
+  }),
   "audit.recorded.v1": z.object({
     auditId: z.uuid(),
     action: z.string(),
@@ -77,6 +86,28 @@ export type EventPayload<T extends EventType> = z.infer<
 
 export const isKnownEventType = (type: string): type is EventType =>
   type in EventPayloads;
+
+/**
+ * Consumers reject an event whose envelope `source` is not listed here. Defence in depth: in GCP,
+ * publish permission on each service's topic is the real control.
+ */
+export const EventProducers = {
+  "user.registered.v1": ["identity-service"],
+  "user.invited.v1": ["identity-service"],
+  "user.activated.v1": ["identity-service"],
+  "user.deactivated.v1": ["identity-service"],
+  "hub.created.v1": ["identity-service"],
+  "hub.updated.v1": ["identity-service"],
+  "role.assigned.v1": ["identity-service"],
+  "role.revoked.v1": ["identity-service"],
+  "notification.requested.v1": ["member-service"],
+  "audit.recorded.v1": ["identity-service", "member-service"],
+} as const satisfies { [K in EventType]: readonly string[] };
+
+export const isAllowedProducer = (type: EventType, source: string) => {
+  const producers: readonly string[] = EventProducers[type];
+  return producers.includes(source);
+};
 
 /** Pub/Sub topic per producing service. */
 export const topicFor = (source: string) => `${source}-events`;

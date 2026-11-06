@@ -33,7 +33,11 @@ const app = buildGateway({
     audience: env.JWT_AUDIENCE,
     jwksUrl: `${env.IDENTITY_URL}/.well-known/jwks.json`,
   }),
-  upstreams: { identity: env.IDENTITY_URL, member: env.MEMBER_URL },
+  upstreams: {
+    identity: env.IDENTITY_URL,
+    member: env.MEMBER_URL,
+    notification: env.NOTIFICATION_URL,
+  },
   upstreamAuth,
   docs: env.ENABLE_DOCS ?? env.NODE_ENV !== "production",
   limits: {

@@ -1,6 +1,6 @@
 # LongevityHub — Architecture Blueprint
 
-> Status: **v0.3 (as built)** · 6 Nov 2026 · Sources: _8-Week CRM Development Roadmap & Cloud Cost Breakdown_ (PO report, 9 Oct 2026) and **SRS/FSD/PRD Sistem CRM ILCH v2.0** (ILCH-CRM-SPEC-002, 6 Oct 2026). v0.3 rewrites the blueprint to match the code on `dev`: two services plus a gateway, a Next.js staff dashboard next to the Expo app, and domain modules inside member-service instead of separate services. That split is now the target too ([ADR-002](#adr-002-two-services-notification-is-the-only-planned-split)): new domain work lands as member-service modules, and notification-service is the only planned new service. Designs that are not built yet are marked **planned**. Delivery is split into phases: see [roadmap](../roadmap/README.md).
+> Status: **v0.3 (as built)** · 6 Nov 2026 · Sources: _8-Week CRM Development Roadmap & Cloud Cost Breakdown_ (PO report, 9 Oct 2026) and **SRS/FSD/PRD Sistem CRM ILCH v2.0** (ILCH-CRM-SPEC-002, 6 Oct 2026). v0.3 rewrites the blueprint to match the code on `dev`: two services plus a gateway, a Next.js staff dashboard next to the Expo app, and domain modules inside member-service instead of separate services. That split is now the target too ([ADR-002](#adr-002-two-services-notification-is-the-only-planned-split)): new domain work lands as member-service modules, and notification-service (extracted 7 Nov 2026) is the only other service. Designs that are not built yet are marked **planned**. Delivery is split into phases: see [roadmap](../roadmap/README.md).
 
 ## 1. Context
 
@@ -30,14 +30,14 @@ SRS modules in MVP scope:
 | Next.js Web Admin + React Native | **Expo React Native app** for members and staff, plus a **Next.js staff dashboard** (`apps/dashboard`)                                                  | Members and field staff work on the phone; Hub Admin work (verification queue, payments, packages, schedules, community) also runs on desktop                                                                  |
 | One Node.js REST API             | **gateway + identity-service + member-service** (TypeScript). Domain modules live inside member-service; the v0.2 split into 10 services is **dropped** | Each status still has one owner module. Only notification-service is planned as a new service ([ADR-002](#adr-002-two-services-notification-is-the-only-planned-split))                                        |
 | Prisma                           | **Drizzle ORM**                                                                                                                                         | No codegen or engine, smaller images, faster Cloud Run cold start, SQL-first                                                                                                                                   |
-| No queue                         | **Transactional outbox** in identity-service; Pub/Sub transport ready, not deployed                                                                     | identity publishes user, role and hub events. member-service publishes and consumes none: it pulls hubs over an internal call                                                                                  |
+| No queue                         | **Transactional outbox** in identity-service and member-service; Pub/Sub transport ready, not deployed                                                  | identity publishes user, role and hub events. member-service publishes and consumes none: it pulls hubs over an internal call                                                                                  |
 | —                                | **Bahasa Indonesia for data and content, English for code and logs**                                                                                    | Users and operators are Indonesian. DB tables/columns, enum values and user-facing text are Indonesian; see [cross-cutting §7](./cross-cutting.md#7-language--naming-convention) and [glossary](./glossary.md) |
 | SRS M2.4 intake by Admin         | **Member self-service registration**: public sign-up in the app → Calon Member fills in and submits → Admin CRM reviews → Member Terverifikasi          | Members register themselves. The Admin keeps control through the review (contact check, duplicates, teach-back) before a Member ID is issued                                                                   |
 
 ## 2. Architecture principles
 
 1. **One status, one owner.** The SRS says registration, membership, program and clinical status are separate states. Each one is owned by exactly one module and changes only there (see the catalog in §5).
-2. **Database per deployable.** identity-service owns `identity_db` and member-service owns `member_db`, each with its own DB user, on one Postgres instance. No cross-database joins: member-service refers to users and hubs by ID (`userId`, `hubId`) and keeps a `hub_ref` copy of hubs.
+2. **Database per deployable.** identity-service owns `identity_db`, member-service owns `member_db` and notification-service owns `notification_db`, each with its own DB user, on one Postgres instance. No cross-database joins: member-service refers to users and hubs by ID (`userId`, `hubId`) and keeps a `hub_ref` copy of hubs.
 3. **Modules own their tables.** Inside member-service each module owns the tables and enums in its `schema.ts`. Other modules may read them in the same transaction; status changes go through the owning module's service. No projections, read models or events between modules.
 4. **Events carry facts, not PII.** identity-service events hold IDs and status values. Other services fetch details over authenticated internal calls.
 5. **Gateway is the only public surface.** Services accept internal callers only (`/internal/*` needs a Google ID token in deployed environments) and user requests that carry a valid JWT.
@@ -58,10 +58,12 @@ flowchart TB
     GW["gateway (public BFF)"]
     ID["identity-service<br/>auth · users · hubs"]
     MEM["member-service<br/>13 domain modules"]
+    NOTIF["notification-service<br/>inbox · push"]
   end
 
   IDDB[(identity_db)]
   MEMDB[(member_db)]
+  NOTIFDB[(notification_db)]
   GCS[(Cloud Storage<br/>private bucket)]
   EXPO[Expo Push Service]
 
@@ -69,15 +71,18 @@ flowchart TB
   DASH -->|server-side fetch + JWT| GW
   GW -->|/v1/auth · users · hubs · sessions| ID
   GW -->|member prefixes| MEM
+  GW -->|/v1/me/notifications · devices| NOTIF
+  MEM -.notification.requested.v1.-> NOTIF
+  NOTIF --> NOTIFDB
   MEM -->|/internal/hubs · staff · users| ID
   ID --> IDDB
   MEM --> MEMDB
   MEM -.signed URLs.-> GCS
   APP -.upload/download via signed URL.-> GCS
-  MEM -->|push| EXPO --> APP
+  NOTIF -->|push| EXPO --> APP
 ```
 
-identity-service writes its events to an outbox. With `EVENT_TRANSPORT=pubsub` or `http` they are delivered to `POST /internal/events` of the subscribers; locally the default is `log`. member-service is not a subscriber.
+identity-service and member-service write their events to an outbox. With `EVENT_TRANSPORT=pubsub` or `http` they are delivered to `POST /internal/events` of the subscribers. member-service publishes only `notification.requested.v1`, consumed by notification-service; locally it is delivered over `http` to `:8083`. identity events are not consumed yet.
 
 ## 4. Tech stack (ADR-lite)
 
@@ -90,7 +95,7 @@ identity-service writes its events to an outbox. With `EVENT_TRANSPORT=pubsub` o
 | Auth           | **In-house auth module** in identity-service: scrypt passwords, EdDSA access JWT + JWKS (`jose`), rotating refresh tokens with reuse detection, TOTP MFA for staff (`otpauth`) | Self-hosted, so data stays in Indonesia (UU PDP). Stateless JWT verification in each service. **ADR-001**: Better Auth was dropped because phone sign-up without OTP, custom claims and token-version revocation needed workarounds; revisit when OTP (P1) is added |
 | Events         | Transactional outbox (`@repo/events`) with `log`, `http` and `pubsub` transports; sweep at `/internal/jobs/outbox-sweep`                                                       | At-least-once delivery with idempotent consumers (`processed_events`). Only identity-service publishes today                                                                                                                                                        |
 | Files          | Cloud Storage private bucket, V4 signed URLs (`@repo/storage`); `fake-gcs-server` locally                                                                                      | Private bucket, time-limited URLs                                                                                                                                                                                                                                   |
-| Push           | Expo push API called by member-service `notifications` (`PUSH_TRANSPORT=expo`, or `log`)                                                                                       | Moves to notification-service (ADR-002)                                                                                                                                                                                                                             |
+| Push           | Expo push API called by notification-service (`PUSH_TRANSPORT=expo`, or `log`)                                                                                                 | member-service hands notices over through `notification.requested.v1`                                                                                                                                                                                               |
 | Logs           | pino JSON with redaction, `x-request-id` and `traceparent` propagated                                                                                                          | OpenTelemetry tracing is **planned**, not installed                                                                                                                                                                                                                 |
 | Testing        | Vitest; Testcontainers Postgres for service tests                                                                                                                              |                                                                                                                                                                                                                                                                     |
 | CI             | GitHub Actions `verify` (lint, types, migration drift, tests, build) and Docker image builds on push to `dev`/`main`                                                           | Deploy to Cloud Run is **planned**: it waits for the GCP staging project (P1-D11). See [infrastructure.md](./infrastructure.md)                                                                                                                                     |
@@ -100,7 +105,7 @@ identity-service writes its events to an outbox. With `EVENT_TRANSPORT=pubsub` o
 
 ### ADR-002: Two services; notification is the only planned split
 
-**Decision (6 Nov 2026).** The backend stays at gateway + identity-service + member-service. Screening, membership and dues, passport, program, community, reporting and follow-up tasks are member-service modules, now and in the plan, sharing `member_db`. The one planned new service is [notification-service](./services/notification-service.md). The v0.2 split into 10 domain services is dropped.
+**Decision (6 Nov 2026; notification extracted 7 Nov 2026).** The backend is gateway + identity-service + member-service + notification-service. Screening, membership and dues, passport, program, community, reporting and follow-up tasks are member-service modules, now and in the plan, sharing `member_db`. The one service split out of member-service is [notification-service](./services/notification-service.md), extracted on 7 Nov 2026 so notification work continues on its own. The v0.2 split into 10 domain services is dropped.
 
 **Why.** One team ships the MVP. The domain flows are one chain (verify → screen → pay → passport → program), and every gate reads the previous step's status. In one database each gate is a read inside the same transaction. With separate services the same gate needs events, projections, sync fallbacks and rebuild endpoints. That machinery costs more than it buys at pilot scale (2 hubs).
 
@@ -112,13 +117,14 @@ identity-service writes its events to an outbox. With `EVENT_TRANSPORT=pubsub` o
 
 ### Deployables
 
-| Deployable                                         | Owns                                                                                                                                                      | Database      |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| [gateway](./services/gateway.md)                   | No DB. JWT check, prefix routing, rate limits, `GET /v1/me` (identity user + member registration), OpenAPI docs                                           | —             |
-| [identity-service](./services/identity-service.md) | Users, sessions, roles, **hubs** (+ timezone), role assignment, MFA, invitations, password reset, JWKS. Modules: `auth`, `hubs`, `users`. Status: account | `identity_db` |
-| [member-service](./services/member-service.md)     | Everything about the member after sign-up, in the modules below                                                                                           | `member_db`   |
-| `apps/mobile`                                      | Expo app for members and staff, see [mobile-app.md](./mobile-app.md)                                                                                      | —             |
-| `apps/dashboard`                                   | Next.js staff dashboard, see [mobile-app.md §5](./mobile-app.md#5-staff-dashboard-appsdashboard)                                                          | —             |
+| Deployable                                                 | Owns                                                                                                                                                      | Database          |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| [gateway](./services/gateway.md)                           | No DB. JWT check, prefix routing, rate limits, `GET /v1/me` (identity user + member registration), OpenAPI docs                                           | —                 |
+| [identity-service](./services/identity-service.md)         | Users, sessions, roles, **hubs** (+ timezone), role assignment, MFA, invitations, password reset, JWKS. Modules: `auth`, `hubs`, `users`. Status: account | `identity_db`     |
+| [member-service](./services/member-service.md)             | Everything about the member after sign-up, in the modules below                                                                                           | `member_db`       |
+| [notification-service](./services/notification-service.md) | In-app inbox, push device tokens and Expo push. Consumes `notification.requested.v1`. Module: `notifications`                                             | `notification_db` |
+| `apps/mobile`                                              | Expo app for members and staff, see [mobile-app.md](./mobile-app.md)                                                                                      | —                 |
+| `apps/dashboard`                                           | Next.js staff dashboard, see [mobile-app.md §5](./mobile-app.md#5-staff-dashboard-appsdashboard)                                                          | —                 |
 
 ### member-service modules
 
@@ -136,19 +142,18 @@ identity-service writes its events to an outbox. With `EVENT_TRANSPORT=pubsub` o
 | `program`       | `program_member`, `versi_program`                            | **`status_program`**: `MENUNGGU_PROGRAM` … `BERJALAN`                                                    | [program](./modules/program.md)                    | 06 · M5         |
 | `coaching`      | — (books `SESI_COACHING` rows in `jadwal_member`)            | —                                                                                                        | [program](./modules/program.md)                    | 06              |
 | `community`     | `acara_komunitas`, `peserta_acara`, `gambar_acara_komunitas` | `status_jadwal` per session, `kehadiran` per participant                                                 | [community](./modules/community.md)                | M4              |
-| `notifications` | `notifikasi`, `perangkat_push`                               | —                                                                                                        | [notification](./services/notification-service.md) | cross           |
+| `notifications` | — (writes `outbox`)                                          | —                                                                                                        | [notification](./services/notification-service.md) | cross           |
 
 ### Planned, not built
 
 The module docs in [`modules/`](./modules/) hold the target design of each member-service module.
 
-| Item                                                           | Where it lands                                                                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [notification-service](./services/notification-service.md)     | **The only planned new service** (ADR-002). Takes over the `notifications` module with templates, preferences, reminders and receipts |
-| [`reporting` module](./modules/reporting.md)                   | member-service. Member 360°, action center, dashboards and exports as queries over `member_db`; no read models                        |
-| **`tasks` module** (tindak lanjut, X-R04 · B1)                 | member-service. Follow-up tasks with PIC, due date and reminders; the mobile `Tugas` tab is a placeholder                             |
-| Full clinical screening (H/K/M versions, referrals, exam form) | member-service [`screening` module](./modules/screening.md), next to `skrining_awal`                                                  |
-| Daily passport entries and M3 compliance                       | member-service [`passport` module](./modules/passport.md); today it holds the baseline only                                           |
+| Item                                                           | Where it lands                                                                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| [`reporting` module](./modules/reporting.md)                   | member-service. Member 360°, action center, dashboards and exports as queries over `member_db`; no read models |
+| **`tasks` module** (tindak lanjut, X-R04 · B1)                 | member-service. Follow-up tasks with PIC, due date and reminders; the mobile `Tugas` tab is a placeholder      |
+| Full clinical screening (H/K/M versions, referrals, exam form) | member-service [`screening` module](./modules/screening.md), next to `skrining_awal`                           |
+| Daily passport entries and M3 compliance                       | member-service [`passport` module](./modules/passport.md); today it holds the baseline only                    |
 
 Cross-cutting specs:
 
@@ -168,7 +173,7 @@ apps/
 services/
   identity-service/          modules: auth, hubs, users
   member-service/            modules: agreements, coaching, community, invoices, membership,
-                             notifications, packages, passport, program, registration,
+                             notifications (notify only), packages, passport, program, registration,
                              schedules, screening, verification
     src/app.ts                 createService(), auth, one <module>Controller per module
     src/modules/<module>/      one folder per OpenAPI tag:
@@ -179,7 +184,7 @@ services/
     src/shared/                views, params, guards used by several modules
     src/db/schema.ts           shared columns, hub_ref, service-kit/events tables
     drizzle/                   drizzle-kit SQL migrations
-  notification-service/      planned (ADR-002): push, inbox, templates, reminders
+  notification-service/      module: notifications (inbox, push devices, event consumer)
 packages/
   contracts/                 Zod DTOs, event schemas, enums (roles, statuses), error codes, labels
   service-kit/               createService(), auth/JWKS + role/hub guards, errors, logger, health, idempotency, audit, internal client

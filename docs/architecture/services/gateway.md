@@ -26,11 +26,12 @@ The gateway holds **no business rules**. Every service still enforces its own au
 
 `ROUTES` in `src/app.ts` is an explicit list; the first matching prefix wins and anything else returns `404`. `/internal/*` is never exposed.
 
-| Prefix                                                                                                                                                                                                                                                                          | Target           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `/v1/auth`, `/v1/users`, `/v1/hubs`, `/v1/sessions`                                                                                                                                                                                                                             | identity-service |
-| `/v1/me/registration`, `/v1/me/screening`, `/v1/me/agreements`, `/v1/me/invoices`, `/v1/me/passport-data`, `/v1/me/schedules`, `/v1/me/onboarding`, `/v1/me/baseline`, `/v1/me/program`, `/v1/me/community-events`, `/v1/me/coaching`, `/v1/me/notifications`, `/v1/me/devices` | member-service   |
-| `/v1/registrations`, `/v1/screenings`, `/v1/schedules`, `/v1/invoices`, `/v1/packages`, `/v1/coaches`, `/v1/doctors`, `/v1/memberships`, `/v1/passports`, `/v1/members`, `/v1/programs`, `/v1/community-events`                                                                 | member-service   |
+| Prefix                                                                                                                                                                                                                                | Target               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `/v1/auth`, `/v1/users`, `/v1/hubs`, `/v1/sessions`                                                                                                                                                                                   | identity-service     |
+| `/v1/me/registration`, `/v1/me/screening`, `/v1/me/agreements`, `/v1/me/invoices`, `/v1/me/passport-data`, `/v1/me/schedules`, `/v1/me/onboarding`, `/v1/me/baseline`, `/v1/me/program`, `/v1/me/community-events`, `/v1/me/coaching` | member-service       |
+| `/v1/registrations`, `/v1/screenings`, `/v1/schedules`, `/v1/invoices`, `/v1/packages`, `/v1/coaches`, `/v1/doctors`, `/v1/memberships`, `/v1/passports`, `/v1/members`, `/v1/programs`, `/v1/community-events`                       | member-service       |
+| `/v1/me/notifications`, `/v1/me/devices`                                                                                                                                                                                              | notification-service |
 
 A new member-service module needs its prefixes added here. `/v1/memberships` is still listed but member-service has no route under it, so it answers `404` from the service.
 

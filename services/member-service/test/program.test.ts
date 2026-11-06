@@ -1,9 +1,16 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import { decodeJwt } from "jose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MEAL_FOODS_MAX, MEAL_WATER_MAX_LITRES } from "@repo/contracts";
-import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
+import {
+  AppError,
+  atLocalTime,
+  localDate,
+  nextLocalDate,
+} from "@repo/service-kit";
 import { communityEvents } from "../src/modules/community/schema";
+import { invoices } from "../src/modules/invoices/schema";
+import { profiles } from "../src/modules/registration/schema";
 import { hubWeek } from "../src/modules/community/service";
 import { programWeek } from "../src/modules/coaching/service";
 import { setupMember } from "./helpers";
@@ -65,20 +72,9 @@ const hubStaff = async (
   return s;
 };
 
-const device = async (token: string) => {
-  const pushToken = `ExponentPushToken[${randomUUID()}]`;
-  const res = await t.call(
-    "PUT",
-    "/v1/me/devices",
-    { token: pushToken, platform: "ios" },
-    { token },
-  );
-  expect(res.status).toBe(204);
-  return pushToken;
-};
-
-const inbox = async (token: string) =>
-  (await t.call("GET", "/v1/me/notifications", undefined, { token })).body;
+const inbox = async (token: string) => ({
+  items: await t.notices(decodeJwt(token).sub ?? ""),
+});
 
 const myProgram = async (token: string) =>
   (await t.call("GET", "/v1/me/program", undefined, { token })).body;
@@ -149,7 +145,6 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
   it("opens the order once every agreement is accepted and tells the hub's doctors", async () => {
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     await hubStaff("DOKTER", "dr. Bali", t.hubB);
-    const pushToken = await device(doctor.token);
 
     const m = await t.consentedMember();
     const mine = await t.call("GET", "/v1/me/registration", undefined, {
@@ -162,15 +157,16 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
     });
 
     const notes = await inbox(doctor.token);
-    expect(notes.unreadCount).toBe(1);
-    expect(notes.items[0]).toMatchObject({
-      type: "ORDER_PROGRAM",
-      target: { kind: "PROGRAM", id: mine.body.program.programId },
-    });
-    expect(notes.items[0].body).not.toContain("Siti");
-    expect(t.pushes).toEqual([
-      expect.objectContaining({ to: pushToken, title: "Order program baru" }),
+    expect(notes.items).toEqual([
+      expect.objectContaining({
+        userIds: [doctor.userId],
+        hubId: t.hubA,
+        type: "ORDER_PROGRAM",
+        title: "Order program baru",
+        target: { kind: "PROGRAM", id: mine.body.program.programId },
+      }),
     ]);
+    expect(notes.items[0]?.body).not.toContain("Siti");
 
     const queue = await t.call("GET", "/v1/programs", undefined, {
       token: doctor.token,
@@ -191,14 +187,6 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         })
       ).body.items,
     ).toEqual([]);
-
-    const read = await t.call(
-      "POST",
-      "/v1/me/notifications/read",
-      {},
-      { token: doctor.token },
-    );
-    expect(read.body.unreadCount).toBe(0);
   });
 
   it("takes 3 to 5 exercises, then lets the member reject with a reason and approve the revision", async () => {
@@ -219,7 +207,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       status: "MENUNGGU_PERSETUJUAN",
       versions: [{ version: 1, author: { name: "dr. Rina" }, decision: null }],
     });
-    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_SIAP_DITINJAU");
+    expect((await inbox(m.token)).items[0]?.type).toBe("PROGRAM_SIAP_DITINJAU");
 
     const review = await myProgram(m.token);
     expect(review.versions[0].content.exercises).toHaveLength(3);
@@ -240,7 +228,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       status: "PERLU_REVISI",
       versions: [{ decision: { decision: "DITOLAK", reason } }],
     });
-    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DITOLAK");
+    expect((await inbox(doctor.token)).items[0]?.type).toBe("PROGRAM_DITOLAK");
     const queue = await t.call("GET", "/v1/programs", undefined, {
       token: doctor.token,
     });
@@ -261,7 +249,9 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         { version: 1 },
       ],
     });
-    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DISETUJUI");
+    expect((await inbox(doctor.token)).items[0]?.type).toBe(
+      "PROGRAM_DISETUJUI",
+    );
     expect((await decide(m.token, { decision: "DISETUJUI" })).body.code).toBe(
       "INVALID_STATUS_TRANSITION",
     );
@@ -356,6 +346,56 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
     ]);
   });
 
+  it("rolls the payment back when identity cannot name the Admin Hub to notify, so it can be retried", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await approvedMember(doctor);
+    t.coaches.push({
+      userId: m.admin.userId,
+      name: "Admin JKT",
+      email: "a@x",
+      hubId: t.hubA,
+      role: "ADMIN_CRM",
+    });
+    await t.call(
+      "PUT",
+      "/v1/me/program/coach",
+      { coachUserId: coach.userId },
+      { token: m.token },
+    );
+    const identity = t.deps.identity;
+    const client = identity.client;
+    identity.client = async <T>(url: string): Promise<T> => {
+      if (new URL(url).pathname === "/internal/staff")
+        throw new AppError("UPSTREAM_UNAVAILABLE");
+      return client<T>(url);
+    };
+
+    const down = await t.payInFull(m).finally(() => {
+      identity.client = client;
+    });
+
+    expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
+    expect((await inbox(m.admin.token)).items).toEqual([]);
+    const [invoice] = await t.db
+      .select({ id: invoices.id, status: invoices.status })
+      .from(invoices)
+      .innerJoin(profiles, eq(profiles.id, invoices.profileId))
+      .where(eq(profiles.id, m.profileId));
+    expect(invoice?.status).toBe("MENUNGGU_VERIFIKASI");
+
+    const retried = await t.call(
+      "POST",
+      `/v1/invoices/${invoice?.id}/verify`,
+      undefined,
+      { token: m.admin.token },
+    );
+    expect(retried.status).toBe(200);
+    expect(
+      (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
+    ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
+  });
+
   it("needs an active membership and a start date from today to schedule the implementation", async () => {
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
@@ -396,8 +436,8 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         .toISOString()
         .slice(0, 10),
     });
-    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_BERJALAN");
-    expect((await inbox(coach.token)).items[0].type).toBe("PROGRAM_BERJALAN");
+    expect((await inbox(m.token)).items[0]?.type).toBe("PROGRAM_BERJALAN");
+    expect((await inbox(coach.token)).items[0]?.type).toBe("PROGRAM_BERJALAN");
     const coachView = await t.call(
       "GET",
       `/v1/programs/${m.programId}`,
@@ -791,9 +831,11 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     const eventId = session.body.items[0].eventId as string;
     const m = await runningMember(doctor, coach);
     expect(
-      (await t.call("GET", `/v1/community-events/${eventId}`, undefined, {
-        token: admin.token,
-      })).body.participantCount,
+      (
+        await t.call("GET", `/v1/community-events/${eventId}`, undefined, {
+          token: admin.token,
+        })
+      ).body.participantCount,
     ).toBe(1);
     expect(await changeNotices(m.token)).toHaveLength(0);
 
@@ -825,6 +867,24 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     expect(cleared.body.notes).toBeNull();
     expect(cleared.body.imageUrl).toBeNull();
     expect(await changeNotices(m.token)).toHaveLength(2);
+  });
+
+  it("sends one change notice addressed to every enrolled member", async () => {
+    const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const session = await createSession(admin.token, inDays(2, "09:00"));
+    const eventId = session.body.items[0].eventId as string;
+    const a = await runningMember(doctor, coach);
+    const b = await runningMember(doctor, coach);
+
+    await edit(admin.token, eventId, { educationTopic: "Tidur berkualitas" });
+
+    const [notice] = await changeNotices(a.token);
+    expect(notice?.userIds.toSorted()).toEqual(
+      [a.userId, b.userId].toSorted(),
+    );
+    expect(await changeNotices(b.token)).toEqual([notice]);
   });
 
   it("keeps the new time inside the same Hub week and refuses a session that started or was cancelled", async () => {

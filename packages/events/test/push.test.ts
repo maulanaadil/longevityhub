@@ -28,12 +28,13 @@ describe("Pub/Sub push format", () => {
     expect(decodePushBody(push)).toEqual(envelope);
   });
 
-  it("rejects malformed push bodies", () => {
-    expect(() => decodePushBody({})).toThrow();
-    expect(() =>
-      decodePushBody({
-        message: { data: Buffer.from("{}").toString("base64") },
-      }),
-    ).toThrow();
+  it("returns null for bodies that can never decode", () => {
+    const encoded = (text: string) => ({
+      message: { data: Buffer.from(text).toString("base64") },
+    });
+    expect(decodePushBody({})).toBeNull();
+    expect(decodePushBody(null)).toBeNull();
+    expect(decodePushBody(encoded("{}"))).toBeNull();
+    expect(decodePushBody(encoded("not json"))).toBeNull();
   });
 });

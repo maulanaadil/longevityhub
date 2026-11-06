@@ -3,6 +3,8 @@
 # dev is staging and the base of every workspace; main is production (see AGENTS.md).
 # Services, gateway, dashboard and Metro run as local bun processes (hot reload, no image builds).
 # Docker only provides the infrastructure: Postgres :54321 and fake-gcs :4443.
+# Postgres volumes created before notification-service need its database once:
+#   docker compose exec -T postgres psql -U postgres < docker/postgres/notification-db.sql
 
 [git]
 branch_prefix_type = "none"
@@ -17,12 +19,12 @@ set -e
 git fetch origin dev
 git merge --ff-only origin/dev || echo "Branch has its own commits; not fast-forwarded to origin/dev"
 bun install
-for d in services/identity-service services/member-service apps/gateway; do
+for d in services/identity-service services/member-service services/notification-service apps/gateway; do
   [ -f "$d/.env" ] || cp "$d/.env.example" "$d/.env"
 done
 [ -f apps/dashboard/.env.local ] || cp apps/dashboard/.env.example apps/dashboard/.env.local
 """
-# Fixed ports (gateway 8080, identity 8081, member 8082, dashboard 3000, Metro 8090) and one shared database.
+# Fixed ports (gateway 8080, identity 8081, member 8082, notification 8083, dashboard 3000, Metro 8090) and one shared database.
 run_mode = "nonconcurrent"
 
 [scripts.run.dev]

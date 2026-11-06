@@ -9,7 +9,6 @@ import {
 } from "@repo/service-kit";
 import { memoryDriver } from "@repo/storage";
 import { SERVICE } from "../shared/data";
-import { logPush } from "../modules/notifications/push";
 import { createPackage } from "../modules/packages/service";
 import { DRAFT_PACKAGES } from "./seed-data";
 import { packages } from "../modules/packages/schema";
@@ -35,7 +34,6 @@ const deps = {
   },
   storage: memoryDriver().driver,
   identity: null,
-  push: logPush(createLogger({ service: SERVICE, level: "warn" })),
 };
 
 const existing = new Set(

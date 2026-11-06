@@ -1,6 +1,6 @@
 # Infrastructure, Environments & Delivery
 
-> **As built (6 Nov 2026):** there is no GCP environment yet. The code runs locally (§4), and CI verifies every pull request and builds the service images on push to `dev` and `main` (§3). §1–§2 and §5–§6 are the **planned** target for when the GCP staging project exists (P1-D11). They plan for 4 Cloud Run services: today's gateway, identity-service and member-service, plus notification-service, the only planned new service ([ADR-002](./README.md#adr-002-two-services-notification-is-the-only-planned-split)).
+> **As built (6 Nov 2026):** there is no GCP environment yet. The code runs locally (§4), and CI verifies every pull request and builds the service images on push to `dev` and `main` (§3). §1–§2 and §5–§6 are the **planned** target for when the GCP staging project exists (P1-D11). They plan for 4 Cloud Run services: gateway, identity-service, member-service and notification-service ([ADR-002](./README.md#adr-002-two-services-notification-is-the-only-planned-split)).
 
 This follows the PO report's minimal infrastructure: **Cloud Run + Cloud SQL Postgres + Cloud Storage + Secret Manager + GitHub Actions**, with no GKE, Redis, Cloud Build or Cloud Deploy. The service split adds **Pub/Sub** (identity events and notification requests) and **Cloud Scheduler** (jobs).
 
@@ -23,7 +23,7 @@ Cloud Run services (ingress: all, auth: IAM except gateway)
   gateway              public (allUsers invoker), 1 vCPU / 512 MiB
   identity-service     1 vCPU / 512 MiB
   member-service       1 vCPU / 1 GiB    (all domain modules, compliance recompute, exports)
-  notification-service 1 vCPU / 512 MiB  (planned)
+  notification-service 1 vCPU / 512 MiB
 Cloud Run jobs
   <service>-migrate    runs drizzle-kit migrate before each deploy
 Cloud SQL (Postgres 16)
@@ -33,10 +33,11 @@ Pub/Sub
   topics: identity-events, member-events (+ <topic>-dlq)
   push subscription: notification--member, filtered to notification.requested.v1
 Cloud Scheduler (OIDC → /internal/jobs/*)
-  member-service: outbox-sweep (every 1 min), entry-reminders, compliance-recompute,
-    materialize-tasks, week-rollover, weekly-summary, complete-events, membership-expiry
-  identity-service: outbox-sweep (every 1 min)
-  notification-service: scheduled, receipts
+  member-service: outbox-sweep (every 1 min), events-prune (daily), entry-reminders,
+    compliance-recompute, materialize-tasks, week-rollover, weekly-summary, complete-events,
+    membership-expiry
+  identity-service: outbox-sweep (every 1 min), events-prune (daily)
+  notification-service: events-prune (daily); scheduled, receipts (planned jobs)
 Cloud Storage: 1 private bucket, prefixes per module, lifecycle on reporting/exports (24 h)
 Secret Manager: DB passwords, NIK encryption key, HMAC key, JWT signing key (`JWT_PRIVATE_JWK`), MFA encryption key, Expo access token
 Artifact Registry: 1 Docker repo, cleanup policy keeps last 10 images per service
@@ -55,11 +56,11 @@ Four services share one instance. Cloud Run connects through the built-in Cloud 
 
 ### Built
 
-| Workflow        | Trigger                   | Does                                                                                                                                                                   |
-| --------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml` verify | PRs, push to `dev`/`main` | `bun install --frozen-lockfile` → `turbo run lint check-types` → drizzle migration drift check → `turbo run test` → `turbo run build`                                  |
-| `ci.yml` images | push to `dev` and `main`  | `docker build` of `gateway`, `identity-service` and `member-service` from the root `Dockerfile` (`SERVICE` and `SERVICE_DIR` build args). Images are built, not pushed |
-| `pr-policy.yml` | pull requests             | Conventional Commits title; only `dev` may merge into `main`                                                                                                           |
+| Workflow        | Trigger                   | Does                                                                                                                                                                                           |
+| --------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` verify | PRs, push to `dev`/`main` | `bun install --frozen-lockfile` → `turbo run lint check-types` → drizzle migration drift check → `turbo run test` → `turbo run build`                                                          |
+| `ci.yml` images | push to `dev` and `main`  | `docker build` of `gateway`, `identity-service`, `member-service` and `notification-service` from the root `Dockerfile` (`SERVICE` and `SERVICE_DIR` build args). Images are built, not pushed |
+| `pr-policy.yml` | pull requests             | Conventional Commits title; only `dev` may merge into `main`                                                                                                                                   |
 
 Branch protection is not configured on `main` or `dev`, so these checks are advisory until it is.
 
@@ -85,28 +86,31 @@ flowchart LR
 
 Docker only provides infrastructure; the apps run as local Bun processes with hot reload (AGENTS.md: do not build or run service containers for local work).
 
-| Container (`docker-compose.yml`)                          | Port    | Purpose                                                                                                 |
-| --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `postgres:16-alpine`                                      | `54321` | `docker/postgres/init.sql` creates `identity_db` and `member_db`, each with its own user, and `pg_trgm` |
-| `fsouza/fake-gcs-server`                                  | `4443`  | Cloud Storage stand-in for signed uploads and downloads                                                 |
-| `google-cloud-cli:emulators` (profile `pubsub`, optional) | `8085`  | Pub/Sub emulator for `EVENT_TRANSPORT=pubsub`; topics via `bun run --cwd packages/events dev:pubsub`    |
+| Container (`docker-compose.yml`)                          | Port    | Purpose                                                                                                                    |
+| --------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `postgres:16-alpine`                                      | `54321` | `docker/postgres/init.sql` creates `identity_db`, `member_db` and `notification_db`, each with its own user, and `pg_trgm` |
+| `fsouza/fake-gcs-server`                                  | `4443`  | Cloud Storage stand-in for signed uploads and downloads                                                                    |
+| `google-cloud-cli:emulators` (profile `pubsub`, optional) | `8085`  | Pub/Sub emulator for `EVENT_TRANSPORT=pubsub`; topics via `bun run --cwd packages/events dev:pubsub`                       |
 
 ```sh
 bun run infra:up                # docker compose up -d
+# once, if your Postgres volume predates notification-service:
+docker compose exec -T postgres psql -U postgres < docker/postgres/notification-db.sql
 bun run db:migrate && bun run seed
 bun run dev                     # turbo run dev
 bun run --cwd apps/mobile start # Metro
 ```
 
-| Process          | Port   |
-| ---------------- | ------ |
-| gateway          | `8080` |
-| identity-service | `8081` |
-| member-service   | `8082` |
-| dashboard        | `3000` |
-| Metro (Expo)     | `8090` |
+| Process              | Port   |
+| -------------------- | ------ |
+| gateway              | `8080` |
+| identity-service     | `8081` |
+| member-service       | `8082` |
+| notification-service | `8083` |
+| dashboard            | `3000` |
+| Metro (Expo)         | `8090` |
 
-Conductor workspaces run the same commands through `.conductor/settings.toml`. Services use `tsx watch` with `.env` copied from `.env.example`. Internal auth runs in `dev` mode (an `x-internal-caller` header instead of a Google ID token), which `service-kit` refuses when `NODE_ENV=production`. Events default to `EVENT_TRANSPORT=log`. The Expo app points to `http://<lan-ip>:8080`.
+Conductor workspaces run the same commands through `.conductor/settings.toml`. Services use `tsx watch` with `.env` copied from `.env.example`. Internal auth runs in `dev` mode (an `x-internal-caller` header instead of a Google ID token), which `service-kit` refuses when `NODE_ENV=production`. identity-service events default to `EVENT_TRANSPORT=log`; member-service defaults to `http`, delivering `notification.requested.v1` to `http://localhost:8083/internal/events`. The Expo app points to `http://<lan-ip>:8080`.
 
 `bun run seed` creates the pilot hubs (`JKT01`, `DPS01`), one staff user per hub role with TOTP enabled (secrets printed to the console), and the packages. The `longevityhub-demo` and `verify-longevityhub` skills in `.agents/skills` drive a running stack.
 

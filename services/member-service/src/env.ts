@@ -28,10 +28,12 @@ export const MemberEnv = BaseEnv.extend({
   BASELINE_SLA_BUSINESS_DAYS: z.coerce.number().int().default(3),
   BUSINESS_CLOSING_HOUR: z.coerce.number().int().min(0).max(23).default(17),
   BUSINESS_OPENING_HOUR: z.coerce.number().int().min(0).max(23).default(8),
-  /** `expo` sends through the Expo push service; `log` only logs (tests, offline work). */
-  PUSH_TRANSPORT: z.enum(["expo", "log"]).default("expo"),
-  /** Optional Expo access token when "enhanced push security" is on for the EAS project. */
-  EXPO_ACCESS_TOKEN: z.string().optional(),
+  /** Outbox delivery; defaults reach a local notification-service so an old `.env` keeps working. */
+  EVENT_TRANSPORT: z.enum(["pubsub", "http", "log"]).default("http"),
+  GCP_PROJECT_ID: z.string().optional(),
+  EVENT_HTTP_SUBSCRIBERS: z
+    .string()
+    .default("http://localhost:8083/internal/events"),
   /** National holidays `YYYY-MM-DD`, comma-separated (P1-D09). */
   HOLIDAYS: z.string().optional(),
 });
@@ -39,4 +41,10 @@ export type MemberEnv = z.infer<typeof MemberEnv>;
 
 export const loadMemberEnv = (
   source: Record<string, string | undefined> = process.env,
-) => loadEnv(MemberEnv, source);
+) => {
+  const env = loadEnv(MemberEnv, source);
+  // The http and log defaults are for local work; in production they would silently stall notifications.
+  if (env.NODE_ENV === "production" && env.EVENT_TRANSPORT !== "pubsub")
+    throw new Error("EVENT_TRANSPORT must be pubsub in production");
+  return env;
+};

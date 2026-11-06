@@ -1,5 +1,5 @@
 import type { RedFlag } from "@repo/contracts";
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import {
   index,
   pgEnum,
@@ -8,7 +8,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
+import { timestamps } from "../../db/schema";
 import { profiles } from "../registration/schema";
 
 export const screeningStatusEnum = pgEnum("status_skrining", [

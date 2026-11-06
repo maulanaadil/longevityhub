@@ -70,7 +70,7 @@ stateDiagram-v2
 ## Events
 
 **Publishes:** `user.registered.v1` (member sign-up), `user.invited.v1` / `user.activated.v1` (staff), `user.deactivated.v1`, `hub.created.v1`, `hub.updated.v1`, `role.assigned.v1`, `role.revoked.v1`, `audit.recorded.v1`
-**Consumes:** nothing. `POST /internal/events` is mounted with no handlers. None planned: member-service refers to users by ID, so identity needs no member events.
+**Consumes:** nothing, so `POST /internal/events` is not mounted. None planned: member-service refers to users by ID, so identity needs no member events.
 
 ## Business rules
 

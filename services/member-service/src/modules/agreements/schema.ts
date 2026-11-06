@@ -1,4 +1,4 @@
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import {
   boolean,
   index,
@@ -7,7 +7,6 @@ import {
   text,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id } from "../../db/schema";
 import { profiles } from "../registration/schema";
 
 export const agreementTypeEnum = pgEnum("jenis_persetujuan", [

@@ -6,11 +6,11 @@ import {
   runMigrations,
   startServer,
 } from "@repo/service-kit";
+import { transportFromEnv } from "@repo/events";
 import { gcsDriver } from "@repo/storage";
 import { fileURLToPath } from "node:url";
 import { buildApp, createVerifier } from "./app";
 import { SERVICE } from "./shared/data";
-import { expoPush, logPush } from "./modules/notifications/push";
 import { syncHubs } from "./shared/hubs";
 import { loadMemberEnv } from "./env";
 
@@ -58,10 +58,12 @@ const deps = {
     }),
     baseUrl: env.IDENTITY_URL,
   },
-  push:
-    env.PUSH_TRANSPORT === "expo"
-      ? expoPush({ accessToken: env.EXPO_ACCESS_TOKEN, logger })
-      : logPush(logger),
+  transport: transportFromEnv(env, logger),
+  internalAuth: {
+    mode: env.INTERNAL_AUTH_MODE,
+    audience: env.INTERNAL_AUDIENCE,
+    allowedCallers: env.INTERNAL_ALLOWED_CALLERS.split(",").filter(Boolean),
+  },
   verifier: createVerifier({
     issuer: env.JWT_ISSUER,
     audience: env.JWT_AUDIENCE,
@@ -70,7 +72,11 @@ const deps = {
   docs: env.ENABLE_DOCS ?? env.NODE_ENV !== "production",
 };
 
-const app = buildApp(deps);
+const { app, publisher } = buildApp(deps);
+publisher.start();
+void publisher
+  .publishPending()
+  .catch((err) => logger.error({ err }, "initial outbox publish failed"));
 syncHubs(deps)
   .then((n) => logger.info({ hubs: n }, "hubs synced from identity-service"))
   .catch((err) =>

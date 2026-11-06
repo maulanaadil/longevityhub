@@ -29,10 +29,14 @@ export const tstz = (name: string) =>
  * Standard columns for domain tables (docs/architecture/glossary.md):
  * code names in English, column names in Bahasa Indonesia.
  */
-export const baseColumns = () => ({
-  id: uuid("id")
+/** UUIDv7 primary key, so rows sort by creation time. */
+export const id = () =>
+  uuid("id")
     .primaryKey()
-    .$defaultFn(() => uuidv7()),
+    .$defaultFn(() => uuidv7());
+
+export const baseColumns = () => ({
+  id: id(),
   createdAt: tstz("dibuat_pada").notNull().defaultNow(),
   updatedAt: tstz("diperbarui_pada")
     .notNull()

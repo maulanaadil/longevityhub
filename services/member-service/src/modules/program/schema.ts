@@ -3,7 +3,7 @@ import type {
   ProgramMealPattern,
   ProgramNutrition,
 } from "@repo/contracts";
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import {
   date,
   index,
@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
+import { timestamps } from "../../db/schema";
 import { profiles } from "../registration/schema";
 
 export const programStatusEnum = pgEnum("status_program", [

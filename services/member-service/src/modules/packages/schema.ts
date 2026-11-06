@@ -1,3 +1,4 @@
+import { id } from "@repo/service-kit";
 import {
   boolean,
   integer,
@@ -7,7 +8,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
+import { timestamps } from "../../db/schema";
 
 export const billingPeriodEnum = pgEnum("periode_tagihan", [
   "BULANAN",

@@ -1,9 +1,12 @@
 import { getPrincipal, type ServiceApp } from "@repo/service-kit";
-import type { MemberDeps } from "../../shared/data";
+import type { NotificationDeps } from "../../shared/http";
 import * as routes from "./routes";
 import * as inbox from "./service";
 
-export const notificationsController = (app: ServiceApp, deps: MemberDeps) => {
+export const notificationsController = (
+  app: ServiceApp,
+  deps: NotificationDeps,
+) => {
   app.openapi(routes.listMine, async (c) =>
     c.json(await inbox.listMine(deps, getPrincipal(c).userId), 200),
   );

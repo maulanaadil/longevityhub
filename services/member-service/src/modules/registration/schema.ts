@@ -1,4 +1,4 @@
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import { sql } from "drizzle-orm";
 import {
   date,
@@ -10,7 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
+import { timestamps } from "../../db/schema";
 
 export const registrationStatusEnum = pgEnum("status_registrasi", [
   "MENUNGGU_VERIFIKASI",
