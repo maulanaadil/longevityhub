@@ -1,4 +1,4 @@
-import { tstz, uuidv7 } from "@repo/service-kit";
+import { tstz } from "@repo/service-kit";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 
 export { auditLog, outbox } from "@repo/service-kit";
@@ -12,11 +12,6 @@ export const hubRefs = pgTable("hub_ref", {
   status: text("status").notNull(),
   updatedAt: tstz("diperbarui_pada").notNull().defaultNow(),
 });
-
-export const id = () =>
-  uuid("id")
-    .primaryKey()
-    .$defaultFn(() => uuidv7());
 
 export const timestamps = () => ({
   createdAt: tstz("dibuat_pada").notNull().defaultNow(),

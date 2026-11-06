@@ -1,6 +1,5 @@
 import type { NotificationTarget } from "@repo/contracts";
-import { tstz } from "@repo/service-kit";
-import { id } from "../../db/schema";
+import { tstz, id } from "@repo/service-kit";
 import {
   index,
   jsonb,

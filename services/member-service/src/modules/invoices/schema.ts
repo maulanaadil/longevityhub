@@ -1,5 +1,5 @@
 import type { PaymentInstructions } from "@repo/contracts";
-import { tstz } from "@repo/service-kit";
+import { tstz, id } from "@repo/service-kit";
 import { sql } from "drizzle-orm";
 import {
   index,
@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { id, timestamps } from "../../db/schema";
+import { timestamps } from "../../db/schema";
 import { billingPeriodEnum, packages } from "../packages/schema";
 import { profiles } from "../registration/schema";
 
