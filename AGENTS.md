@@ -122,3 +122,8 @@ Use `longevityhub-demo` when preparing or running the local product demo, and
 `figma-designer` before any Figma MCP write and `landing-page-design` for
 marketing pages; the app and dashboard keep their own component systems. Keep
 durable decisions in repository Markdown and tracked work in GitHub Issues.
+
+For motion and UI polish use Emil Kowalski's skills (`emil-design-eng`,
+`animate`, `animate-expo`, `review-animations`, `break-ui`), installed
+from `emilkowalski/skills` and pinned in `skills-lock.json`;
+`design-review` still decides design-system compliance.
