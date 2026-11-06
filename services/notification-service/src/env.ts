@@ -11,11 +11,21 @@ export const NotificationEnv = BaseEnv.extend({
   IDENTITY_URL: z.string().url().default("http://localhost:8081"),
   /** `expo` sends through the Expo push service; `log` only logs (tests, offline work). */
   PUSH_TRANSPORT: z.enum(["expo", "log"]).default("expo"),
-  /** Optional Expo access token when "enhanced push security" is on for the EAS project. */
+  /** Required in production with "enhanced push security" on, so a leaked device token cannot send pushes. */
   EXPO_ACCESS_TOKEN: z.string().optional(),
 });
 export type NotificationEnv = z.infer<typeof NotificationEnv>;
 
 export const loadNotificationEnv = (
   source: Record<string, string | undefined> = process.env,
-) => loadEnv(NotificationEnv, source);
+) => {
+  const env = loadEnv(NotificationEnv, source);
+  if (
+    env.NODE_ENV === "production" &&
+    (env.PUSH_TRANSPORT !== "expo" || !env.EXPO_ACCESS_TOKEN)
+  )
+    throw new Error(
+      "PUSH_TRANSPORT=expo and EXPO_ACCESS_TOKEN are required in production",
+    );
+  return env;
+};

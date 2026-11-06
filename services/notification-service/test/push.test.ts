@@ -38,7 +38,9 @@ describe("expoPush", () => {
 
   it("ignores a response that does not match the request", async () => {
     const push = sender(async () =>
-      reply({ data: [{ status: "error", details: { error: "DeviceNotRegistered" } }] }),
+      reply({
+        data: [{ status: "error", details: { error: "DeviceNotRegistered" } }],
+      }),
     );
 
     expect(await push.send([message(1), message(2)])).toEqual({

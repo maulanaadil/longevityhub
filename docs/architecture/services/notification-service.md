@@ -48,7 +48,7 @@ The copy is lock-screen safe: no names, health status or amounts (cross-cutting 
 
 On delivery the consumer records the event in `processed_events` and inserts the inbox rows in one transaction, then sends push **after commit**. A redelivered event is a no-op. A push failure is logged and the event is still acknowledged: the inbox row is the source of truth. Expo calls time out after 5 s, each chunk of 100 messages fails on its own, and a response that does not match the request is ignored.
 
-An event from any `source` other than member-service, or with an invalid payload, is acknowledged as `rejected` and logged without storing anything (cross-cutting §2.2).
+An event from any `source` other than member-service, or with an invalid payload, answers `422` (`rejected`) and is logged without storing anything; Pub/Sub moves it to the dead-letter topic (cross-cutting §2.2).
 
 ## API
 
@@ -69,18 +69,19 @@ The gateway routes `/v1/me/notifications` and `/v1/me/devices` here; the app cal
 - A device token belongs to whoever signed in last on that phone. The app re-registers its token on every launch and forgets it on sign-out.
 - **Accepted risk:** Expo cannot prove the caller holds the phone, so anyone who learns a token can move it to their own account and stop that phone's pushes (the inbox is unaffected). A move between accounts is logged (`push token moved to another account`). Closing this needs device attestation (App Attest / Play Integrity).
 - A token Expo reports as `DeviceNotRegistered` is deleted.
+- At most 10 devices per user; registering an 11th forgets the least recently registered.
 
 ## Configuration
 
-| Variable                   | Default                 | Notes                                                      |
-| -------------------------- | ----------------------- | ---------------------------------------------------------- |
-| `PORT`                     | `8083`                  |                                                            |
-| `DATABASE_URL`             | —                       | `notification_db`                                          |
-| `IDENTITY_URL`             | `http://localhost:8081` | JWKS for user tokens                                       |
-| `PUSH_TRANSPORT`           | `expo`                  | `log` only logs                                            |
-| `EXPO_ACCESS_TOKEN`        | —                       | when enhanced push security is on                          |
-| `INTERNAL_ALLOWED_CALLERS` | —                       | `google` mode: member-service and Pub/Sub service accounts |
-| `INTERNAL_AUDIENCE`        | —                       | `google` mode: required, this service's URL                |
+| Variable                   | Default                 | Notes                                                                                        |
+| -------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
+| `PORT`                     | `8083`                  |                                                                                              |
+| `DATABASE_URL`             | —                       | `notification_db`                                                                            |
+| `IDENTITY_URL`             | `http://localhost:8081` | JWKS for user tokens                                                                         |
+| `PUSH_TRANSPORT`           | `expo`                  | `log` only logs; production requires `expo`                                                  |
+| `EXPO_ACCESS_TOKEN`        | —                       | required in production, with enhanced push security on                                       |
+| `INTERNAL_ALLOWED_CALLERS` | —                       | `google` mode: member-service, Pub/Sub and Cloud Scheduler (`sa-scheduler`) service accounts |
+| `INTERNAL_AUDIENCE`        | —                       | `google` mode: required, this service's URL                                                  |
 
 ## Planned
 

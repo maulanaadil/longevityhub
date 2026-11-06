@@ -137,9 +137,12 @@ export const markRead = async (
   return listMine(deps, userId);
 };
 
+const MAX_DEVICES_PER_USER = 10;
+
 /**
  * A device token belongs to whoever signed in last on that phone. Expo cannot prove the caller holds
- * the phone, so a move between accounts is logged for detection.
+ * the phone, so a move between accounts is logged for detection. Past 10 devices the oldest are
+ * forgotten, which bounds the Expo calls per notification.
  */
 export const registerDevice = async (
   deps: NotificationDeps,
@@ -159,6 +162,13 @@ export const registerDevice = async (
         target: pushDevices.token,
         set: { userId, platform: input.platform, updatedAt: new Date() },
       });
+    const stale = tx
+      .select({ id: pushDevices.id })
+      .from(pushDevices)
+      .where(eq(pushDevices.userId, userId))
+      .orderBy(desc(pushDevices.updatedAt))
+      .offset(MAX_DEVICES_PER_USER);
+    await tx.delete(pushDevices).where(inArray(pushDevices.id, stale));
     return existing?.userId;
   });
   if (previous && previous !== userId)

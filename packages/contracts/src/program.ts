@@ -479,6 +479,7 @@ export type MarkNotificationsReadRequest = z.infer<
 export const RegisterDeviceRequest = z.object({
   token: z
     .string()
+    .max(200)
     .regex(/^Expo(nent)?PushToken\[.+\]$/, "Token push Expo tidak valid"),
   platform: z.enum(["ios", "android"]),
 });
