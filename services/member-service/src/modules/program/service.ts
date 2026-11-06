@@ -47,8 +47,13 @@ import {
   hubStaffIds,
   notify,
   NOTIFICATION_COPY,
+  requireStaff,
 } from "../notifications/service";
-import { activeMembership, memberProfile } from "../schedules/service";
+import {
+  activeMembership,
+  hubPlace,
+  memberProfile,
+} from "../schedules/service";
 
 const HUB_ADMIN_ROLES = ["ADMIN_CRM", "HUB_LEAD"] as const;
 const DOCTOR_QUEUE: ProgramStatus[] = ["MENUNGGU_PROGRAM", "PERLU_REVISI"];
@@ -76,14 +81,21 @@ export const openProgramOrder = async (
   return row ?? null;
 };
 
-/** Looks staff up in identity inside the caller's transaction: if identity is down, the action fails and can be retried. */
+export const hubDoctorIds = (deps: MemberDeps, hubId: string) =>
+  hubStaffIds(deps, hubId, ["DOKTER"]);
+
+export const hubAdminIds = (deps: MemberDeps, hubId: string) =>
+  hubStaffIds(deps, hubId, HUB_ADMIN_ROLES);
+
+/** `doctorIds` comes from `hubDoctorIds` before the transaction; null fails the action so it can be retried. */
 export const notifyProgramOrdered = async (
-  deps: MemberDeps,
   tx: Tx,
+  ctx: ActionContext,
   program: ProgramRow,
+  doctorIds: string[] | null,
 ) =>
-  notify(tx, {
-    userIds: await hubStaffIds(deps, program.hubId, ["DOKTER"]),
+  notify(tx, ctx, {
+    userIds: requireStaff(doctorIds),
     hubId: program.hubId,
     type: "ORDER_PROGRAM",
     copy: NOTIFICATION_COPY.ORDER_PROGRAM(),
@@ -92,12 +104,13 @@ export const notifyProgramOrdered = async (
 
 /** Admin Hub can schedule the implementation once the coach is chosen and the membership is active. */
 const notifyReadyForImplementation = async (
-  deps: MemberDeps,
   tx: Tx,
+  ctx: ActionContext,
   program: ProgramRow,
+  adminIds: string[] | null,
 ) =>
-  notify(tx, {
-    userIds: await hubStaffIds(deps, program.hubId, [...HUB_ADMIN_ROLES]),
+  notify(tx, ctx, {
+    userIds: requireStaff(adminIds),
     hubId: program.hubId,
     type: "PERLU_JADWAL_PELAKSANAAN",
     copy: NOTIFICATION_COPY.PERLU_JADWAL_PELAKSANAAN(),
@@ -320,7 +333,7 @@ export const submitVersion = async (
       after: { status: "MENUNGGU_PERSETUJUAN", version },
     });
     const profile = await getProfile(tx, p.profileId);
-    await notify(tx, {
+    await notify(tx, ctx, {
       userIds: [profile.userId],
       hubId: p.hubId,
       type: "PROGRAM_SIAP_DITINJAU",
@@ -374,7 +387,7 @@ export const decideProgram = async (
       after: { status, version: latest.version },
       reason: rejected ? input.reason : undefined,
     });
-    await notify(tx, {
+    await notify(tx, ctx, {
       userIds: [latest.createdBy],
       hubId: p.hubId,
       type: rejected ? "PROGRAM_DITOLAK" : "PROGRAM_DISETUJUI",
@@ -405,6 +418,7 @@ export const chooseCoach = async (
     (c) => c.userId === coachUserId,
   );
   if (!coach) throw new AppError("COACH_NOT_FOUND");
+  const adminIds = await hubAdminIds(deps, member.hubId);
   await withTransaction(deps.db, async (tx) => {
     const p = await lockMemberProgram(tx, member.id);
     assertStatus(p, ["PILIH_COACH", "MENUNGGU_JADWAL"]);
@@ -438,23 +452,28 @@ export const chooseCoach = async (
       after: { status: "MENUNGGU_JADWAL", coachUserId: coach.userId },
     });
     if (p.status === "PILIH_COACH" && membership && updated)
-      await notifyReadyForImplementation(deps, tx, updated);
+      await notifyReadyForImplementation(tx, ctx, updated, adminIds);
   });
   return profileView(deps.db, await getProfile(deps.db, member.id));
 };
 
-/** Called in the invoice-paid transaction: a member who already chose a coach is now ready to be scheduled. */
+/**
+ * Called in the invoice-paid transaction: a member who already chose a coach is now ready to be
+ * scheduled. The program lock serialises this with `chooseCoach`, so exactly one of them notifies.
+ */
 export const afterMembershipActivated = async (
-  deps: MemberDeps,
   tx: Tx,
+  ctx: ActionContext,
   profileId: string,
+  adminIds: string[] | null,
 ) => {
   const [p] = await tx
     .select()
     .from(programs)
-    .where(eq(programs.profileId, profileId));
+    .where(eq(programs.profileId, profileId))
+    .for("update");
   if (p?.status === "MENUNGGU_JADWAL")
-    await notifyReadyForImplementation(deps, tx, p);
+    await notifyReadyForImplementation(tx, ctx, p, adminIds);
 };
 
 /** Admin Hub sets the 12-week period; the member joins every weekly sesi komunitas at the Hub inside it. */
@@ -534,7 +553,7 @@ export const scheduleImplementation = async (
     });
     const profile = await getProfile(tx, p.profileId);
     const args = { startDate: input.startDate, timezone };
-    await notify(tx, {
+    await notify(tx, ctx, {
       userIds: [profile.userId],
       hubId: p.hubId,
       type: "PROGRAM_BERJALAN",
@@ -542,7 +561,7 @@ export const scheduleImplementation = async (
       target: programTarget(p.id),
     });
     if (p.coachUserId)
-      await notify(tx, {
+      await notify(tx, ctx, {
         userIds: [p.coachUserId],
         hubId: p.hubId,
         type: "PROGRAM_BERJALAN",
@@ -551,13 +570,13 @@ export const scheduleImplementation = async (
       });
     const [first] = joined;
     if (first)
-      await notify(tx, {
+      await notify(tx, ctx, {
         userIds: [profile.userId],
         hubId: p.hubId,
         type: "SESI_KOMUNITAS",
         copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
           startsAt: first.startsAt,
-          location: first.location,
+          hub: hubPlace(hub),
           timezone,
         }),
         target: { kind: "COMMUNITY_EVENT", id: first.id },

@@ -3,8 +3,13 @@ import type {
   NotificationType,
   Role,
 } from "@repo/contracts";
-import { enqueueEvent, systemContext, type Tx } from "@repo/service-kit";
-import { SERVICE, type MemberDeps } from "../../shared/data";
+import {
+  AppError,
+  enqueueEvent,
+  type ActionContext,
+  type Tx,
+} from "@repo/service-kit";
+import type { MemberDeps } from "../../shared/data";
 import { staffOfHub } from "../membership/service";
 
 /**
@@ -37,7 +42,10 @@ const clock = (at: Date, timezone: string) =>
     timeZone: timezone,
   }).format(at);
 
-/** Lock-screen safe: names, diagnoses and program details stay in the app (UU PDP). */
+/**
+ * Lock-screen safe: names, diagnoses and program details stay in the app (UU PDP). Only reviewed
+ * values go in: dates and the hub name, never text staff type (a session's free-text location).
+ */
 export const NOTIFICATION_COPY = {
   ORDER_PROGRAM: () =>
     copy(
@@ -74,19 +82,19 @@ export const NOTIFICATION_COPY = {
       "Member baru untuk Anda",
       `Program member Anda dimulai ${longDate(a.startDate, a.timezone)}. Lihat jadwalnya di tab Jadwal.`,
     ),
-  SESI_KOMUNITAS: (a: { startsAt: Date; location: string; timezone: string }) =>
+  SESI_KOMUNITAS: (a: { startsAt: Date; hub: string; timezone: string }) =>
     copy(
       "Anda terdaftar di sesi komunitas",
-      `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
+      `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.hub}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
     ),
   SESI_KOMUNITAS_DIUBAH: (a: {
     startsAt: Date;
-    location: string;
+    hub: string;
     timezone: string;
   }) =>
     copy(
       "Sesi komunitas diperbarui",
-      `Jadwal terbaru: ${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. Buka aplikasi untuk detailnya.`,
+      `Jadwal terbaru: ${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.hub}. Buka aplikasi untuk lokasi dan detailnya.`,
     ),
 } as const;
 
@@ -102,11 +110,11 @@ export type Notice = {
  * Writes the notice to the outbox in the caller's transaction (a `withTransaction` one, so the
  * publisher wakes on commit): it is sent exactly when the business change commits.
  */
-export const notify = async (tx: Tx, notice: Notice) => {
+export const notify = async (tx: Tx, ctx: ActionContext, notice: Notice) => {
   const userIds = [...new Set(notice.userIds)];
   const [first] = userIds;
   if (!first) return;
-  await enqueueEvent(tx, systemContext(SERVICE), {
+  await enqueueEvent(tx, ctx, {
     type: "notification.requested.v1",
     aggregateId: notice.target?.id ?? first,
     hubId: notice.hubId,
@@ -121,14 +129,27 @@ export const notify = async (tx: Tx, notice: Notice) => {
   });
 };
 
-/** Staff of a hub with any of the roles; identity has one role per query. Throws when identity is down. */
+/**
+ * Staff of a hub with any of the roles, looked up before the transaction opens so no row lock waits
+ * on identity. Null when identity is down: `requireStaff` then fails only an action that needs them.
+ */
 export const hubStaffIds = async (
   deps: MemberDeps,
   hubId: string,
-  roles: Role[],
-) => {
-  const lists = await Promise.all(
-    roles.map((role) => staffOfHub(deps, role, hubId)),
-  );
-  return lists.flat().map((s) => s.userId);
+  roles: readonly Role[],
+): Promise<string[] | null> => {
+  try {
+    const lists = await Promise.all(
+      roles.map((role) => staffOfHub(deps, role, hubId)),
+    );
+    return lists.flat().map((s) => s.userId);
+  } catch (err) {
+    deps.logger.warn({ err, hubId }, "staff lookup for notification failed");
+    return null;
+  }
+};
+
+export const requireStaff = (userIds: string[] | null) => {
+  if (!userIds) throw new AppError("UPSTREAM_UNAVAILABLE");
+  return userIds;
 };

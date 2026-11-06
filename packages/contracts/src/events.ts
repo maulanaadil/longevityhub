@@ -85,7 +85,7 @@ export type EventPayload<T extends EventType> = z.infer<
 >;
 
 export const isKnownEventType = (type: string): type is EventType =>
-  type in EventPayloads;
+  Object.hasOwn(EventPayloads, type);
 
 /**
  * Consumers reject an event whose envelope `source` is not listed here. Defence in depth: in GCP,

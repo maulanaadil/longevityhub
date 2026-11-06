@@ -8,12 +8,17 @@ import {
 } from "./consumer";
 import { pruneOutbox, type OutboxPublisher } from "./publisher";
 
-/** Well past Pub/Sub's 7-day message retention, so pruning never lets a redelivery through. */
+/**
+ * Well past Pub/Sub's default 7-day retention, so pruning never lets a redelivery through. Keep topic
+ * retention and subscription seeks under 30 days, or raise this.
+ */
 export const EVENT_LOG_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Mounts `POST /internal/events` (Pub/Sub push endpoint) for services that consume events,
+ * Mounts `POST /internal/events` (Pub/Sub push endpoint) for services that consume events. A rejected
+ * event answers 422 so Pub/Sub retries it into the subscription's dead-letter topic instead of losing it.
+ * Also mounts
  * `POST /internal/jobs/outbox-sweep` for services with an outbox, and
  * `POST /internal/jobs/events-prune` (Cloud Scheduler, daily) for both.
  */
@@ -33,9 +38,10 @@ export const mountEventRoutes = (
       const envelope = decodePushBody(await c.req.json().catch(() => null));
       if (!envelope) {
         c.var.logger.error("event rejected: undecodable push body");
-        return c.json({ result: "rejected" satisfies ConsumeResult });
+        return c.json({ result: "rejected" satisfies ConsumeResult }, 422);
       }
-      return c.json({ result: await consumer(envelope) });
+      const result = await consumer(envelope);
+      return c.json({ result }, result === "rejected" ? 422 : 200);
     });
 
   if (publisher)

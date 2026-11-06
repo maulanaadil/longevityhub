@@ -8,8 +8,13 @@ import {
   expect,
   it,
   inject,
+  vi,
 } from "vitest";
-import type { EventEnvelope, EventPayload } from "@repo/contracts";
+import {
+  NotificationType,
+  type EventEnvelope,
+  type EventPayload,
+} from "@repo/contracts";
 import { toPushBody } from "@repo/events";
 import {
   createDb,
@@ -25,6 +30,7 @@ import {
 } from "@repo/service-kit/testing";
 import { buildApp } from "../src/app";
 import type { PushMessage } from "../src/modules/notifications/push";
+import { notificationTypeEnum } from "../src/modules/notifications/schema";
 
 type Requested = EventPayload<"notification.requested.v1">;
 
@@ -34,12 +40,16 @@ let app: ReturnType<typeof buildApp>;
 const pushes: PushMessage[] = [];
 let invalid: string[] = [];
 let pushFails = false;
+const logger = createLogger({ service: "notification-test", level: "silent" });
+const warn = vi.spyOn(logger, "warn");
+const moves = () =>
+  warn.mock.calls.filter((c) => c[1] === "push token moved to another account");
 
 beforeAll(async () => {
   keys = await createTestKeys();
   app = buildApp({
     db,
-    logger: createLogger({ service: "notification-test", level: "silent" }),
+    logger,
     push: {
       send: async (messages) => {
         if (pushFails) throw new Error("expo down");
@@ -63,6 +73,7 @@ beforeEach(async () => {
   pushes.length = 0;
   invalid = [];
   pushFails = false;
+  warn.mockClear();
   await db.execute(
     sql`truncate table notifikasi, perangkat_push, processed_events`,
   );
@@ -200,7 +211,7 @@ describe("notification.requested.v1", () => {
     ["a producer that may not send it", { source: "identity-service" }],
     ["an invalid payload", { data: { userIds: [] } }],
   ])(
-    "acknowledges an event from %s without storing it, and keeps consuming",
+    "rejects an event from %s without storing it, and keeps consuming",
     async (_, change) => {
       const doctor = await user();
       const bad = { ...event({ userIds: [doctor.userId] }), ...change };
@@ -208,13 +219,23 @@ describe("notification.requested.v1", () => {
       const rejected = await deliver(bad);
       const next = await deliver(event({ userIds: [doctor.userId] }));
 
-      expect(rejected).toEqual({ status: 200, body: { result: "rejected" } });
+      expect(rejected).toEqual({ status: 422, body: { result: "rejected" } });
       expect(next.body).toEqual({ result: "processed" });
       expect((await inbox(doctor.token)).items).toHaveLength(1);
     },
   );
 
-  it("acknowledges a push body that is not an event", async () => {
+  it("ignores a type named like an object built-in", async () => {
+    const doctor = await user();
+    const res = await deliver({
+      ...event({ userIds: [doctor.userId] }),
+      type: "constructor",
+    });
+
+    expect(res).toEqual({ status: 200, body: { result: "ignored" } });
+  });
+
+  it("rejects a push body that is not an event", async () => {
     const res = await call(
       "POST",
       "/internal/events",
@@ -222,7 +243,7 @@ describe("notification.requested.v1", () => {
       { headers: internal("member-service") },
     );
 
-    expect(res).toEqual({ status: 200, body: { result: "rejected" } });
+    expect(res).toEqual({ status: 422, body: { result: "rejected" } });
   });
 
   it("rejects an event without an internal caller", async () => {
@@ -232,6 +253,12 @@ describe("notification.requested.v1", () => {
 
     expect(res.status).toBe(401);
     expect((await inbox(doctor.token)).items).toEqual([]);
+  });
+});
+
+describe("schema", () => {
+  it("stores every notification type the contract accepts", () => {
+    expect(notificationTypeEnum.enumValues).toEqual(NotificationType.options);
   });
 });
 
@@ -284,6 +311,27 @@ describe("inbox and devices", () => {
     );
     expect(all.body.unreadCount).toBe(0);
     expect((await inbox(b.token)).unreadCount).toBe(1);
+  });
+
+  it("logs a token moving between accounts even when both register it at once", async () => {
+    const a = await user();
+    const b = await user();
+
+    await Promise.all([device(a.token, 7), device(b.token, 7)]);
+
+    expect(moves()).toHaveLength(1);
+  });
+
+  it("keeps a user's 10 most recent devices", async () => {
+    const doctor = await user();
+    for (let n = 1; n <= 11; n++) await device(doctor.token, n);
+
+    await deliver(event({ userIds: [doctor.userId] }));
+
+    expect(pushes).toHaveLength(10);
+    expect(pushes.map((p) => p.to)).not.toContain(
+      "ExponentPushToken[device-1]",
+    );
   });
 
   it("moves a phone's token to whoever signs in last, and forgets it on sign-out", async () => {

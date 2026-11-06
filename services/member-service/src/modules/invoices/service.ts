@@ -26,7 +26,7 @@ import { profiles } from "../registration/schema";
 import { screenings } from "../screening/schema";
 import { nextInvoiceNumber } from "../../domain/member-number";
 import { activateMembership } from "../membership/service";
-import { afterMembershipActivated } from "../program/service";
+import { afterMembershipActivated, hubAdminIds } from "../program/service";
 import {
   assertSameHub,
   cursorOffset,
@@ -404,6 +404,11 @@ export const verifyInvoice = async (
   actor: Principal,
   invoiceId: string,
 ) => {
+  const [invoice] = await deps.db
+    .select({ hubId: invoices.hubId })
+    .from(invoices)
+    .where(eq(invoices.id, invoiceId));
+  const adminIds = invoice ? await hubAdminIds(deps, invoice.hubId) : null;
   return withTransaction(deps.db, async (tx) => {
     const row = await staffRow(tx, actor, invoiceId, { lock: true });
     if (row.inv.status === "LUNAS") return staffView(deps, tx, row);
@@ -429,7 +434,7 @@ export const verifyInvoice = async (
       before: { status: row.inv.status },
       after: { status: "LUNAS", proofId: proof.id, total: row.inv.total },
     });
-    await afterMembershipActivated(deps, tx, row.inv.profileId);
+    await afterMembershipActivated(tx, ctx, row.inv.profileId, adminIds);
     return staffView(deps, tx, { ...row, inv: updated! });
   });
 };

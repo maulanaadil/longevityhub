@@ -10,6 +10,7 @@ import {
 } from "@repo/service-kit";
 import { communityEvents } from "../src/modules/community/schema";
 import { invoices } from "../src/modules/invoices/schema";
+import { programs } from "../src/modules/program/schema";
 import { profiles } from "../src/modules/registration/schema";
 import { hubWeek } from "../src/modules/community/service";
 import { programWeek } from "../src/modules/coaching/service";
@@ -114,6 +115,26 @@ const runningMember = async (
   );
   expect(res.status).toBe(200);
   return { ...m, startDate };
+};
+
+/** Identity fails only the Admin Hub lookup, so coach lookups still work. */
+const withAdminLookupDown = async <T>(run: () => Promise<T>) => {
+  const identity = t.deps.identity;
+  const client = identity.client;
+  identity.client = async <R>(url: string): Promise<R> => {
+    const u = new URL(url);
+    if (
+      u.pathname === "/internal/staff" &&
+      u.searchParams.get("role") === "ADMIN_CRM"
+    )
+      throw new AppError("UPSTREAM_UNAVAILABLE");
+    return client<R>(url);
+  };
+  try {
+    return await run();
+  } finally {
+    identity.client = client;
+  }
 };
 
 const inDays = (days: number, time: string) =>
@@ -363,17 +384,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       { coachUserId: coach.userId },
       { token: m.token },
     );
-    const identity = t.deps.identity;
-    const client = identity.client;
-    identity.client = async <T>(url: string): Promise<T> => {
-      if (new URL(url).pathname === "/internal/staff")
-        throw new AppError("UPSTREAM_UNAVAILABLE");
-      return client<T>(url);
-    };
-
-    const down = await t.payInFull(m).finally(() => {
-      identity.client = client;
-    });
+    const down = await withAdminLookupDown(() => t.payInFull(m));
 
     expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
     expect((await inbox(m.admin.token)).items).toEqual([]);
@@ -394,6 +405,86 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
     expect(
       (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
     ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
+  });
+
+  it("makes a payment wait for a coach choice in flight, so Admin Hub is told exactly once", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await approvedMember(doctor);
+    t.coaches.push({
+      userId: m.admin.userId,
+      name: "Admin JKT",
+      email: "a@x",
+      hubId: t.hubA,
+      role: "ADMIN_CRM",
+    });
+    const invoiceId = await t.preparePayment(m);
+
+    let locked!: () => void;
+    let release!: () => void;
+    const lockTaken = new Promise<void>((r) => (locked = r));
+    const released = new Promise<void>((r) => (release = r));
+    // Stands in for chooseCoach: it holds the program lock and saw no active membership, so it sends nothing.
+    const coachChoice = t.db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(programs)
+        .where(eq(programs.id, m.programId))
+        .for("update");
+      locked();
+      await released;
+      await tx
+        .update(programs)
+        .set({
+          status: "MENUNGGU_JADWAL",
+          coachUserId: coach.userId,
+          coachName: "Coach Andi",
+        })
+        .where(eq(programs.id, m.programId));
+    });
+    await lockTaken;
+
+    let paid = false;
+    const payment = t
+      .call("POST", `/v1/invoices/${invoiceId}/verify`, undefined, {
+        token: m.admin.token,
+      })
+      .finally(() => {
+        paid = true;
+      });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(paid).toBe(false);
+
+    release();
+    await coachChoice;
+    expect((await payment).status).toBe(200);
+    expect(
+      (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
+    ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
+  });
+
+  it("lets the member choose a coach while identity is down unless Admin Hub must be told now", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const choose = (token: string) =>
+      t.call(
+        "PUT",
+        "/v1/me/program/coach",
+        { coachUserId: coach.userId },
+        { token },
+      );
+
+    const unpaid = await approvedMember(doctor);
+    expect((await withAdminLookupDown(() => choose(unpaid.token))).status).toBe(
+      200,
+    );
+
+    const paid = await approvedMember(doctor);
+    await t.payInFull(paid);
+    const down = await withAdminLookupDown(() => choose(paid.token));
+    expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
+    expect((await myProgram(paid.token)).status).toBe("PILIH_COACH");
+    expect((await choose(paid.token)).status).toBe(200);
   });
 
   it("needs an active membership and a start date from today to schedule the implementation", async () => {
@@ -869,7 +960,7 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     expect(await changeNotices(m.token)).toHaveLength(2);
   });
 
-  it("sends one change notice addressed to every enrolled member", async () => {
+  it("sends one change notice addressed to every enrolled member, without the typed location", async () => {
     const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
@@ -878,12 +969,14 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     const a = await runningMember(doctor, coach);
     const b = await runningMember(doctor, coach);
 
-    await edit(admin.token, eventId, { educationTopic: "Tidur berkualitas" });
+    await edit(admin.token, eventId, {
+      educationTopic: "Tidur berkualitas",
+      location: "Ruang Klinik Diabetes lantai 2",
+    });
 
     const [notice] = await changeNotices(a.token);
-    expect(notice?.userIds.toSorted()).toEqual(
-      [a.userId, b.userId].toSorted(),
-    );
+    expect(notice?.body).not.toContain("Diabetes");
+    expect(notice?.userIds.toSorted()).toEqual([a.userId, b.userId].toSorted());
     expect(await changeNotices(b.token)).toEqual([notice]);
   });
 

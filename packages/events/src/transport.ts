@@ -54,7 +54,8 @@ export const pubSubTransport = (opts: {
 
 /**
  * Local development without Pub/Sub: POSTs the push body directly to subscriber URLs
- * (`EVENT_HTTP_SUBSCRIBERS`), mimicking push subscriptions.
+ * (`EVENT_HTTP_SUBSCRIBERS`), mimicking push subscriptions. There is no dead-letter topic, so an
+ * event the subscriber rejects (422) is logged and dropped rather than blocking the outbox.
  */
 export const httpTransport = (opts: {
   subscribers: string[];
@@ -71,6 +72,13 @@ export const httpTransport = (opts: {
         body: JSON.stringify(toPushBody(envelope)),
         signal: AbortSignal.timeout(5000),
       });
+      if (res.status === 422) {
+        opts.logger.error(
+          { url, eventId: envelope.id, type: envelope.type },
+          "subscriber rejected event; dropped",
+        );
+        continue;
+      }
       if (!res.ok) throw new Error(`subscriber ${url} responded ${res.status}`);
     }
   },

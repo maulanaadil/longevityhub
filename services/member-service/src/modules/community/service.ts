@@ -321,13 +321,13 @@ export const createEvents = async (
       usersOf.set(event.id, group);
     }
     for (const { event, userIds } of usersOf.values())
-      await notify(tx, {
+      await notify(tx, ctx, {
         userIds,
         hubId,
         type: "SESI_KOMUNITAS",
         copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
           startsAt: event.startsAt,
-          location: event.location,
+          hub: hubPlace(hub),
           timezone: hub.timezone,
         }),
         target: { kind: "COMMUNITY_EVENT", id: event.id },
@@ -514,13 +514,13 @@ export const updateEvent = async (
       .from(communityParticipants)
       .innerJoin(profiles, eq(profiles.id, communityParticipants.profileId))
       .where(eq(communityParticipants.eventId, e.id));
-    await notify(tx, {
+    await notify(tx, ctx, {
       userIds: participants.map((r) => r.userId),
       hubId: e.hubId,
       type: "SESI_KOMUNITAS_DIUBAH",
       copy: NOTIFICATION_COPY.SESI_KOMUNITAS_DIUBAH({
         startsAt: next.startsAt,
-        location: next.location,
+        hub: hubPlace(hub),
         timezone: hub.timezone,
       }),
       target: { kind: "COMMUNITY_EVENT", id: e.id },

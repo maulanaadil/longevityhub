@@ -25,16 +25,16 @@ export type DbOrTx = Db | Tx;
 export const tstz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 
-/**
- * Standard columns for domain tables (docs/architecture/glossary.md):
- * code names in English, column names in Bahasa Indonesia.
- */
 /** UUIDv7 primary key, so rows sort by creation time. */
 export const id = () =>
   uuid("id")
     .primaryKey()
     .$defaultFn(() => uuidv7());
 
+/**
+ * Standard columns for domain tables (docs/architecture/glossary.md):
+ * code names in English, column names in Bahasa Indonesia.
+ */
 export const baseColumns = () => ({
   id: id(),
   createdAt: tstz("dibuat_pada").notNull().defaultNow(),

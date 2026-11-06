@@ -307,6 +307,23 @@ describe("registration documents", () => {
     expect(duplicate.body.code).toBe("NIK_ALREADY_REGISTERED");
   });
 
+  it("lets only one of two simultaneous verifications claim a NIK", async () => {
+    const admin = await t.staff("ADMIN_CRM", [t.hubA]);
+    const a = await registered();
+    const b = await registered();
+    const review = t.verifyReview();
+
+    const results = await Promise.all([
+      verify(admin.token, a.profileId, review),
+      verify(admin.token, b.profileId, review),
+    ]);
+
+    expect(results.map((r) => r.status).toSorted()).toEqual([200, 409]);
+    expect(results.find((r) => r.status === 409)?.body.code).toBe(
+      "NIK_ALREADY_REGISTERED",
+    );
+  });
+
   it("re-applies after a rejection with an optional health document", async () => {
     const m = await registered();
     const admin = await t.staff("ADMIN_CRM", [t.hubA]);

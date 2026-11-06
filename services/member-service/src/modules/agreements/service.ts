@@ -18,7 +18,11 @@ import {
   recordAudit,
   type MemberDeps,
 } from "../../shared/data";
-import { notifyProgramOrdered, openProgramOrder } from "../program/service";
+import {
+  hubDoctorIds,
+  notifyProgramOrdered,
+  openProgramOrder,
+} from "../program/service";
 
 /**
  * Hak & kewajiban and consents (SOP Registrasi langkah 7–8), only once the doctor has ruled the
@@ -31,6 +35,11 @@ export const submitAgreements = async (
   userId: string,
   input: SubmitAgreementsRequest,
 ) => {
+  const [profile] = await deps.db
+    .select({ hubId: profiles.hubId })
+    .from(profiles)
+    .where(eq(profiles.userId, userId));
+  const doctorIds = profile ? await hubDoctorIds(deps, profile.hubId) : null;
   return withTransaction(deps.db, async (tx) => {
     const [row] = await tx
       .select({ p: profiles, s: screenings })
@@ -101,7 +110,7 @@ export const submitAgreements = async (
         hubId: p.hubId,
         after: { status: ordered.status },
       });
-      await notifyProgramOrdered(deps, tx, ordered);
+      await notifyProgramOrdered(tx, ctx, ordered, doctorIds);
     }
     return profileView(tx, p);
   });
