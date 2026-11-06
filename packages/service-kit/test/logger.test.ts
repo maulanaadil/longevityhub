@@ -8,10 +8,10 @@ const queryError = () => {
   });
   return Object.assign(
     new Error(
-      'Failed query: update "profil_member" set "nik" = $1\nparams: 3171012345678901,abc',
+      'Failed query: update "profil_member" set "catatan" = $1, "nik" = $2\nparams: baris satu\nbaris dua,3171012345678901',
       { cause },
     ),
-    { params: ["3171012345678901", "abc"] },
+    { params: ["baris satu\nbaris dua", "3171012345678901"] },
   );
 };
 
@@ -20,6 +20,8 @@ describe("serializeError", () => {
     const logged = JSON.stringify(serializeError(queryError()));
 
     expect(logged).not.toContain("3171012345678901");
+    expect(logged).not.toContain("baris dua");
+    expect(logged).toContain("    at ");
     expect(logged).toContain("Failed query");
     expect(logged).toContain("23505");
   });

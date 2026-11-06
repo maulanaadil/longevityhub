@@ -29,7 +29,8 @@ const REDACT_PATHS = [
 
 /** Error fields where drivers echo query values (drizzle `params`, Postgres `detail` "Key (nik)=(…)"). */
 const VALUE_FIELDS = ["params", "parameters", "detail", "where"];
-const PARAMS_LINE = /\nparams: [^\n]*/g;
+/** A free-text param can span lines, so cut to the stack frames (or the end), not just one line. */
+const PARAMS = /\nparams: [\s\S]*?(?=\n {4}at |\ncaused by:|$)/g;
 
 type SerializedError = Record<string, unknown>;
 
@@ -39,7 +40,7 @@ const withoutQueryValues = (err: unknown, depth = 0): unknown => {
   for (const field of VALUE_FIELDS) delete out[field];
   for (const field of ["message", "stack"])
     if (typeof out[field] === "string")
-      out[field] = out[field].replace(PARAMS_LINE, "\nparams: [REDACTED]");
+      out[field] = out[field].replace(PARAMS, "\nparams: [REDACTED]");
   if (out.cause) out.cause = withoutQueryValues(out.cause, depth + 1);
   return out;
 };
