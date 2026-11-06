@@ -20,6 +20,7 @@ import {
   addBusinessDays,
   AppError,
   hubScope,
+  isUniqueViolation,
   withTransaction,
   type ActionContext,
   type Principal,
@@ -275,7 +276,13 @@ export const verify = async (
         verifiedBy: actor.userId,
       })
       .where(eq(profiles.id, p.id))
-      .returning();
+      .returning()
+      .catch((err: unknown) => {
+        // Two verifications with the same NIK can both pass the check above; the index decides.
+        if (isUniqueViolation(err, "profil_member_nik_uq"))
+          throw new AppError("NIK_ALREADY_REGISTERED");
+        throw err;
+      });
     const dueAt = addBusinessDays(
       now,
       deps.screeningSlaDays,
