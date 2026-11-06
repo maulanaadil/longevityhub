@@ -76,8 +76,8 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `communityEvents`       | `acara_komunitas`     | Sesi komunitas mingguan di Hub (2 jam: edukasi + latihan), dibuat Health Coach/Admin Hub                 |
 | `communityParticipants` | `peserta_acara`       | Peserta otomatis dari program berjalan (maks. satu sesi per minggu) + kehadiran                          |
 | `communityImages`       | `gambar_acara_komunitas` | Gambar sesi komunitas yang diunggah staf Hub; object key selalu dibuat server                         |
-| `notifications`         | `notifikasi`          | Kotak masuk pemberitahuan per pengguna                                                                   |
-| `pushDevices`           | `perangkat_push`      | Token Expo push per perangkat                                                                            |
+| `notifications`         | `notifikasi`          | Kotak masuk pemberitahuan per pengguna (notification-service)                                                                   |
+| `pushDevices`           | `perangkat_push`      | Token Expo push per perangkat (notification-service)                                                                            |
 | `auditLog`              | `log_audit`           | Audit (X-R03)                                                                                            |
 
 ## Selected Phase 1 columns
@@ -178,4 +178,5 @@ Single reference for the naming convention in [cross-cutting §7](./cross-cuttin
 | `attendance`                                  | `kehadiran`                                                  | `peserta_acara` (dicatat Health Coach di hari sesi)                           |
 | `attendanceRecordedBy / attendanceRecordedAt` | `kehadiran_dicatat_oleh / kehadiran_dicatat_pada`            | `peserta_acara`                                                               |
 | `type / title / body / target / readAt`       | `jenis / judul / isi / tautan / dibaca_pada`                 | `notifikasi`                                                                  |
+| `sourceEventId` | `id_event_sumber` | `notifikasi` (event `notification.requested.v1` yang membuat baris ini; unik per pengguna) |
 | `token / platform`                            | `token / platform`                                           | `perangkat_push`                                                              |

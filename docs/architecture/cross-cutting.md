@@ -77,7 +77,7 @@ This matrix is the SRS target; §1.4 lists what the routes enforce today. `R` = 
 
 ### 1.4 Guards as built
 
-`service-kit` provides `authenticate()`, `requireRoles(...)`, `hasAnyRole`, `canAccessHub`, `assertHubAccess` and `hubScope`. Each member-service route names one guard from `src/shared/http.ts`; the `notifications` routes have none and accept any signed-in user:
+`service-kit` provides `authenticate()`, `requireRoles(...)`, `hasAnyRole`, `canAccessHub`, `assertHubAccess` and `hubScope`. Each member-service route names one guard from `src/shared/http.ts`. notification-service routes have none and accept any signed-in user, scoped to their own rows:
 
 ```ts
 export const hubAdmins = requireRoles(
@@ -123,7 +123,7 @@ Hub scope is checked in the service layer: list queries filter by `hubScope(prin
 
 ### 2.2 Async (events)
 
-- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. Only identity-service has an outbox today; member-service gets one for `notification.requested.v1`.
+- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. identity-service and member-service have one; member-service uses it only for `notification.requested.v1`.
 - **Transport** (`EVENT_TRANSPORT`): `log` (local default), `http` (POST to the URLs in `EVENT_HTTP_SUBSCRIBERS`) or `pubsub`. Consumers receive events at `POST /internal/events`.
 - **Delivery**: at least once. Consumers record `event.id` in `processed_events` (PK) in the same transaction as their side effects, so duplicates do nothing.
 - **Planned** with Pub/Sub: one topic per producer (`identity-events`, `member-events`), a push subscription per consumer filtered on `attributes.type`, ordering by `occurredAt` and `aggregateVersion`, 5 retries then a `<topic>-dlq` dead-letter topic with an alert.
@@ -152,16 +152,16 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 
 Events only cross a service boundary. Modules inside member-service share one database and call each other's service functions in the same transaction, so they never publish events to each other ([ADR-002](./README.md#adr-002-two-services-notification-is-the-only-planned-split)).
 
-| Event                                                                       | Producer | Consumers                     | Payload (key fields)                 |
-| --------------------------------------------------------------------------- | -------- | ----------------------------- | ------------------------------------ |
-| `user.registered.v1` **(built)**                                            | identity | —                             | userId, phone hash                   |
-| `user.invited.v1` / `user.activated.v1` / `user.deactivated.v1` **(built)** | identity | —                             | userId, roles (staff)                |
-| `hub.created.v1` / `hub.updated.v1` **(built)**                             | identity | — (member-service pulls hubs) | hubId, code, timezone, status        |
-| `role.assigned.v1` / `role.revoked.v1` **(built)**                          | identity | —                             | userId, role, hubId                  |
-| `audit.recorded.v1` **(built)**                                             | identity | —                             | see §4                               |
-| `notification.requested.v1` _(planned)_                                     | member   | notification-service          | userIds, kind, refs (IDs), sendAfter |
+| Event                                                                       | Producer | Consumers                     | Payload (key fields)                                         |
+| --------------------------------------------------------------------------- | -------- | ----------------------------- | ------------------------------------------------------------ |
+| `user.registered.v1` **(built)**                                            | identity | —                             | userId, phone hash                                           |
+| `user.invited.v1` / `user.activated.v1` / `user.deactivated.v1` **(built)** | identity | —                             | userId, roles (staff)                                        |
+| `hub.created.v1` / `hub.updated.v1` **(built)**                             | identity | — (member-service pulls hubs) | hubId, code, timezone, status                                |
+| `role.assigned.v1` / `role.revoked.v1` **(built)**                          | identity | —                             | userId, role, hubId                                          |
+| `audit.recorded.v1` **(built)**                                             | identity | —                             | see §4                                                       |
+| `notification.requested.v1` **(built)**                                     | member   | notification-service          | userIds, hubId, type, title, body (lock-screen safe), target |
 
-**As built:** identity-service publishes the `user.*`, `hub.*`, `role.*` and `audit.recorded.v1` events; nothing consumes them yet. member-service has no outbox and publishes and consumes no events. It gets an outbox for one event, `notification.requested.v1`, when [notification-service](./services/notification-service.md) is extracted. Add a new event only when a new service needs it.
+**As built:** identity-service publishes the `user.*`, `hub.*`, `role.*` and `audit.recorded.v1` events; nothing consumes them yet. member-service publishes only `notification.requested.v1`, which [notification-service](./services/notification-service.md) consumes; member-service consumes nothing. Add a new event only when a new service needs it.
 
 ## 3. API conventions
 

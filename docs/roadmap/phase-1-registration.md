@@ -113,7 +113,7 @@ Still open: GCP staging + CD (P1-D11), alerting (needs Cloud Monitoring), PO dem
 **Deliberate simplifications** (to avoid over-engineering; each can be added later without rewriting data):
 
 - The first screening lives **inside member-service** (`skrining_awal`). The full clinical flow is built in the same [`screening` module](../architecture/modules/screening.md).
-- No member events. Modules share one database; the first event, `notification.requested.v1`, comes with notification-service.
+- No member events in Phase 1. Modules share one database; the first event, `notification.requested.v1`, came with notification-service (7 Nov 2026).
 - The Member ID sequence is `max(existing) + 1` per hub-month under a Postgres advisory transaction lock, with a unique index. No counter table.
 
 ## Definition of done (Phase 1)

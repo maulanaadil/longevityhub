@@ -1,6 +1,6 @@
 # Golden Path: End-to-End Flow
 
-This file traces one person through the flows the code supports today and shows which module owns each step. Every arrow is a sync HTTP call: member-service modules share one database, so one module's change reaches the next in the same transaction, not through an event. The gateway sits in front of every app call and is left out of the diagrams for readability. Section F lists the flows that are still planned.
+This file traces one person through the flows the code supports today and shows which module owns each step. Every arrow is a sync HTTP call: member-service modules share one database, so one module's change reaches the next in the same transaction, not through an event. The gateway sits in front of every app call and is left out of the diagrams for readability. Section F lists the flows that are still planned. The `notifikasi` notes are the one async hop: member-service hands them to notification-service through `notification.requested.v1` after commit.
 
 ## A. Non-Member → Calon Member → Member Terverifikasi (flows 01–02)
 
@@ -136,7 +136,7 @@ Each lands in a member-service module and keeps its target design in [`modules/`
 - **Member sign-up for community sessions with capacity**: [community](./modules/community.md). Today members with a running program are enrolled automatically and staff record attendance.
 - **Member 360°, action center, exports and the audit view**: [reporting](./modules/reporting.md).
 - **Follow-up tasks** (tindak lanjut): a `tasks` module, see [README §5](./README.md#planned-not-built).
-- **Templates, preferences, reminders and receipts**: [notification-service](./services/notification-service.md), the only planned new service.
+- **Notification preferences, reminders and receipts**: [notification-service](./services/notification-service.md).
 
 ## Status independence: example
 
