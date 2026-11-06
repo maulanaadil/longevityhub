@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { HubStatus, HubTimezone, Role } from "./enums";
+import { HubStatus, HubTimezone, NotificationType, Role } from "./enums";
+import { NotificationTarget } from "./program";
 
 /**
- * Integration events. Payloads carry IDs and statuses only — never PII
- * (no names, phone numbers, identity numbers, addresses).
+ * Integration events. Payloads never carry PII (no names, phone numbers, identity numbers,
+ * addresses) or health status; notification copy is lock-screen safe for the same reason.
  */
 export const EventActor = z.object({
   userId: z.uuid().nullable(),
@@ -60,6 +61,14 @@ export const EventPayloads = {
     userId: z.uuid(),
     role: Role,
     hubId: z.uuid().nullable(),
+  }),
+  "notification.requested.v1": z.object({
+    userIds: z.array(z.uuid()).min(1),
+    hubId: z.uuid().nullable(),
+    type: NotificationType,
+    title: z.string().min(1),
+    body: z.string().min(1),
+    target: NotificationTarget.nullable(),
   }),
   "audit.recorded.v1": z.object({
     auditId: z.uuid(),

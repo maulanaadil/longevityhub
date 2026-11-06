@@ -5,7 +5,7 @@ import { decodePushBody, type EventConsumer } from "./consumer";
 import type { OutboxPublisher } from "./publisher";
 
 /**
- * Mounts `POST /internal/events` (Pub/Sub push endpoint) and
+ * Mounts `POST /internal/events` (Pub/Sub push endpoint) and, for services with an outbox,
  * `POST /internal/jobs/outbox-sweep` (Cloud Scheduler backup for the after-commit publisher).
  */
 export const mountEventRoutes = (
@@ -13,7 +13,7 @@ export const mountEventRoutes = (
   opts: {
     internalAuth: MiddlewareHandler<AppEnv>;
     consumer?: EventConsumer;
-    publisher: OutboxPublisher;
+    publisher?: OutboxPublisher;
   },
 ) => {
   app.post("/internal/events", opts.internalAuth, async (c) => {
@@ -23,8 +23,10 @@ export const mountEventRoutes = (
     return c.json({ result });
   });
 
+  const { publisher } = opts;
+  if (!publisher) return;
   app.post("/internal/jobs/outbox-sweep", opts.internalAuth, async (c) => {
-    const published = await opts.publisher.publishPending();
+    const published = await publisher.publishPending();
     return c.json({ published });
   });
 };
