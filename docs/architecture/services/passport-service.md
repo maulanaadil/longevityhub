@@ -1,5 +1,7 @@
 # passport-service
 
+> **As built:** not a separate service. The member-service `passport` module owns `paspor_sehat` (one per membership period, issued when its invoice is paid) and `baseline_paspor` (8 domains, versioned rows, `status_data_baseline`). Health Coaches and Doctors fill the baseline, the member's coach validates it, and the member reads it (`GET /v1/me/baseline`). Daily entries, targets, readiness and M3 compliance are **not built**. Routes and columns: [member-service](./member-service.md). The rest of this document is the target design.
+
 |                     |                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | **Bounded context** | Paspor Sehat (health passport), readiness, daily entries & filling compliance                               |

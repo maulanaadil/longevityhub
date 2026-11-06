@@ -1,6 +1,6 @@
 # Cross-Cutting Concerns
 
-These rules apply to every service. Most are built once in `packages/service-kit`, `packages/events` and `packages/contracts`, so a service only adds domain code.
+These rules apply to every service. Most are built once in `packages/service-kit`, `packages/events` and `packages/contracts`, so a service only adds domain code. Where the code does not do something yet, the section says **planned**.
 
 ## 1. Identity, authentication & authorization
 
@@ -19,6 +19,7 @@ JWT claims:
   "hubIds": ["hub_uuid_1"],
   "memberId": "member_uuid | null",
   "mfa": true,
+  "tv": 3,
   "iat": 0,
   "exp": 0,
   "iss": "https://identity.longevityhub.internal",
@@ -26,8 +27,8 @@ JWT claims:
 }
 ```
 
-- If `roles`/`hubIds` change, identity-service bumps the user's `tokenVersion`. The next refresh issues new claims. Access tokens expire within 15 min.
-- **Staff roles require MFA** (TOTP). If a staff token has `mfa: false`, it can only call `/auth/*` and MFA enrollment.
+- If `roles`/`hubIds` change, identity-service bumps the user's `tokenVersion` (claim `tv`). The next refresh issues new claims. Access tokens expire within 15 min.
+- **Staff roles require MFA** (TOTP). `authenticate()` rejects a staff token with `mfa: false` unless the route opts in with `allowMfaPending`; the gateway allows only `/v1/auth/mfa/*`, `/v1/users/me` and `/v1/me` for such tokens.
 
 ### 1.2 Roles (SRS A2)
 
@@ -45,9 +46,11 @@ Role codes are stored as data, so they use the SRS names.
 
 A user may hold several roles (e.g. `DOKTER` + `HUB_LEAD`). Holding one account does **not** grant every permission automatically (SRS B2).
 
-### 1.3 Permission matrix (MVP)
+`FINANCE` exists in `@repo/contracts` but no route grants it yet: Hub Admins (`ADMIN_CRM`, `HUB_LEAD`, `SUPER_ADMIN_IT`) verify payment proofs in the Phase 1 build.
 
-`R` = read, `W` = write, `—` = no access. Every staff access is limited to the caller's hubs. `MEMBER` access is limited to their own record. The SRS requires that the URL, API or file of another member/hub is **rejected**; hiding menus is not enough (X-R01).
+### 1.3 Permission matrix (MVP target)
+
+This matrix is the SRS target; §1.4 lists what the routes enforce today. `R` = read, `W` = write, `—` = no access. Every staff access is limited to the caller's hubs. `MEMBER` access is limited to their own record. The SRS requires that the URL, API or file of another member/hub is **rejected**; hiding menus is not enough (X-R01).
 
 | Resource                                             | SUPER_ADMIN_IT | HUB_LEAD       | ADMIN_CRM   | DOKTER              | HEALTH_COACH | FINANCE      | MEMBER                       |
 | ---------------------------------------------------- | -------------- | -------------- | ----------- | ------------------- | ------------ | ------------ | ---------------------------- |
@@ -72,57 +75,69 @@ A user may hold several roles (e.g. `DOKTER` + `HUB_LEAD`). Holding one account 
 | Audit log                                            | R (technical)  | R (hub)        | —           | —                   | —            | —            | —                            |
 | Export                                               | —              | W (hub)        | W (hub)     | —                   | —            | W (finance)  | own Passport print/export    |
 
-`service-kit` provides the guards:
+### 1.4 Guards as built
+
+`service-kit` provides `authenticate()`, `requireRoles(...)`, `hasAnyRole`, `canAccessHub`, `assertHubAccess` and `hubScope`. Each member-service route names one guard from `src/shared/http.ts`; the `notifications` routes have none and accept any signed-in user:
 
 ```ts
-app.openapi(
-  route,
-  requireRole("DOKTER"),
-  requireHub((c) => c.req.valid("json").hubId),
-  handler,
+export const hubAdmins = requireRoles(
+  "ADMIN_CRM",
+  "HUB_LEAD",
+  "SUPER_ADMIN_IT",
 );
-app.openapi(
-  route,
-  requireSelfOrStaff((c) => c.req.param("memberId")),
-  handler,
-);
+
+export const decideRoute = createRoute({
+  method: "post",
+  path: "/v1/screenings/{screeningId}/decision",
+  middleware: [doctors],
+  // request and response schemas from @repo/contracts
+});
 ```
 
-Repositories also take a `scope` (`{ hubIds, memberId }`) and add it to `WHERE` clauses. This is a second layer of protection in case a route guard is missed.
+| Guard           | Roles                                                               | Used by                                                            |
+| --------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `memberOnly`    | `MEMBER`                                                            | every `/v1/me/*` route                                             |
+| `hubAdmins`     | `ADMIN_CRM`, `HUB_LEAD`, `SUPER_ADMIN_IT`                           | verification, invoices, membership staff reads, program scheduling |
+| `schedulers`    | `hubAdmins` + `HEALTH_COACH`                                        | schedules, community sessions                                      |
+| `doctors`       | `DOKTER`                                                            | screening queue and decision, program build                        |
+| `baselineStaff` | `HEALTH_COACH`, `DOKTER`                                            | baseline read and edit                                             |
+| `coaches`       | `HEALTH_COACH`                                                      | baseline validation                                                |
+| `programStaff`  | `DOKTER`, `HEALTH_COACH`, `ADMIN_CRM`, `HUB_LEAD`, `SUPER_ADMIN_IT` | program list and detail                                            |
+| `packageAdmins` | `SUPER_ADMIN_IT`                                                    | package create, edit, delete                                       |
 
-### 1.4 Service-to-service auth
+Hub scope is checked in the service layer: list queries filter by `hubScope(principal)` (all hubs for `SUPER_ADMIN_IT`), and single-record reads and writes call `assertSameHub` (`src/shared/data.ts`), which answers `404` outside the caller's hubs. `/v1/me/*` routes find the profile from the token's user ID, never from a path parameter.
 
-- All services except the gateway use **Cloud Run IAM** (`roles/run.invoker` granted only to specific service accounts). The `allUsers` invoker is never granted.
-- Callers attach a Google-signed **ID token** (audience = target URL) through `service-kit`'s `internalClient()`.
-- The gateway forwards the user's `Authorization` header as `X-User-Authorization`. The target service verifies it again, so user context is never trusted blindly.
-- Pub/Sub push and Cloud Scheduler call `/internal/*` with OIDC tokens from dedicated service accounts. `service-kit` checks the token's `email` claim against an allowlist.
+### 1.5 Service-to-service auth
+
+- `/internal/*` routes use `requireInternal`. In `google` mode the caller sends a Google-signed **ID token** and `service-kit` checks its `email` claim against an allowlist; in `dev` mode (refused when `NODE_ENV=production`) an `x-internal-caller` header is enough. `createInternalClient` attaches the right credential.
+- The gateway forwards the user's token as `x-user-authorization` (and as `Authorization` until Cloud Run IAM takes that header). The target service verifies the JWT again, so user context is never trusted blindly.
+- **Planned** with the GCP environments: Cloud Run IAM (`roles/run.invoker` only for named service accounts), Pub/Sub push and Cloud Scheduler with OIDC tokens.
 
 ## 2. Communication
 
 ### 2.1 Sync (request/response)
 
-- Mobile → **gateway** → service: REST/JSON under `/v1`.
-- Gateway → service: **Hono RPC** typed client (`hc<AppType>`) generated from each service's exported `AppType`.
-- Service → service sync calls are allowed **only for reads that must be fresh** (e.g. passport-service checks membership is active before issuing). Default timeout is 3 s with one retry on GET. A chain of sync calls must not go more than 1 hop deep.
+- Mobile and dashboard → **gateway** → service: REST/JSON under `/v1`.
+- Gateway → service: a prefix proxy (`ROUTES` in `apps/gateway/src/app.ts`) that forwards the request with `fetch`. `/v1/auth`, `/v1/users`, `/v1/hubs` and `/v1/sessions` go to identity-service; the member-service prefixes are listed one by one, and an unknown prefix returns `404`. The only composed endpoint is `GET /v1/me`.
+- Service → service: member-service reads identity-service over `/internal/hubs` (synced into `hub_ref` at startup and on an unknown hub), `/internal/staff` and `/internal/users/*`.
 
 ### 2.2 Async (events)
 
-- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction. A publisher loop (inside the service and triggered after commit, with a Cloud Scheduler sweep every minute as backup) publishes to Pub/Sub and marks the row `published_at`.
-- **Topology**: one topic per producing service (`member-events`, `screening-events`, …). Each consumer has its own **push subscription** with a filter on `attributes.type`, pushing to `POST /internal/events`.
+- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. Only identity-service has an outbox today.
+- **Transport** (`EVENT_TRANSPORT`): `log` (local default), `http` (POST to the URLs in `EVENT_HTTP_SUBSCRIBERS`) or `pubsub`. Consumers receive events at `POST /internal/events`.
 - **Delivery**: at least once. Consumers record `event.id` in `processed_events` (PK) in the same transaction as their side effects, so duplicates do nothing.
-- **Ordering**: not guaranteed. Consumers use `occurredAt` and an `aggregateVersion` to ignore stale updates in projections.
-- **Failures**: 5 retries with exponential backoff, then a dead-letter topic `<topic>-dlq`, with an alert on DLQ depth > 0.
+- **Planned** with Pub/Sub: one topic per producer, a push subscription per consumer filtered on `attributes.type`, ordering by `occurredAt` and `aggregateVersion`, 5 retries then a `<topic>-dlq` dead-letter topic with an alert.
 
 ### 2.3 Event envelope
 
 ```ts
-// packages/contracts/src/events/envelope.ts
+// packages/contracts/src/events.ts
 export const EventEnvelope = z.object({
   id: z.uuid(), // uuidv7
-  type: z.string(), // "member.verified.v1"
-  source: z.string(), // "member-service"
-  occurredAt: z.iso.datetime(),
-  aggregateId: z.uuid(),
+  type: z.string(), // "user.registered.v1"
+  source: z.string(), // "identity-service"
+  occurredAt: z.iso.datetime({ offset: true }),
+  aggregateId: z.string(),
   aggregateVersion: z.number().int(),
   hubId: z.uuid().nullable(),
   actor: z.object({ userId: z.uuid().nullable(), role: z.string().nullable() }),
@@ -135,9 +150,11 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 
 ### 2.4 Event catalog
 
+Only the identity events and `audit.recorded.v1` are defined in `@repo/contracts` and published. The rest is the planned catalog for when modules need to react to each other across services.
+
 | Event                                                                                                                       | Producer   | Consumers                                                | Payload (key fields)                                                      |
 | --------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `user.registered.v1`                                                                                                        | identity   | reporting                                                | userId, phone hash                                                        |
+| `user.registered.v1` **(built)**                                                                                            | identity   | reporting                                                | userId, phone hash                                                        |
 | `user.invited.v1` / `user.activated.v1`                                                                                     | identity   | reporting                                                | userId, roles (staff)                                                     |
 | `hub.created.v1` / `hub.updated.v1`                                                                                         | identity   | membership, community, task, reporting                   | hubId, code, timezone, status                                             |
 | `role.assigned.v1` / `role.revoked.v1`                                                                                      | identity   | program (coach roster), task, reporting                  | userId, role, hubId, effectiveFrom/To                                     |
@@ -162,21 +179,21 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 | `community.attendance_recorded.v1`                                                                                          | community  | reporting                                                | eventId, memberId, status (H/A)                                           |
 | `audit.recorded.v1`                                                                                                         | **all**    | reporting                                                | see §4                                                                    |
 
-**Phase 1:** member-service publishes and consumes **no events** (no outbox, not even `audit.recorded.v1`). The member events above were removed from `@repo/contracts`, and identity-service no longer consumes them (`EVENT_TRANSPORT=log` locally). The first screening lives in member-service and is not published as `screening.decided.v1` yet. Member events come back with an outbox when a Phase 2 service needs them.
+**As built:** identity-service publishes the `user.*`, `hub.*`, `role.*` and `audit.recorded.v1` events; nothing consumes them yet. member-service has no outbox and publishes and consumes no events. Its modules share one database, so a screening decision or a payment verification changes the next module's state in the same transaction instead of through an event.
 
 ## 3. API conventions
 
 - **Base paths**: public `/v1/...` through the gateway. Service-only paths are `/internal/...` (events, jobs, sync reads).
 - **IDs**: UUIDv7. **Member number** (`memberNumber`) is the business ID shown to humans.
-- **Pagination**: cursor-based, `?cursor=&limit=` (max 100) → `{ items, nextCursor }`.
+- **Pagination**: cursor-based, `?cursor=&limit=` (max 100) → `{ items, nextCursor }` (`Page` in `@repo/contracts`).
 - **Filtering**: `?hubId=&status=&q=`. Sorting: `?sort=-createdAt`.
-- **Idempotency**: every non-safe mobile request (`POST`, plus `PUT` submits) **must** send `Idempotency-Key: <uuid>`. `service-kit` stores `(key, userId, route) → response` for 24 h. A replay returns the stored response.
-- **Concurrency**: mutable aggregates have a `version` column. Updates send `If-Match: "<version>"` and get `412` on conflict (PO report W7: "concurrent update").
+- **Idempotency**: both clients send `Idempotency-Key: <uuid>` on every write. `service-kit`'s `idempotency()` stores `(key, userId, route) → response` for 24 h and replays it. Only identity-service mounts it today; member-service makes its writes safe to repeat instead: a second verify of a verified profile or of a paid invoice returns the current state, and unique indexes stop duplicates.
+- **Concurrency** (**planned**): `service-kit` has `requireIfMatch`, `assertVersion` and `setEtag` for `If-Match` → `412`, and identity tables carry `versi`, but no route uses them yet. member-service serialises the writes that must not race with row locks and advisory locks (Member ID and invoice numbers).
 - **Errors**: RFC 9457 `application/problem+json`:
 
 ```json
 {
-  "type": "https://errors.longevityhub.id/membership/payment-not-verified",
+  "type": "https://errors.longevityhub.id/membership-payment-not-verified",
   "title": "Payment not verified",
   "status": 409,
   "code": "MEMBERSHIP_PAYMENT_NOT_VERIFIED",
@@ -186,32 +203,33 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 ```
 
 - **Time**: store `timestamptz` in UTC and display it in the **hub's timezone** (`zona_waktu` on the hub: WIB `Asia/Jakarta`, WITA `Asia/Makassar`, WIT `Asia/Jayapura`; SRS B2). Business dates such as activity dates are `date` values local to the hub. "Late" is evaluated in that timezone. `NULL`, zero, `N/A` and "unknown" are stored as **different states** (SRS B2).
-- **OpenAPI**: each service serves `/openapi.json` (internal). The gateway combines the public docs at `/v1/docs` (dev/staging only).
+- **OpenAPI**: each service serves `/openapi.json` and `/docs` when enabled (off in production by default). The gateway merges them at `/v1/openapi.json` and `/v1/docs`.
 
 ## 4. Audit
 
-- `service-kit` exposes `audit(tx, { action, entity, entityId, before, after, reason, source })`. In the **same transaction** it writes (1) a row in the service's own append-only `log_audit` table, and (2) an `audit.recorded.v1` outbox row. The service-local table is the source of truth, so audit works from Phase 1 before reporting-service exists. reporting-service later merges all of them into one cross-service view (backfilled from each service's `log_audit`).
+- identity-service calls `service-kit`'s `audit(tx, ctx, { action, entity, entityId, hubId, before, after, reason })`. In the **same transaction** it writes (1) a row in the service's own `log_audit` table and (2) an `audit.recorded.v1` outbox row.
+- member-service writes `log_audit` through `recordAudit()` in `src/shared/data.ts`, in the same transaction as the change, without an event. The service-local table is the source of truth; a cross-service audit view in reporting-service is **planned**.
 - Audit payloads are the **only events allowed to carry field-level diffs**. Clinical fields are recorded as `"[clinical]"` placeholders with only the `screeningId`/`version` reference. The full clinical history stays in screening-service's append-only tables.
-- `log_audit` tables are append-only: the service DB user has `INSERT`/`SELECT` only on them (no `UPDATE`/`DELETE`). Required fields (X-R03): user, time, object, before/after, reason, source.
+- `log_audit` tables are append-only by convention: no code updates or deletes them. Revoking `UPDATE`/`DELETE` from the service DB user is **planned**. Required fields (X-R03): user, time, object, before/after, reason, source.
 - These actions **must** be audited: login/MFA changes, role/hub changes, registration verify/reject, Member ID issue, every screening decision/referral/restriction, invoice issue/void, payment verify/reject, membership status changes, passport issue, entry revisions after submit, plan version changes, review decisions, attendance edits, exports, and document downloads of clinical/identity files.
 
 ## 5. Observability
 
-- **Logs**: pino JSON with `severity`, `message`, `logging.googleapis.com/trace`, `requestId`, `userId`, `hubId`, `route`, `status`, `latencyMs`. PII is **redacted** by default (redact paths in `service-kit`).
-- **Traces**: OpenTelemetry SDK with auto-instrumentation for HTTP and pg, exporting to Cloud Trace. `traceparent` is propagated through Pub/Sub attributes.
-- **Metrics/alerts** (Cloud Monitoring): 5xx rate > 2 % (5 min), p95 latency > 1.5 s, DLQ depth > 0, outbox lag > 5 min, Cloud SQL CPU > 80 %, failed login spikes, budget alerts.
+- **Logs**: pino JSON with a Cloud Logging `severity`, plus `requestId`, route, status and latency. PII is **redacted** by default (`REDACT_PATHS` in `service-kit`). `x-request-id` and `traceparent` are propagated from the gateway to the services.
+- **Traces** (**planned**): OpenTelemetry SDK with HTTP and pg instrumentation exporting to Cloud Trace. Not installed yet.
+- **Metrics/alerts** (**planned**, Cloud Monitoring): 5xx rate > 2 % (5 min), p95 latency > 1.5 s, DLQ depth > 0, outbox lag > 5 min, Cloud SQL CPU > 80 %, failed login spikes, budget alerts.
 - **Health**: `GET /healthz` (liveness, no dependencies) and `GET /readyz` (DB ping, used by Cloud Run startup probe).
 
 ## 6. Security & privacy
 
 - **Data residency**: everything runs in `asia-southeast2` (Jakarta), as UU PDP No. 27/2022 requires.
-- **Clinical data isolation**: clinical notes, exam results and referral letters live **only** in screening-service's DB and bucket prefix. Other services see `clinicalStatus` + `hasRestrictions` + `restrictionCodes`, never notes.
-- **PII**: NIK, DOB, phone, address and emergency contacts live only in member-service. NIK is stored encrypted (application-level AES-GCM, key in Secret Manager) plus a separate HMAC for duplicate lookup.
-- **Documents**: private bucket with uniform bucket-level access, objects keyed `{service}/{hubId}/{memberId}/{uuid}`. Upload is a signed PUT valid for 10 min. Download is a signed GET valid for 5 min, issued only after an authorization check. Allowed content types are restricted, with a 10 MB cap.
+- **Clinical data isolation**: the first screening (`skrining_awal`) lives in `member_db`, readable only through the `screening` module's `DOKTER` routes and the member's own summary. Moving clinical data into its own database (screening-service) is **planned** with the full clinical flow.
+- **PII**: NIK, DOB, address and emergency contacts live only in member-service; phone and email live in identity-service. NIK is stored as plain text with a partial unique index. Encrypting it with `service-kit`'s `createFieldCipher` (AES-GCM) plus a `createLookupHasher` HMAC for duplicate lookup is **planned**; identity already uses both for TOTP secrets.
+- **Documents**: private bucket, objects keyed `{service}/{hubId}/{ownerId}/{objectId}` (`tanpa-hub` when there is no hub). Upload is a signed PUT valid for 10 min, confirmed by a second call that checks the stored object. Download is a signed GET valid for 5 min, issued only after an authorization check. Allowed content types are restricted, with a 10 MB cap (5 MB for community session images).
 - **Secrets**: Secret Manager, mounted as env vars at deploy. No secrets in the repo or images.
-- **Transport**: HTTPS only. The gateway sets strict CORS (none needed for native) and security headers.
-- **Rate limiting** (gateway): per-IP and per-user token bucket, in memory per instance (MVP, no Redis). Stricter limits on `/v1/auth/*`. Cloud Armor can be added later.
-- **Least privilege**: each service has its own runtime service account, DB user (owner of its own DB only), and bucket prefix condition.
+- **Transport**: HTTPS only. Every service sets Hono `secureHeaders()`; no CORS is configured because the dashboard calls the gateway from the server.
+- **Rate limiting** (gateway): fixed windows in memory per instance (MVP, no Redis): per IP on `/v1/auth/sign-up` (per hour) and `/v1/auth/sign-in` (per minute), and per user on every other `/v1` route. Cloud Armor can be added later.
+- **Least privilege**: each service has its own DB user that owns only its database. Per-service runtime service accounts and bucket prefix conditions are **planned** with the GCP environments.
 - **Environments**: Dev/Staging uses **synthetic data only** (PO report requirement).
 
 ## 7. Language & naming convention
@@ -246,6 +264,6 @@ export const memberProfile = pgTable("profil_member", {
 Rules:
 
 - Every domain term gets one entry in [glossary.md](./glossary.md) (EN code name ↔ ID DB name ↔ SRS term). Add the entry in the same PR that adds the column.
-- Standard columns on every domain table: `id`, `dibuat_pada`, `diperbarui_pada`, `dibuat_oleh`, `diperbarui_oleh`, `versi` (optimistic lock).
+- Standard columns: identity tables use `service-kit`'s `baseColumns()` (`id`, `dibuat_pada`, `diperbarui_pada`, `dibuat_oleh`, `diperbarui_oleh`, `versi`). member-service tables use `id()` and `timestamps()` from its `db/schema.ts` (`id`, `dibuat_pada`, `diperbarui_pada`).
 - Enum values are never translated in code. The app shows them through a label map (`TERVERIFIKASI` → "Terverifikasi").
 - Raw SQL (migrations, reports) uses the Indonesian names, and the glossary is the reference.

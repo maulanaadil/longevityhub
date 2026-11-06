@@ -1,6 +1,6 @@
 # screening-service
 
-> **Phase 1 note:** this service is not built yet. The first screening (`skrining_awal`: due date, decision `LAYAK` / `LAYAK_BERSYARAT` / `DITUNDA` / `DIRUJUK`, health notes, restrictions) currently lives in [member-service](./member-service.md) to avoid a new service in Phase 1. This document describes the future home of screening, built when the full clinical flow (H/K/M, exam form, referrals, versions) arrives.
+> **As built:** this service is not built. The first screening (`skrining_awal`) lives in the member-service `screening` module: the member fills health info and books a `SKRINING` visit, and a `DOKTER` records the result (`status_kesehatan` `HIJAU` / `KUNING` / `MERAH`, `arahan_skrining`, notes) and closes it (`MENUNGGU_SKRINING` → `SELESAI`). This document describes the future home of screening, built when the full clinical flow (H/K/M versions, exam form, referrals) arrives.
 
 |                     |                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------- |

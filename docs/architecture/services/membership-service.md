@@ -1,5 +1,7 @@
 # membership-service
 
+> **As built:** not a separate service. Packages, invoices, payment proofs and membership periods live in the member-service modules `packages` (`paket`, `harga_paket`), `invoices` (`tagihan`, `bukti_pembayaran`; `status_tagihan`, `status_bukti`) and `membership` (`periode_membership`, active by its `mulai`–`berakhir` dates, no status column). A Hub Admin verifies payment proofs; no route grants `FINANCE` yet. Verifying a proof marks the invoice `LUNAS` and creates the membership period and the `paspor_sehat` in one transaction. Routes and columns: [member-service](./member-service.md); flow: [golden-path D](../golden-path.md#d-package--invoice--payment--membership-flow-04). The rest of this document is the target design for when membership becomes its own service.
+
 |                     |                                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- |
 | **Bounded context** | Membership & dues (Membership & Iuran)                                                                        |

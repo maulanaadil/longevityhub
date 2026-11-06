@@ -1,5 +1,7 @@
 # program-service
 
+> **As built:** not a separate service. The member-service `program` module owns `program_member` (`status_program`: `MENUNGGU_PROGRAM` → `MENUNGGU_PERSETUJUAN` → `PERLU_REVISI` / `PILIH_COACH` → `MENUNGGU_JADWAL` → `BERJALAN`) and `versi_program` (the doctor's exercise, diet and supplement plan, approved or rejected by the member). The `coaching` module books coaching sessions. Weekly tasks, evidence, reviews, M5 compliance and closure are **not built**. Routes and columns: [member-service](./member-service.md#program-order-after-ketentuan--persetujuan); flow: [golden-path C and E](../golden-path.md#c-agreements--program-order--coach-choice-flows-0506). The rest of this document is the target design.
+
 |                     |                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------- |
 | **Bounded context** | 12-week Hub program: plan, tasks, evidence, coach review, evaluation                              |

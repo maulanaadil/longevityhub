@@ -1,159 +1,152 @@
 # Golden Path: End-to-End Flow
 
-This file traces one person through flows 01–07 and shows which service owns each step. Solid arrows are sync HTTP calls. Dashed arrows are async events over Pub/Sub. The gateway sits in front of every app call and is left out of the diagrams for readability.
+This file traces one person through the flows the code supports today and shows which module owns each step. Every arrow is a sync HTTP call: member-service modules share one database, so one module's change reaches the next in the same transaction, not through an event. The gateway sits in front of every app call and is left out of the diagrams for readability. Section F lists the flows that are still planned.
 
-## A. Non-Member → Calon Member → Member Terverifikasi → skrining awal (flows 01–03, **Phase 1**)
+## A. Non-Member → Calon Member → Member Terverifikasi (flows 01–02)
 
-Short onboarding, Admin hub verification and the first screening. Details are in [member-service](./services/member-service.md) and [Phase 1](../roadmap/phase-1-registration.md). member-service has no events yet, so this flow is sync only.
+Details are in [member-service](./services/member-service.md) and [Phase 1](../roadmap/phase-1-registration.md).
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor M as Non-Member / Calon Member (app)
   actor A as Admin hub (ADMIN_CRM / HUB_LEAD)
-  actor D as Doctor
   participant ID as identity
-  participant MEM as member
+  participant MEM as member-service
 
   Note over M: onboarding: name → DOB → sex → hub → phone (+ email) → password
   M->>ID: POST /v1/auth/sign-up
   ID-->>M: session (role MEMBER)
   M->>MEM: POST /v1/me/registration {fullName, birthDate, sex, hubId}
   MEM->>ID: GET /internal/users/:id (copy phone)
-  Note over MEM: profil_member MENUNGGU_VERIFIKASI (Calon Member)
+  Note over MEM: registration: profil_member MENUNGGU_VERIFIKASI
+  M->>MEM: POST /v1/me/registration/documents/upload-url → PUT to GCS → /confirm (KTP, video)
   A->>MEM: GET /v1/registrations?status=MENUNGGU_VERIFIKASI
   alt reject
     A->>MEM: POST /v1/registrations/:id/reject {reason}
     Note over MEM: DITOLAK + alasan_penolakan (account stays active)
+    M->>MEM: POST /v1/me/registration/reapply
   else verify
     A->>MEM: POST /v1/registrations/:id/verify
-    MEM->>MEM: tx: advisory lock → nomor_member → TERVERIFIKASI<br/>+ skrining_awal MENUNGGU_SKRINING (tenggat +2 business days)
+    MEM->>MEM: tx: advisory lock → nomor_member → TERVERIFIKASI<br/>+ skrining_awal MENUNGGU_SKRINING (due +2 business days)
+  end
+```
+
+## B. Skrining awal (flow 03)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor M as Member (app)
+  actor A as Admin hub
+  actor D as Doctor
+  participant MEM as member-service
+
+  M->>MEM: PUT /v1/me/screening/health-info
+  M->>MEM: GET /v1/me/screening/visit-options → PUT /v1/me/screening/visit
+  Note over MEM: schedules: jadwal_member SKRINING TERJADWAL
+  opt Admin books or moves the visit
+    A->>MEM: POST /v1/schedules · PATCH /v1/schedules/:id
   end
   D->>MEM: GET /v1/screenings?status=MENUNGGU_SKRINING (earliest due first)
-  D->>MEM: POST /v1/screenings/:id/decision {LAYAK | LAYAK_BERSYARAT | DITUNDA | DIRUJUK}
-  Note over MEM: skrining_awal SELESAI
-  M->>MEM: GET /v1/me/registration (status, Member ID, screening)
+  D->>MEM: POST /v1/screenings/:id/decision {healthStatus HIJAU | KUNING | MERAH, directive, notes}
+  Note over MEM: screening: skrining_awal SELESAI
 ```
 
-## B. Screening → Membership → Payment → Activation (flows 03–04, W2–W4)
+## C. Agreements → program order → coach choice (flows 05–06)
 
 ```mermaid
 sequenceDiagram
   autonumber
+  actor M as Member (app)
   actor D as Doctor
-  actor M as Member (app)
-  actor HA as Hub Admin
-  actor F as Finance
-  participant SCR as screening
-  participant MS as membership
-  participant NOT as notification
+  participant MEM as member-service
 
-  D->>SCR: GET /screenings/queue
-  D->>SCR: PUT /screenings/:id/exam
-  D->>SCR: POST /screenings/:id/decision {KUNING, restrictions, monitoring}
-  SCR--)MS: screening.decided (status, restrictionCodes) → projection
-  SCR--)NOT: screening.decided → member: "result available"
-  HA->>MS: POST /memberships {package, hub, period}
-  MS--)NOT: invoice.issued → member
-  M->>MS: POST /invoices/:id/payments (proof via signed URL)
-  MS--)NOT: payment.submitted → Finance queue
-  F->>MS: POST /payments/:id/verify {APPROVED}
-  MS->>MS: invoice PAID → evaluate gates (registration ✓, paid ✓, clinical policy ✓)
-  MS--)NOT: membership.activated
-  Note over MS: If clinical = MERAH or invoice not PAID,<br/>the period stays PENDING_ACTIVATION and lists the unmet gates
-```
-
-## C. Paspor Sehat → Readiness → Program start (flows 05–06, W3–W5)
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor C as Coach / Hub Admin
-  actor M as Member (app)
-  participant MS as membership
-  participant PASS as passport
-  participant PROG as program
-
-  MS--)PASS: membership.activated → projection
-  MS--)PROG: membership.activated → projection
-  C->>PASS: POST /passports (DRAFT)
-  C->>PASS: PUT baseline per domain, PUT targets (≤3)
-  M->>PASS: POST /consents (accept)
-  C->>PASS: confirm teach-back, POST /readiness
-  C->>PASS: POST /passports/:id/issue
-  PASS->>PASS: check prerequisites (registration, membership ACTIVE, clinical ≠ MERAH, baseline, targets, consent, readiness)
-  PASS--)PROG: passport.issued + passport.readiness_confirmed
-  C->>PROG: POST /enrollments (coach) → POST /plans (v1)
-  C->>PROG: POST /enrollments/:id/start
-  PROG->>PROG: start gate (membership, passport ISSUED, readiness, clinical, plan, coach)
-  PROG--)PROG: program.started → materialize week-1 tasks
-```
-
-## D. Weekly loop (flow 06, W4–W7)
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor M as Member (app)
-  actor C as Coach
-  participant PASS as passport
-  participant PROG as program
-  participant COMM as community
-  participant REP as reporting
-  participant SCH as Cloud Scheduler
-
-  loop every day
-    M->>PASS: PUT /entries/2026-11-10 (draft, autosave)
-    M->>PASS: POST /entries/2026-11-10/submit (first_complete_at)
-    SCH->>PASS: /internal/jobs/entry-reminders → passport.entry_missing
-    SCH->>PROG: /internal/jobs/materialize-tasks (DUE / MISSED)
-    M->>PROG: POST /tasks/:id/evidence
+  M->>MEM: POST /v1/me/agreements (one decision per document, in order)
+  Note over MEM: agreements → program: program_member MENUNGGU_PROGRAM<br/>+ notifikasi ORDER_PROGRAM to the hub's doctors
+  D->>MEM: POST /v1/programs/:id/versions (versi_program N)
+  Note over MEM: MENUNGGU_PERSETUJUAN
+  M->>MEM: POST /v1/me/program/decision
+  alt DITOLAK
+    Note over MEM: PERLU_REVISI → the doctor submits a new version
+  else DISETUJUI
+    Note over MEM: PILIH_COACH
+    M->>MEM: GET /v1/me/program/coaches → PUT /v1/me/program/coach
+    Note over MEM: MENUNGGU_JADWAL, coach copied to the active periode_membership
   end
-  M->>COMM: POST /community/events/:id/registrations (capacity-safe)
-  C->>COMM: PUT /community/events/:id/attendance (H/A)
-  loop every week
-    C->>PASS: POST /entries/:id/review
-    C->>PROG: POST /reviews/:enrollmentId/weeks/:week
-    SCH->>PASS: compliance-recompute → compliance.snapshot_updated
-    SCH->>COMM: weekly-summary → community.participation_summarized
-  end
-  PASS--)REP: entries, compliance
-  PROG--)REP: tasks, reviews
-  COMM--)REP: registrations, attendance
-  Note over REP: Member 360° and action center update (eventually consistent)
 ```
 
-## E. Evaluation & closure (flow 07, W7)
+## D. Package → invoice → payment → membership (flow 04)
+
+A verified member can buy a package at any point after verification; the program cannot start until the membership is active.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  actor C as Coach
-  actor D as Doctor
-  participant PROG as program
-  participant SCR as screening
-  participant PASS as passport
-  participant REP as reporting
+  actor M as Member (app)
+  actor A as Admin hub
+  participant MEM as member-service
 
-  PROG->>PROG: week 12 ends → EVALUATION (week-rollover job)
-  C->>REP: GET compliance summary (M3 + M5 + M4)
-  C->>SCR: POST /screenings (reassessment request), if needed
-  D->>SCR: POST /screenings/:id/decision (new version)
-  C->>PROG: POST /enrollments/:id/evaluation {outcomes, recommendations}
-  PROG--)PASS: program.completed → passport CLOSED (or renewed for next cycle)
-  PROG--)REP: program.completed → Member 360° updated
+  M->>MEM: GET /v1/packages → POST /v1/me/invoices {packageId, period}
+  Note over MEM: invoices: tagihan MENUNGGU_PEMBAYARAN (INV-{HUB}-{YYMM}-{SEQ5})
+  M->>MEM: POST /v1/me/invoices/:id/proofs/upload-url → PUT to GCS → /confirm
+  Note over MEM: tagihan MENUNGGU_VERIFIKASI, bukti_pembayaran MENUNGGU_VERIFIKASI
+  A->>MEM: GET /v1/invoices?status=MENUNGGU_VERIFIKASI
+  alt reject proof
+    A->>MEM: POST /v1/invoices/:id/reject-proof {reason}
+    Note over MEM: bukti DITOLAK, tagihan back to MENUNGGU_PEMBAYARAN
+  else verify
+    A->>MEM: POST /v1/invoices/:id/verify
+    MEM->>MEM: tx: tagihan LUNAS → membership: periode_membership (mulai–berakhir)<br/>+ passport: paspor_sehat
+    Note over MEM: program already MENUNGGU_JADWAL → notifikasi PERLU_JADWAL_PELAKSANAAN to Admin hub
+  end
+  M->>MEM: PUT /v1/me/passport-data · POST /v1/me/onboarding
 ```
+
+## E. Baseline, program start and community (flows 05–06)
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor M as Member (app)
+  actor C as Health Coach
+  actor A as Admin hub
+  participant MEM as member-service
+
+  C->>MEM: GET /v1/schedules/pending-baseline
+  C->>MEM: PUT /v1/members/:id/baseline/:domain (8 domains)
+  C->>MEM: POST /v1/members/:id/baseline/:domain/validate
+  M->>MEM: GET /v1/me/baseline
+  M->>MEM: GET /v1/me/coaching/options → PUT /v1/me/coaching/session
+  A->>MEM: POST /v1/programs/:id/implementation {12-week period}
+  Note over MEM: needs MENUNGGU_JADWAL + an active membership → BERJALAN
+  A->>MEM: POST /v1/community-events (+ images) · PATCH · /cancel
+  Note over MEM: community: enrols every member whose BERJALAN program covers the session date<br/>+ notifikasi SESI_KOMUNITAS
+  M->>MEM: GET /v1/me/community-events
+  C->>MEM: PUT /v1/community-events/:id/attendance (HADIR / TIDAK_HADIR / IZIN)
+```
+
+## F. Planned, not built
+
+These steps keep their target design in the per-service docs:
+
+- **Daily Paspor Sehat entries, review and M3 compliance**: [passport](./services/passport-service.md).
+- **Weekly tasks, evidence, coach review, evaluation and closure**: [program](./services/program-service.md).
+- **Full clinical screening** (exam form, versioned H/K/M decisions, referrals, restrictions): [screening](./services/screening-service.md).
+- **Member sign-up for community sessions with capacity**: [community](./services/community-service.md). Today members with a running program are enrolled automatically and staff record attendance.
+- **Member 360°, action center, exports and the cross-service audit view**: [reporting](./services/reporting-service.md).
+- **Follow-up tasks** (tindak lanjut): task-service, see [README §5](./README.md#planned-not-built).
 
 ## Status independence: example
 
-| Moment                             | registration    | clinical         | membership         | program   |
-| ---------------------------------- | --------------- | ---------------- | ------------------ | --------- |
-| Signed up (Calon Member)           | BELUM_LENGKAP   | —                | —                  | —         |
-| Submitted, waiting for review      | MENUNGGU_REVIEW | —                | —                  | —         |
-| Verified, Member ID issued         | TERVERIFIKASI   | BELUM_DISKRINING | —                  | —         |
-| Doctor says MERAH, invoice paid    | TERVERIFIKASI   | MERAH            | TIDAK_AKTIF        | —         |
-| Doctor re-assesses → KUNING        | TERVERIFIKASI   | KUNING           | AKTIF              | —         |
-| Passport issued, enrolled          | TERVERIFIKASI   | KUNING           | AKTIF              | PERSIAPAN |
-| Program started                    | TERVERIFIKASI   | KUNING           | AKTIF              | BERJALAN  |
-| Membership paused                  | TERVERIFIKASI   | KUNING           | TIDAK_AKTIF (JEDA) | JEDA      |
-| 12 weeks done, monthly still valid | TERVERIFIKASI   | KUNING           | AKTIF (SRS M2-T05) | SELESAI   |
+Each column is owned by one module, and none of them is derived from another.
+
+| Moment                         | registration (`status_registrasi`) | screening (`status_skrining` / `status_kesehatan`) | invoice (`status_tagihan`) | membership (`periode_membership`)    | program (`status_program`) |
+| ------------------------------ | ---------------------------------- | -------------------------------------------------- | -------------------------- | ------------------------------------ | -------------------------- |
+| Registered, waiting for review | MENUNGGU_VERIFIKASI                | —                                                  | —                          | —                                    | —                          |
+| Verified, Member ID issued     | TERVERIFIKASI                      | MENUNGGU_SKRINING                                  | —                          | —                                    | —                          |
+| Doctor decides KUNING          | TERVERIFIKASI                      | SELESAI / KUNING                                   | —                          | —                                    | —                          |
+| Agreements signed              | TERVERIFIKASI                      | SELESAI / KUNING                                   | —                          | —                                    | MENUNGGU_PROGRAM           |
+| Proof uploaded, coach chosen   | TERVERIFIKASI                      | SELESAI / KUNING                                   | MENUNGGU_VERIFIKASI        | —                                    | MENUNGGU_JADWAL            |
+| Proof verified                 | TERVERIFIKASI                      | SELESAI / KUNING                                   | LUNAS                      | active (today in `mulai`–`berakhir`) | MENUNGGU_JADWAL            |
+| Program scheduled by Admin hub | TERVERIFIKASI                      | SELESAI / KUNING                                   | LUNAS                      | active                               | BERJALAN                   |

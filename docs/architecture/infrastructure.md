@@ -1,8 +1,10 @@
 # Infrastructure, Environments & Delivery
 
+> **As built (6 Nov 2026):** there is no GCP environment yet. The code runs locally (§4), and CI verifies every pull request and builds the service images on push to `dev` and `main` (§3). §1–§2 and §5–§6 are the **planned** target for when the GCP staging project exists (P1-D11). They still assume the v0.2 split into 11 services; with today's 3 services (gateway, identity-service, member-service) the Cloud Run, Cloud SQL connection and cost numbers are lower.
+
 This follows the PO report's minimal infrastructure: **Cloud Run + Cloud SQL Postgres + Cloud Storage + Secret Manager + GitHub Actions**, with no GKE, Redis, Cloud Build or Cloud Deploy. The microservice split adds **Pub/Sub** and **Cloud Scheduler**.
 
-## 1. Environments
+## 1. Environments (planned)
 
 |                | Dev/Staging                                      | Production                                               |
 | -------------- | ------------------------------------------------ | -------------------------------------------------------- |
@@ -14,7 +16,7 @@ This follows the PO report's minimal infrastructure: **Cloud Run + Cloud SQL Pos
 | Bucket         | `lh-staging-documents` (private)                 | `lh-prod-documents` (private, versioning on)             |
 | Deploy trigger | merge to `main`                                  | git tag `v*` + manual approval (GitHub Environment)      |
 
-## 2. Resource map per environment
+## 2. Resource map per environment (planned)
 
 ```
 Cloud Run services (ingress: all, auth: IAM except gateway)
@@ -58,42 +60,70 @@ Ten services share one instance, so connections are the main limit. Cloud Run co
 
 ## 3. CI/CD (GitHub Actions)
 
+### Built
+
+| Workflow        | Trigger                   | Does                                                                                                                                                                   |
+| --------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml` verify | PRs, push to `dev`/`main` | `bun install --frozen-lockfile` → `turbo run lint check-types` → drizzle migration drift check → `turbo run test` → `turbo run build`                                  |
+| `ci.yml` images | push to `dev` and `main`  | `docker build` of `gateway`, `identity-service` and `member-service` from the root `Dockerfile` (`SERVICE` and `SERVICE_DIR` build args). Images are built, not pushed |
+| `pr-policy.yml` | pull requests             | Conventional Commits title; only `dev` may merge into `main`                                                                                                           |
+
+Branch protection is not configured on `main` or `dev`, so these checks are advisory until it is.
+
+### Planned
+
 ```mermaid
 flowchart LR
-  PR[Pull request] --> CI["turbo run lint check-types test --affected<br/>+ contract tests + drizzle migration check"]
-  CI -->|merge main| BUILD["docker build (affected services)<br/>push → Artifact Registry"]
+  PR[Pull request] --> CI["verify (built)"]
+  CI -->|merge dev| BUILD["docker build (built)<br/>push → Artifact Registry"]
   BUILD --> MIG[Cloud Run job: migrate]
   MIG --> DEP[gcloud run deploy staging]
   DEP --> SMOKE[smoke tests via gateway]
-  SMOKE -->|tag v*| APPROVE{{manual approval}}
+  SMOKE -->|dev → main, tag v*| APPROVE{{manual approval}}
   APPROVE --> PROD[migrate + deploy prod]
 ```
 
 - Auth to GCP uses **Workload Identity Federation** (no JSON keys), as the PO report requires.
-- Images are multi-stage: `bun install --frozen-lockfile` → `turbo prune <service> --docker` → build → `node:24-slim` runtime, non-root user.
+- Images (built today) are multi-stage: `turbo prune <service> --docker` → `bun install --frozen-lockfile` and build → `node:24-slim` runtime as the non-root `node` user.
 - Migrations are **forward-only** and backward-compatible (expand → migrate → contract), so old and new revisions can run side by side during rollout.
 - Pub/Sub topics, subscriptions and Scheduler jobs are declared in `infra/` (Terraform, or `gcloud` scripts for MVP speed) and applied by the same pipeline.
 
 ## 4. Local development
 
-`docker compose up` gives you:
+Docker only provides infrastructure; the apps run as local Bun processes with hot reload (AGENTS.md: do not build or run service containers for local work).
 
-| Container                                                   | Purpose                                                                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `postgres:16`                                               | init script creates the databases and users for the services in the current phase (Phase 1: `identity_db`, `member_db`)              |
-| `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` | Pub/Sub emulator, with topics and subscriptions created by `scripts/dev-pubsub.ts` and pushing to `localhost:<port>/internal/events` |
+| Container (`docker-compose.yml`)                          | Port    | Purpose                                                                                                 |
+| --------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `postgres:16-alpine`                                      | `54321` | `docker/postgres/init.sql` creates `identity_db` and `member_db`, each with its own user, and `pg_trgm` |
+| `fsouza/fake-gcs-server`                                  | `4443`  | Cloud Storage stand-in for signed uploads and downloads                                                 |
+| `google-cloud-cli:emulators` (profile `pubsub`, optional) | `8085`  | Pub/Sub emulator for `EVENT_TRANSPORT=pubsub`; topics via `bun run --cwd packages/events dev:pubsub`    |
 
-`bun run dev` → `turbo run dev` starts the gateway and all services with `tsx watch` on fixed ports (gateway 8080, services 8081–8089). Internal auth is relaxed in local mode: `service-kit` accepts a dev header instead of Google ID tokens, and this mode is impossible to enable when `NODE_ENV=production`. The Expo app points to `http://<lan-ip>:8080`.
+```sh
+bun run infra:up                # docker compose up -d
+bun run db:migrate && bun run seed
+bun run dev                     # turbo run dev
+bun run --cwd apps/mobile start # Metro
+```
 
-Seed scripts (`bun run seed`) create hubs, staff for every role with TOTP secrets printed to the console, packages, a passport template, compliance rule v1, and synthetic members at each lifecycle stage.
+| Process          | Port   |
+| ---------------- | ------ |
+| gateway          | `8080` |
+| identity-service | `8081` |
+| member-service   | `8082` |
+| dashboard        | `3000` |
+| Metro (Expo)     | `8090` |
 
-## 5. Backup & recovery
+Conductor workspaces run the same commands through `.conductor/settings.toml`. Services use `tsx watch` with `.env` copied from `.env.example`. Internal auth runs in `dev` mode (an `x-internal-caller` header instead of a Google ID token), which `service-kit` refuses when `NODE_ENV=production`. Events default to `EVENT_TRANSPORT=log`. The Expo app points to `http://<lan-ip>:8080`.
+
+`bun run seed` creates the pilot hubs (`JKT01`, `DPS01`), one staff user per hub role with TOTP enabled (secrets printed to the console), and the packages. The `longevityhub-demo` and `verify-longevityhub` skills in `.agents/skills` drive a running stack.
+
+## 5. Backup & recovery (planned)
 
 - Cloud SQL automated daily backups + PITR (7 days) in prod. Staging keeps daily backups only.
 - **W7 restore drill**: restore prod-like staging into a clone instance, run smoke tests, and record RTO/RPO (PO gate W7).
 - The bucket uses object versioning in prod and a soft-delete policy.
 
-## 6. Cost changes vs the PO report (monthly, planning numbers)
+## 6. Cost changes vs the PO report (monthly, planning numbers for the v0.2 split)
 
 | Item                                      | PO report (Dev / Prod) | Blueprint (Dev / Prod)                                     | Note                                                                                                 |
 | ----------------------------------------- | ---------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
