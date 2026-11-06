@@ -30,8 +30,9 @@ Cloud SQL (Postgres 16)
   databases: identity_db, member_db, notification_db
   one DB user per service; each owns only its DB
 Pub/Sub
-  topics: identity-events, member-events (+ <topic>-dlq)
-  push subscription: notification--member, filtered to notification.requested.v1
+  topics: identity-service-events, member-service-events (+ <topic>-dlq)
+  push subscription: notification--member, filtered to notification.requested.v1,
+    dead-letter to <topic>-dlq after 5 attempts (rejected events answer 422)
 Cloud Scheduler (OIDC → /internal/jobs/*)
   member-service: outbox-sweep (every 1 min), events-prune (daily), entry-reminders,
     compliance-recompute, materialize-tasks, week-rollover, weekly-summary, complete-events,
