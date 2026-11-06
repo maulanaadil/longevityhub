@@ -31,7 +31,7 @@ export const submitAgreements = async (
   userId: string,
   input: SubmitAgreementsRequest,
 ) => {
-  const { view, ordered } = await withTransaction(deps.db, async (tx) => {
+  return withTransaction(deps.db, async (tx) => {
     const [row] = await tx
       .select({ p: profiles, s: screenings })
       .from(profiles)
@@ -93,7 +93,7 @@ export const submitAgreements = async (
       p,
       await latestAgreements(tx, p.id),
     );
-    if (ordered)
+    if (ordered) {
       await recordAudit(tx, ctx, {
         action: "program.ordered",
         entity: "program_member",
@@ -101,8 +101,8 @@ export const submitAgreements = async (
         hubId: p.hubId,
         after: { status: ordered.status },
       });
-    return { view: await profileView(tx, p), ordered };
+      await notifyProgramOrdered(deps, tx, ordered);
+    }
+    return profileView(tx, p);
   });
-  if (ordered) await notifyProgramOrdered(deps, ordered);
-  return view;
 };

@@ -20,6 +20,7 @@ import {
   type ActionContext,
   type DbOrTx,
   type Principal,
+  type Tx,
 } from "@repo/service-kit";
 import { communityEvents } from "../community/schema";
 import { hubRefs } from "../../db/schema";
@@ -75,31 +76,33 @@ export const openProgramOrder = async (
   return row ?? null;
 };
 
-export const notifyProgramOrdered = (deps: MemberDeps, program: ProgramRow) =>
-  hubStaffIds(deps, program.hubId, ["DOKTER"]).then((userIds) =>
-    notify(deps, {
-      userIds,
-      hubId: program.hubId,
-      type: "ORDER_PROGRAM",
-      copy: NOTIFICATION_COPY.ORDER_PROGRAM(),
-      target: programTarget(program.id),
-    }),
-  );
-
-/** Admin Hub can schedule the implementation once the coach is chosen and the membership is active. */
-export const notifyReadyForImplementation = (
+/** Looks staff up in identity inside the caller's transaction: if identity is down, the action fails and can be retried. */
+export const notifyProgramOrdered = async (
   deps: MemberDeps,
+  tx: Tx,
   program: ProgramRow,
 ) =>
-  hubStaffIds(deps, program.hubId, [...HUB_ADMIN_ROLES]).then((userIds) =>
-    notify(deps, {
-      userIds,
-      hubId: program.hubId,
-      type: "PERLU_JADWAL_PELAKSANAAN",
-      copy: NOTIFICATION_COPY.PERLU_JADWAL_PELAKSANAAN(),
-      target: programTarget(program.id),
-    }),
-  );
+  notify(tx, {
+    userIds: await hubStaffIds(deps, program.hubId, ["DOKTER"]),
+    hubId: program.hubId,
+    type: "ORDER_PROGRAM",
+    copy: NOTIFICATION_COPY.ORDER_PROGRAM(),
+    target: programTarget(program.id),
+  });
+
+/** Admin Hub can schedule the implementation once the coach is chosen and the membership is active. */
+const notifyReadyForImplementation = async (
+  deps: MemberDeps,
+  tx: Tx,
+  program: ProgramRow,
+) =>
+  notify(tx, {
+    userIds: await hubStaffIds(deps, program.hubId, [...HUB_ADMIN_ROLES]),
+    hubId: program.hubId,
+    type: "PERLU_JADWAL_PELAKSANAAN",
+    copy: NOTIFICATION_COPY.PERLU_JADWAL_PELAKSANAAN(),
+    target: programTarget(program.id),
+  });
 
 const lockProgram = async (tx: DbOrTx, programId: string) => {
   const [row] = await tx
@@ -281,7 +284,7 @@ export const submitVersion = async (
   content: ProgramContent,
 ) => {
   const authorName = await staffName(deps, actor.userId);
-  const result = await withTransaction(deps.db, async (tx) => {
+  await withTransaction(deps.db, async (tx) => {
     const p = await lockProgram(tx, programId);
     assertSameHub(actor, p.hubId, "PROGRAM_NOT_FOUND");
     assertStatus(p, [
@@ -304,11 +307,10 @@ export const submitVersion = async (
       createdBy: actor.userId,
       createdByName: authorName,
     });
-    const [updated] = await tx
+    await tx
       .update(programs)
       .set({ status: "MENUNGGU_PERSETUJUAN" })
-      .where(eq(programs.id, p.id))
-      .returning();
+      .where(eq(programs.id, p.id));
     await recordAudit(tx, ctx, {
       action: "program.version_submitted",
       entity: "program_member",
@@ -318,14 +320,13 @@ export const submitVersion = async (
       after: { status: "MENUNGGU_PERSETUJUAN", version },
     });
     const profile = await getProfile(tx, p.profileId);
-    return { program: updated!, memberUserId: profile.userId };
-  });
-  await notify(deps, {
-    userIds: [result.memberUserId],
-    hubId: result.program.hubId,
-    type: "PROGRAM_SIAP_DITINJAU",
-    copy: NOTIFICATION_COPY.PROGRAM_SIAP_DITINJAU(),
-    target: programTarget(result.program.id),
+    await notify(tx, {
+      userIds: [profile.userId],
+      hubId: p.hubId,
+      type: "PROGRAM_SIAP_DITINJAU",
+      copy: NOTIFICATION_COPY.PROGRAM_SIAP_DITINJAU(),
+      target: programTarget(p.id),
+    });
   });
   return programDetail(deps, actor, programId);
 };
@@ -338,7 +339,7 @@ export const decideProgram = async (
   input: ProgramDecisionRequest,
 ) => {
   const member = await memberProfile(deps.db, userId);
-  const result = await withTransaction(deps.db, async (tx) => {
+  await withTransaction(deps.db, async (tx) => {
     const p = await lockMemberProgram(tx, member.id);
     assertStatus(p, ["MENUNGGU_PERSETUJUAN"]);
     const [latest] = await tx
@@ -361,11 +362,7 @@ export const decideProgram = async (
       })
       .where(eq(programVersions.id, latest.id));
     const status: ProgramStatus = rejected ? "PERLU_REVISI" : "PILIH_COACH";
-    const [updated] = await tx
-      .update(programs)
-      .set({ status })
-      .where(eq(programs.id, p.id))
-      .returning();
+    await tx.update(programs).set({ status }).where(eq(programs.id, p.id));
     await recordAudit(tx, ctx, {
       action: rejected
         ? "program.rejected_by_member"
@@ -377,16 +374,15 @@ export const decideProgram = async (
       after: { status, version: latest.version },
       reason: rejected ? input.reason : undefined,
     });
-    return { program: updated!, authorId: latest.createdBy, rejected };
-  });
-  await notify(deps, {
-    userIds: [result.authorId],
-    hubId: result.program.hubId,
-    type: result.rejected ? "PROGRAM_DITOLAK" : "PROGRAM_DISETUJUI",
-    copy: result.rejected
-      ? NOTIFICATION_COPY.PROGRAM_DITOLAK()
-      : NOTIFICATION_COPY.PROGRAM_DISETUJUI(),
-    target: programTarget(result.program.id),
+    await notify(tx, {
+      userIds: [latest.createdBy],
+      hubId: p.hubId,
+      type: rejected ? "PROGRAM_DITOLAK" : "PROGRAM_DISETUJUI",
+      copy: rejected
+        ? NOTIFICATION_COPY.PROGRAM_DITOLAK()
+        : NOTIFICATION_COPY.PROGRAM_DISETUJUI(),
+      target: programTarget(p.id),
+    });
   });
   return profileView(deps.db, await getProfile(deps.db, member.id));
 };
@@ -409,7 +405,7 @@ export const chooseCoach = async (
     (c) => c.userId === coachUserId,
   );
   if (!coach) throw new AppError("COACH_NOT_FOUND");
-  const result = await withTransaction(deps.db, async (tx) => {
+  await withTransaction(deps.db, async (tx) => {
     const p = await lockMemberProgram(tx, member.id);
     assertStatus(p, ["PILIH_COACH", "MENUNGGU_JADWAL"]);
     const [updated] = await tx
@@ -441,28 +437,24 @@ export const chooseCoach = async (
       before: { status: p.status, coachUserId: p.coachUserId },
       after: { status: "MENUNGGU_JADWAL", coachUserId: coach.userId },
     });
-    return {
-      program: updated!,
-      firstChoice: p.status === "PILIH_COACH",
-      membershipActive: !!membership,
-    };
+    if (p.status === "PILIH_COACH" && membership && updated)
+      await notifyReadyForImplementation(deps, tx, updated);
   });
-  if (result.firstChoice && result.membershipActive)
-    await notifyReadyForImplementation(deps, result.program);
   return profileView(deps.db, await getProfile(deps.db, member.id));
 };
 
-/** Called after the invoice is paid: a member who already chose a coach is now ready to be scheduled. */
+/** Called in the invoice-paid transaction: a member who already chose a coach is now ready to be scheduled. */
 export const afterMembershipActivated = async (
   deps: MemberDeps,
+  tx: Tx,
   profileId: string,
 ) => {
-  const [p] = await deps.db
+  const [p] = await tx
     .select()
     .from(programs)
     .where(eq(programs.profileId, profileId));
   if (p?.status === "MENUNGGU_JADWAL")
-    await notifyReadyForImplementation(deps, p);
+    await notifyReadyForImplementation(deps, tx, p);
 };
 
 /** Admin Hub sets the 12-week period; the member joins every weekly sesi komunitas at the Hub inside it. */
@@ -473,7 +465,7 @@ export const scheduleImplementation = async (
   programId: string,
   input: ImplementationRequest,
 ) => {
-  const result = await withTransaction(deps.db, async (tx) => {
+  await withTransaction(deps.db, async (tx) => {
     const p = await lockProgram(tx, programId);
     assertSameHub(actor, p.hubId, "PROGRAM_NOT_FOUND");
     assertStatus(p, ["MENUNGGU_JADWAL"]);
@@ -517,7 +509,7 @@ export const scheduleImplementation = async (
       })
     ).map((j) => j.event);
 
-    const [updated] = await tx
+    await tx
       .update(programs)
       .set({
         status: "BERJALAN",
@@ -526,8 +518,7 @@ export const scheduleImplementation = async (
         scheduledBy: actor.userId,
         scheduledAt: new Date(),
       })
-      .where(eq(programs.id, p.id))
-      .returning();
+      .where(eq(programs.id, p.id));
     await recordAudit(tx, ctx, {
       action: "program.implementation_scheduled",
       entity: "program_member",
@@ -542,43 +533,35 @@ export const scheduleImplementation = async (
       },
     });
     const profile = await getProfile(tx, p.profileId);
-    return {
-      program: updated!,
-      memberUserId: profile.userId,
-      timezone,
-      joined,
-    };
-  });
-
-  const { program, timezone } = result;
-  const args = { startDate: program.startDate!, timezone };
-  await notify(deps, {
-    userIds: [result.memberUserId],
-    hubId: program.hubId,
-    type: "PROGRAM_BERJALAN",
-    copy: NOTIFICATION_COPY.PROGRAM_BERJALAN(args),
-    target: programTarget(program.id),
-  });
-  if (program.coachUserId)
-    await notify(deps, {
-      userIds: [program.coachUserId],
-      hubId: program.hubId,
+    const args = { startDate: input.startDate, timezone };
+    await notify(tx, {
+      userIds: [profile.userId],
+      hubId: p.hubId,
       type: "PROGRAM_BERJALAN",
-      copy: NOTIFICATION_COPY.PROGRAM_BERJALAN_COACH(args),
-      target: programTarget(program.id),
+      copy: NOTIFICATION_COPY.PROGRAM_BERJALAN(args),
+      target: programTarget(p.id),
     });
-  const first = result.joined[0];
-  if (first)
-    await notify(deps, {
-      userIds: [result.memberUserId],
-      hubId: program.hubId,
-      type: "SESI_KOMUNITAS",
-      copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
-        startsAt: first.startsAt,
-        location: first.location,
-        timezone,
-      }),
-      target: { kind: "COMMUNITY_EVENT", id: first.id },
-    });
+    if (p.coachUserId)
+      await notify(tx, {
+        userIds: [p.coachUserId],
+        hubId: p.hubId,
+        type: "PROGRAM_BERJALAN",
+        copy: NOTIFICATION_COPY.PROGRAM_BERJALAN_COACH(args),
+        target: programTarget(p.id),
+      });
+    const [first] = joined;
+    if (first)
+      await notify(tx, {
+        userIds: [profile.userId],
+        hubId: p.hubId,
+        type: "SESI_KOMUNITAS",
+        copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
+          startsAt: first.startsAt,
+          location: first.location,
+          timezone,
+        }),
+        target: { kind: "COMMUNITY_EVENT", id: first.id },
+      });
+  });
   return programDetail(deps, actor, programId);
 };

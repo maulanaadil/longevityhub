@@ -404,8 +404,7 @@ export const verifyInvoice = async (
   actor: Principal,
   invoiceId: string,
 ) => {
-  let activatedProfileId: string | null = null;
-  const view = await withTransaction(deps.db, async (tx) => {
+  return withTransaction(deps.db, async (tx) => {
     const row = await staffRow(tx, actor, invoiceId, { lock: true });
     if (row.inv.status === "LUNAS") return staffView(deps, tx, row);
     const proof = await latestWaitingProof(tx, row.inv.id);
@@ -430,12 +429,9 @@ export const verifyInvoice = async (
       before: { status: row.inv.status },
       after: { status: "LUNAS", proofId: proof.id, total: row.inv.total },
     });
-    activatedProfileId = row.inv.profileId;
+    await afterMembershipActivated(deps, tx, row.inv.profileId);
     return staffView(deps, tx, { ...row, inv: updated! });
   });
-  if (activatedProfileId)
-    await afterMembershipActivated(deps, activatedProfileId);
-  return view;
 };
 
 export const rejectProof = async (

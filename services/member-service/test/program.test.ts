@@ -2,8 +2,15 @@ import { eq, sql } from "drizzle-orm";
 import { decodeJwt } from "jose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MEAL_FOODS_MAX, MEAL_WATER_MAX_LITRES } from "@repo/contracts";
-import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
+import {
+  AppError,
+  atLocalTime,
+  localDate,
+  nextLocalDate,
+} from "@repo/service-kit";
 import { communityEvents } from "../src/modules/community/schema";
+import { invoices } from "../src/modules/invoices/schema";
+import { profiles } from "../src/modules/registration/schema";
 import { hubWeek } from "../src/modules/community/service";
 import { programWeek } from "../src/modules/coaching/service";
 import { setupMember } from "./helpers";
@@ -337,6 +344,56 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         rejectionReason: null,
       }),
     ]);
+  });
+
+  it("rolls the payment back when identity cannot name the Admin Hub to notify, so it can be retried", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await approvedMember(doctor);
+    t.coaches.push({
+      userId: m.admin.userId,
+      name: "Admin JKT",
+      email: "a@x",
+      hubId: t.hubA,
+      role: "ADMIN_CRM",
+    });
+    await t.call(
+      "PUT",
+      "/v1/me/program/coach",
+      { coachUserId: coach.userId },
+      { token: m.token },
+    );
+    const identity = t.deps.identity;
+    const client = identity.client;
+    identity.client = async <T>(url: string): Promise<T> => {
+      if (new URL(url).pathname === "/internal/staff")
+        throw new AppError("UPSTREAM_UNAVAILABLE");
+      return client<T>(url);
+    };
+
+    const down = await t.payInFull(m).finally(() => {
+      identity.client = client;
+    });
+
+    expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
+    expect((await inbox(m.admin.token)).items).toEqual([]);
+    const [invoice] = await t.db
+      .select({ id: invoices.id, status: invoices.status })
+      .from(invoices)
+      .innerJoin(profiles, eq(profiles.id, invoices.profileId))
+      .where(eq(profiles.id, m.profileId));
+    expect(invoice?.status).toBe("MENUNGGU_VERIFIKASI");
+
+    const retried = await t.call(
+      "POST",
+      `/v1/invoices/${invoice?.id}/verify`,
+      undefined,
+      { token: m.admin.token },
+    );
+    expect(retried.status).toBe(200);
+    expect(
+      (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
+    ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
   });
 
   it("needs an active membership and a start date from today to schedule the implementation", async () => {
@@ -810,6 +867,24 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     expect(cleared.body.notes).toBeNull();
     expect(cleared.body.imageUrl).toBeNull();
     expect(await changeNotices(m.token)).toHaveLength(2);
+  });
+
+  it("sends one change notice addressed to every enrolled member", async () => {
+    const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const session = await createSession(admin.token, inDays(2, "09:00"));
+    const eventId = session.body.items[0].eventId as string;
+    const a = await runningMember(doctor, coach);
+    const b = await runningMember(doctor, coach);
+
+    await edit(admin.token, eventId, { educationTopic: "Tidur berkualitas" });
+
+    const [notice] = await changeNotices(a.token);
+    expect(notice?.userIds.toSorted()).toEqual(
+      [a.userId, b.userId].toSorted(),
+    );
+    expect(await changeNotices(b.token)).toEqual([notice]);
   });
 
   it("keeps the new time inside the same Hub week and refuses a session that started or was cancelled", async () => {
