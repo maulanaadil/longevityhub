@@ -1,5 +1,7 @@
 # community-service
 
+> **As built:** not a separate service. The member-service `community` module owns `acara_komunitas` (weekly sessions, optionally a series, with an image in `gambar_acara_komunitas`, `status_jadwal`), and `peserta_acara` (`kehadiran`: `HADIR`, `TIDAK_HADIR`, `IZIN`). Members with a `BERJALAN` program are enrolled automatically; there is no member sign-up or capacity yet. Sessions can be edited until they start. Routes and rules: [member-service](./member-service.md#program-order-after-ketentuan--persetujuan). The rest of this document is the target design.
+
 |                     |                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------- |
 | **Bounded context** | Weekly community activities: calendar, sign-up, capacity, attendance            |

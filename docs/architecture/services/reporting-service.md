@@ -1,5 +1,7 @@
 # reporting-service
 
+> **Not built.** Each service keeps its own `log_audit` table; there are no read models, dashboards, Member 360°, action center or exports yet. This document is the target design.
+
 |                     |                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------ |
 | **Bounded context** | Read models, dashboards, central audit trail, exports                                                        |

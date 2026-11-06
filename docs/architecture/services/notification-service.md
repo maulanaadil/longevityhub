@@ -1,5 +1,7 @@
 # notification-service
 
+> **As built:** not a separate service. The member-service `notifications` module owns `notifikasi` (in-app inbox, `jenis_notifikasi`) and `perangkat_push` (Expo push tokens). Other modules call `notify()` inside their own flow, and member-service sends push through the Expo API when `PUSH_TRANSPORT=expo`. Templates, preferences, reminders and scheduled jobs are **not built**. The rest of this document is the target design.
+
 |                     |                                                                                   |
 | ------------------- | --------------------------------------------------------------------------------- |
 | **Bounded context** | Outbound communication to users                                                   |
