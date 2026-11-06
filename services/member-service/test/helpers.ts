@@ -363,11 +363,9 @@ export const setupMember = async () => {
     };
   };
 
-  const payInFull = async (
-    m: Pick<
-      Awaited<ReturnType<typeof consentedMember>>,
-      "token" | "admin" | "packageId"
-    >,
+  /** Creates the invoice and uploads a proof; returns the invoice id, ready for Admin Hub to verify. */
+  const preparePayment = async (
+    m: Pick<Awaited<ReturnType<typeof consentedMember>>, "token" | "packageId">,
   ) => {
     const inv = await call(
       "POST",
@@ -391,15 +389,18 @@ export const setupMember = async () => {
       undefined,
       { token: m.token },
     );
-    return call(
-      "POST",
-      `/v1/invoices/${inv.body.invoiceId}/verify`,
-      undefined,
-      {
-        token: m.admin.token,
-      },
-    );
+    return inv.body.invoiceId as string;
   };
+
+  const payInFull = async (
+    m: Pick<
+      Awaited<ReturnType<typeof consentedMember>>,
+      "token" | "admin" | "packageId"
+    >,
+  ) =>
+    call("POST", `/v1/invoices/${await preparePayment(m)}/verify`, undefined, {
+      token: m.admin.token,
+    });
 
   return {
     app,
@@ -422,6 +423,7 @@ export const setupMember = async () => {
     passportData,
     consentedMember,
     payInFull,
+    preparePayment,
     hubA,
     hubB,
     deps,

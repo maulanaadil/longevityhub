@@ -42,7 +42,10 @@ const clock = (at: Date, timezone: string) =>
     timeZone: timezone,
   }).format(at);
 
-/** Lock-screen safe: names, diagnoses and program details stay in the app (UU PDP). */
+/**
+ * Lock-screen safe: names, diagnoses and program details stay in the app (UU PDP). Only reviewed
+ * values go in: dates and the hub name, never text staff type (a session's free-text location).
+ */
 export const NOTIFICATION_COPY = {
   ORDER_PROGRAM: () =>
     copy(
@@ -79,19 +82,19 @@ export const NOTIFICATION_COPY = {
       "Member baru untuk Anda",
       `Program member Anda dimulai ${longDate(a.startDate, a.timezone)}. Lihat jadwalnya di tab Jadwal.`,
     ),
-  SESI_KOMUNITAS: (a: { startsAt: Date; location: string; timezone: string }) =>
+  SESI_KOMUNITAS: (a: { startsAt: Date; hub: string; timezone: string }) =>
     copy(
       "Anda terdaftar di sesi komunitas",
-      `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
+      `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.hub}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
     ),
   SESI_KOMUNITAS_DIUBAH: (a: {
     startsAt: Date;
-    location: string;
+    hub: string;
     timezone: string;
   }) =>
     copy(
       "Sesi komunitas diperbarui",
-      `Jadwal terbaru: ${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. Buka aplikasi untuk detailnya.`,
+      `Jadwal terbaru: ${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.hub}. Buka aplikasi untuk lokasi dan detailnya.`,
     ),
 } as const;
 

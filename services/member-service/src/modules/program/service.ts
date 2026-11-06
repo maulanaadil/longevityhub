@@ -49,7 +49,11 @@ import {
   NOTIFICATION_COPY,
   requireStaff,
 } from "../notifications/service";
-import { activeMembership, memberProfile } from "../schedules/service";
+import {
+  activeMembership,
+  hubPlace,
+  memberProfile,
+} from "../schedules/service";
 
 const HUB_ADMIN_ROLES = ["ADMIN_CRM", "HUB_LEAD"] as const;
 const DOCTOR_QUEUE: ProgramStatus[] = ["MENUNGGU_PROGRAM", "PERLU_REVISI"];
@@ -572,7 +576,7 @@ export const scheduleImplementation = async (
         type: "SESI_KOMUNITAS",
         copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
           startsAt: first.startsAt,
-          location: first.location,
+          hub: hubPlace(hub),
           timezone,
         }),
         target: { kind: "COMMUNITY_EVENT", id: first.id },

@@ -44,7 +44,7 @@
 }
 ```
 
-The copy is lock-screen safe: no names, health status or amounts (cross-cutting §2.3). member-service can only build it from the reviewed templates in `NOTIFICATION_COPY`; notification-service cannot check it and stores it as given. The app opens the detail from `target` and fetches it with the user's token.
+The copy is lock-screen safe: no names, health status or amounts (cross-cutting §2.3). member-service can only build it from the reviewed templates in `NOTIFICATION_COPY`, which take dates and the hub name but never text staff type (a session's location stays in the app); notification-service cannot check it and stores it as given. The app opens the detail from `target` and fetches it with the user's token.
 
 On delivery the consumer records the event in `processed_events` and inserts the inbox rows in one transaction, then sends push **after commit**. A redelivered event is a no-op. A push failure is logged and the event is still acknowledged: the inbox row is the source of truth. Expo calls time out after 5 s, each chunk of 100 messages fails on its own, and a response that does not match the request is ignored.
 

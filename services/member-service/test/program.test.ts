@@ -10,6 +10,7 @@ import {
 } from "@repo/service-kit";
 import { communityEvents } from "../src/modules/community/schema";
 import { invoices } from "../src/modules/invoices/schema";
+import { programs } from "../src/modules/program/schema";
 import { profiles } from "../src/modules/registration/schema";
 import { hubWeek } from "../src/modules/community/service";
 import { programWeek } from "../src/modules/coaching/service";
@@ -401,6 +402,62 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       { token: m.admin.token },
     );
     expect(retried.status).toBe(200);
+    expect(
+      (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
+    ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
+  });
+
+  it("makes a payment wait for a coach choice in flight, so Admin Hub is told exactly once", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const m = await approvedMember(doctor);
+    t.coaches.push({
+      userId: m.admin.userId,
+      name: "Admin JKT",
+      email: "a@x",
+      hubId: t.hubA,
+      role: "ADMIN_CRM",
+    });
+    const invoiceId = await t.preparePayment(m);
+
+    let locked!: () => void;
+    let release!: () => void;
+    const lockTaken = new Promise<void>((r) => (locked = r));
+    const released = new Promise<void>((r) => (release = r));
+    // Stands in for chooseCoach: it holds the program lock and saw no active membership, so it sends nothing.
+    const coachChoice = t.db.transaction(async (tx) => {
+      await tx
+        .select()
+        .from(programs)
+        .where(eq(programs.id, m.programId))
+        .for("update");
+      locked();
+      await released;
+      await tx
+        .update(programs)
+        .set({
+          status: "MENUNGGU_JADWAL",
+          coachUserId: coach.userId,
+          coachName: "Coach Andi",
+        })
+        .where(eq(programs.id, m.programId));
+    });
+    await lockTaken;
+
+    let paid = false;
+    const payment = t
+      .call("POST", `/v1/invoices/${invoiceId}/verify`, undefined, {
+        token: m.admin.token,
+      })
+      .finally(() => {
+        paid = true;
+      });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(paid).toBe(false);
+
+    release();
+    await coachChoice;
+    expect((await payment).status).toBe(200);
     expect(
       (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
     ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
@@ -903,7 +960,7 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     expect(await changeNotices(m.token)).toHaveLength(2);
   });
 
-  it("sends one change notice addressed to every enrolled member", async () => {
+  it("sends one change notice addressed to every enrolled member, without the typed location", async () => {
     const admin = await hubStaff("ADMIN_CRM", "Admin Hub");
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
@@ -912,9 +969,13 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     const a = await runningMember(doctor, coach);
     const b = await runningMember(doctor, coach);
 
-    await edit(admin.token, eventId, { educationTopic: "Tidur berkualitas" });
+    await edit(admin.token, eventId, {
+      educationTopic: "Tidur berkualitas",
+      location: "Ruang Klinik Diabetes lantai 2",
+    });
 
     const [notice] = await changeNotices(a.token);
+    expect(notice?.body).not.toContain("Diabetes");
     expect(notice?.userIds.toSorted()).toEqual([a.userId, b.userId].toSorted());
     expect(await changeNotices(b.token)).toEqual([notice]);
   });

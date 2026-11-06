@@ -327,7 +327,7 @@ export const createEvents = async (
         type: "SESI_KOMUNITAS",
         copy: NOTIFICATION_COPY.SESI_KOMUNITAS({
           startsAt: event.startsAt,
-          location: event.location,
+          hub: hubPlace(hub),
           timezone: hub.timezone,
         }),
         target: { kind: "COMMUNITY_EVENT", id: event.id },
@@ -520,7 +520,7 @@ export const updateEvent = async (
       type: "SESI_KOMUNITAS_DIUBAH",
       copy: NOTIFICATION_COPY.SESI_KOMUNITAS_DIUBAH({
         startsAt: next.startsAt,
-        location: next.location,
+        hub: hubPlace(hub),
         timezone: hub.timezone,
       }),
       target: { kind: "COMMUNITY_EVENT", id: e.id },
