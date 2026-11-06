@@ -31,7 +31,7 @@ Cloud SQL (Postgres 16)
   one DB user per service; each owns only its DB
 Pub/Sub
   topics: identity-service-events, member-service-events (+ <topic>-dlq)
-  push subscription: notification--member, filtered to notification.requested.v1,
+  push subscription: notification-service--member-service-events, filtered to notification.requested.v1,
     dead-letter to <topic>-dlq after 5 attempts (rejected events answer 422)
 Cloud Scheduler (OIDC → /internal/jobs/*)
   member-service: outbox-sweep (every 1 min), events-prune (daily), entry-reminders,
@@ -81,7 +81,7 @@ flowchart LR
 - Auth to GCP uses **Workload Identity Federation** (no JSON keys), as the PO report requires.
 - Images (built today) are multi-stage: `turbo prune <service> --docker` → `bun install --frozen-lockfile` and build → `node:24-slim` runtime as the non-root `node` user.
 - Migrations are **forward-only** and backward-compatible (expand → migrate → contract), so old and new revisions can run side by side during rollout.
-- Pub/Sub topics, subscriptions and Scheduler jobs are declared in `infra/` (Terraform, or `gcloud` scripts for MVP speed) and applied by the same pipeline.
+- Pub/Sub topics, subscriptions and Scheduler jobs are declared in `infra/` (Terraform, or `gcloud` scripts for MVP speed) and applied by the same pipeline. `infra/pubsub.sh` creates the topics, dead-letter topics (each with a `--hold` subscription so dead letters are kept for replay), the publisher and Pub/Sub service-agent bindings, and notification-service's OIDC push subscription with 5 delivery attempts. It is not run yet: no GCP project exists.
 
 ## 4. Local development
 
