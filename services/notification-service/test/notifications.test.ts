@@ -8,6 +8,7 @@ import {
   expect,
   it,
   inject,
+  vi,
 } from "vitest";
 import {
   NotificationType,
@@ -39,12 +40,16 @@ let app: ReturnType<typeof buildApp>;
 const pushes: PushMessage[] = [];
 let invalid: string[] = [];
 let pushFails = false;
+const logger = createLogger({ service: "notification-test", level: "silent" });
+const warn = vi.spyOn(logger, "warn");
+const moves = () =>
+  warn.mock.calls.filter((c) => c[1] === "push token moved to another account");
 
 beforeAll(async () => {
   keys = await createTestKeys();
   app = buildApp({
     db,
-    logger: createLogger({ service: "notification-test", level: "silent" }),
+    logger,
     push: {
       send: async (messages) => {
         if (pushFails) throw new Error("expo down");
@@ -68,6 +73,7 @@ beforeEach(async () => {
   pushes.length = 0;
   invalid = [];
   pushFails = false;
+  warn.mockClear();
   await db.execute(
     sql`truncate table notifikasi, perangkat_push, processed_events`,
   );
@@ -305,6 +311,15 @@ describe("inbox and devices", () => {
     );
     expect(all.body.unreadCount).toBe(0);
     expect((await inbox(b.token)).unreadCount).toBe(1);
+  });
+
+  it("logs a token moving between accounts even when both register it at once", async () => {
+    const a = await user();
+    const b = await user();
+
+    await Promise.all([device(a.token, 7), device(b.token, 7)]);
+
+    expect(moves()).toHaveLength(1);
   });
 
   it("keeps a user's 10 most recent devices", async () => {

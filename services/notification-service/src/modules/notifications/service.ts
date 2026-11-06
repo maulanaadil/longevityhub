@@ -150,11 +150,14 @@ export const registerDevice = async (
   input: RegisterDeviceRequest,
 ) => {
   const previous = await deps.db.transaction(async (tx) => {
+    // A row lock cannot cover a token that is not stored yet; this serialises its first registrations too.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${input.token}))`,
+    );
     const [existing] = await tx
       .select({ userId: pushDevices.userId })
       .from(pushDevices)
-      .where(eq(pushDevices.token, input.token))
-      .for("update");
+      .where(eq(pushDevices.token, input.token));
     await tx
       .insert(pushDevices)
       .values({ userId, token: input.token, platform: input.platform })

@@ -26,14 +26,42 @@ const ExpoResponse = z.object({
   ),
 });
 
-/** Each chunk fails on its own, so one timeout or bad response never drops the other chunks. */
+/** Expo refuses a request mixing tokens of several projects and lists the tokens per project. */
+const MixedProjects = z.object({
+  errors: z
+    .array(
+      z.object({
+        code: z.string(),
+        details: z.record(z.string(), z.array(z.string())).optional(),
+      }),
+    )
+    .min(1),
+});
+
+const projectGroups = (body: unknown) => {
+  const parsed = MixedProjects.safeParse(body);
+  if (!parsed.success) return null;
+  const error = parsed.data.errors.find(
+    (e) => e.code === "PUSH_TOO_MANY_EXPERIENCE_IDS",
+  );
+  return error?.details ? Object.values(error.details) : null;
+};
+
+/**
+ * Each chunk fails on its own, so one timeout or bad response never drops the other chunks. A chunk
+ * Expo refuses for mixing projects (a token registered from another Expo app) is resent per project,
+ * so one foreign token cannot block everyone else's push.
+ */
 export const expoPush = (opts: {
   accessToken?: string;
   logger: Logger;
   fetch?: typeof fetch;
 }): PushSender => {
   const send = opts.fetch ?? fetch;
-  const sendChunk = async (chunk: PushMessage[]) => {
+  const sendChunk = async (
+    chunk: PushMessage[],
+    split = true,
+  ): Promise<string[]> => {
     const res = await send(EXPO_PUSH_URL, {
       method: "POST",
       headers: {
@@ -47,6 +75,20 @@ export const expoPush = (opts: {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!res.ok) {
+      const groups = split
+        ? projectGroups(await res.json().catch(() => null))
+        : null;
+      if (groups) {
+        const invalid: string[] = [];
+        for (const tokens of groups)
+          invalid.push(
+            ...(await sendChunk(
+              chunk.filter((m) => tokens.includes(m.to)),
+              false,
+            )),
+          );
+        return invalid;
+      }
       opts.logger.warn({ status: res.status }, "expo push rejected");
       return [];
     }
