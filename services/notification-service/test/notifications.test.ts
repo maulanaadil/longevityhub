@@ -107,9 +107,12 @@ const event = (data: Partial<Requested> & { userIds: string[] }) => {
   return envelope;
 };
 
+const internal = (caller: string): Record<string, string> =>
+  caller ? { "x-internal-caller": caller } : {};
+
 const deliver = (envelope: EventEnvelope, caller = "member-service") =>
   call("POST", "/internal/events", toPushBody(envelope), {
-    headers: caller ? { "x-internal-caller": caller } : {},
+    headers: internal(caller),
   });
 
 const device = (token: string, n = 1) =>
@@ -193,6 +196,35 @@ describe("notification.requested.v1", () => {
     expect((await inbox(doctor.token)).unreadCount).toBe(1);
   });
 
+  it.each([
+    ["a producer that may not send it", { source: "identity-service" }],
+    ["an invalid payload", { data: { userIds: [] } }],
+  ])(
+    "acknowledges an event from %s without storing it, and keeps consuming",
+    async (_, change) => {
+      const doctor = await user();
+      const bad = { ...event({ userIds: [doctor.userId] }), ...change };
+
+      const rejected = await deliver(bad);
+      const next = await deliver(event({ userIds: [doctor.userId] }));
+
+      expect(rejected).toEqual({ status: 200, body: { result: "rejected" } });
+      expect(next.body).toEqual({ result: "processed" });
+      expect((await inbox(doctor.token)).items).toHaveLength(1);
+    },
+  );
+
+  it("acknowledges a push body that is not an event", async () => {
+    const res = await call(
+      "POST",
+      "/internal/events",
+      { message: { data: Buffer.from("not json").toString("base64") } },
+      { headers: internal("member-service") },
+    );
+
+    expect(res).toEqual({ status: 200, body: { result: "rejected" } });
+  });
+
   it("rejects an event without an internal caller", async () => {
     const doctor = await user();
 
@@ -200,6 +232,25 @@ describe("notification.requested.v1", () => {
 
     expect(res.status).toBe(401);
     expect((await inbox(doctor.token)).items).toEqual([]);
+  });
+});
+
+describe("events-prune job", () => {
+  it("forgets processed events older than the retention, keeping recent ones", async () => {
+    const doctor = await user();
+    const old = event({ userIds: [doctor.userId] });
+    await deliver(old);
+    await db.execute(
+      sql`update processed_events set processed_at = now() - interval '31 days' where event_id = ${old.id}`,
+    );
+    await deliver(event({ userIds: [doctor.userId] }));
+
+    const res = await call("POST", "/internal/jobs/events-prune", undefined, {
+      headers: internal("scheduler"),
+    });
+
+    expect(res.body).toEqual({ processedEvents: 1, outbox: 0 });
+    expect((await inbox(doctor.token)).items).toHaveLength(2);
   });
 });
 

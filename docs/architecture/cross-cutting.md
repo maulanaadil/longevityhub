@@ -126,6 +126,8 @@ Hub scope is checked in the service layer: list queries filter by `hubScope(prin
 - **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. identity-service and member-service have one; member-service uses it only for `notification.requested.v1`.
 - **Transport** (`EVENT_TRANSPORT`): `log` (local default), `http` (POST to the URLs in `EVENT_HTTP_SUBSCRIBERS`) or `pubsub`. Consumers receive events at `POST /internal/events`.
 - **Delivery**: at least once. Consumers record `event.id` in `processed_events` (PK) in the same transaction as their side effects, so duplicates do nothing.
+- **Rejected events**: a push body that is not an event, an invalid payload, or a `source` not listed in `EventProducers` (`@repo/contracts`) is acknowledged with `{ "result": "rejected" }` and logged at error level. Retrying would fail the same way and block the producer's outbox. Other failures (database down) return `5xx` and are retried. `EventProducers` is defence in depth; in GCP, publish permission on each topic is the real control.
+- **Pruning**: `POST /internal/jobs/events-prune` (daily) deletes published `outbox` rows and `processed_events` older than 30 days, well past Pub/Sub's 7-day retention. Unpublished rows are never deleted.
 - **Planned** with Pub/Sub: one topic per producer (`identity-events`, `member-events`), a push subscription per consumer filtered on `attributes.type`, ordering by `occurredAt` and `aggregateVersion`, 5 retries then a `<topic>-dlq` dead-letter topic with an alert.
 
 ### 2.3 Event envelope

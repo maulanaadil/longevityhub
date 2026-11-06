@@ -27,7 +27,7 @@
 
 ## How member-service sends
 
-`notify()` runs after the business transaction commits and writes one `notification.requested.v1` row to member-service's `outbox`. The publisher delivers it to `POST /internal/events` (`EVENT_TRANSPORT=http` locally, `pubsub` when deployed):
+`notify(tx, notice)` writes one `notification.requested.v1` row to member-service's `outbox` in the business transaction, so the notice is sent exactly when the change commits. The publisher delivers it to `POST /internal/events` (`EVENT_TRANSPORT=http` locally, `pubsub` when deployed):
 
 ```json
 {
@@ -44,26 +44,30 @@
 }
 ```
 
-The copy is lock-screen safe: no names, health status or amounts (cross-cutting §2.3). The app opens the detail from `target` and fetches it with the user's token.
+The copy is lock-screen safe: no names, health status or amounts (cross-cutting §2.3). member-service can only build it from the reviewed templates in `NOTIFICATION_COPY`; notification-service cannot check it and stores it as given. The app opens the detail from `target` and fetches it with the user's token.
 
-On delivery the consumer records the event in `processed_events` and inserts the inbox rows in one transaction, then sends push **after commit**. A redelivered event is a no-op. A push failure is logged and the event is still acknowledged: the inbox row is the source of truth.
+On delivery the consumer records the event in `processed_events` and inserts the inbox rows in one transaction, then sends push **after commit**. A redelivered event is a no-op. A push failure is logged and the event is still acknowledged: the inbox row is the source of truth. Expo calls time out after 5 s, each chunk of 100 messages fails on its own, and a response that does not match the request is ignored.
+
+An event from any `source` other than member-service, or with an invalid payload, is acknowledged as `rejected` and logged without storing anything (cross-cutting §2.2).
 
 ## API
 
-| Method | Path                        | Roles                        | Notes                                  |
-| ------ | --------------------------- | ---------------------------- | -------------------------------------- |
-| GET    | `/v1/me/notifications`      | any signed-in user           | latest 50 + unread count               |
-| POST   | `/v1/me/notifications/read` | any signed-in user           | `notificationIds`, or all when omitted |
-| PUT    | `/v1/me/devices`            | any signed-in user           | register this phone's Expo push token  |
-| DELETE | `/v1/me/devices`            | any signed-in user           | forget the token on sign-out           |
-| POST   | `/internal/events`          | internal (`requireInternal`) | Pub/Sub push or local `http` transport |
+| Method | Path                          | Roles                        | Notes                                               |
+| ------ | ----------------------------- | ---------------------------- | --------------------------------------------------- |
+| GET    | `/v1/me/notifications`        | any signed-in user           | latest 50 + unread count                            |
+| POST   | `/v1/me/notifications/read`   | any signed-in user           | `notificationIds`, or all when omitted              |
+| PUT    | `/v1/me/devices`              | any signed-in user           | register this phone's Expo push token               |
+| DELETE | `/v1/me/devices`              | any signed-in user           | forget the token on sign-out                        |
+| POST   | `/internal/events`            | internal (`requireInternal`) | Pub/Sub push or local `http` transport              |
+| POST   | `/internal/jobs/events-prune` | internal (Cloud Scheduler)   | daily: forget `processed_events` older than 30 days |
 
 The gateway routes `/v1/me/notifications` and `/v1/me/devices` here; the app calls them through `api.notification.v1.notifications`.
 
 ## Business rules
 
 - **No clinical or financial details in push payloads.** Push mirrors the inbox copy; details stay in the app after auth.
-- A device token belongs to whoever signed in last on that phone. The app re-registers its token on every launch.
+- A device token belongs to whoever signed in last on that phone. The app re-registers its token on every launch and forgets it on sign-out.
+- **Accepted risk:** Expo cannot prove the caller holds the phone, so anyone who learns a token can move it to their own account and stop that phone's pushes (the inbox is unaffected). A move between accounts is logged (`push token moved to another account`). Closing this needs device attestation (App Attest / Play Integrity).
 - A token Expo reports as `DeviceNotRegistered` is deleted.
 
 ## Configuration

@@ -5,14 +5,14 @@ import type {
   NotificationView,
   RegisterDeviceRequest,
 } from "@repo/contracts";
+import { createEventConsumer, type EventConsumer } from "@repo/events";
 import type { Tx } from "@repo/service-kit";
 import type { NotificationDeps } from "../../shared/http";
 import { notifications, pushDevices } from "./schema";
 
 type Requested = EventEnvelope<EventPayload<"notification.requested.v1">>;
 
-/** Inbox rows only; push goes out after the consumer's transaction commits (`deliverPush`). */
-export const recordRequested = async (tx: Tx, event: Requested) => {
+const recordRequested = async (tx: Tx, event: Requested) => {
   const { data } = event;
   await tx
     .insert(notifications)
@@ -34,10 +34,7 @@ export const recordRequested = async (tx: Tx, event: Requested) => {
  * Best effort, like the old in-process push: the inbox row is the source of truth, so a failed
  * push is logged and never fails the event delivery.
  */
-export const deliverPush = async (
-  deps: NotificationDeps,
-  sourceEventId: string,
-) => {
+const deliverPush = async (deps: NotificationDeps, sourceEventId: string) => {
   try {
     const rows = await deps.db
       .select()
@@ -80,6 +77,20 @@ export const deliverPush = async (
   } catch (err) {
     deps.logger.warn({ err, sourceEventId }, "push not delivered");
   }
+};
+
+/** Inbox rows commit with the event's `processed_events` row; push goes out only after that commit. */
+export const notificationEvents = (deps: NotificationDeps): EventConsumer => {
+  const consume = createEventConsumer({
+    db: deps.db,
+    logger: deps.logger,
+    handlers: { "notification.requested.v1": recordRequested },
+  });
+  return async (envelope) => {
+    const result = await consume(envelope);
+    if (result === "processed") await deliverPush(deps, envelope.id);
+    return result;
+  };
 };
 
 const toView = (n: typeof notifications.$inferSelect): NotificationView => ({
@@ -126,19 +137,35 @@ export const markRead = async (
   return listMine(deps, userId);
 };
 
-/** A device token belongs to whoever signed in last on that phone. */
+/**
+ * A device token belongs to whoever signed in last on that phone. Expo cannot prove the caller holds
+ * the phone, so a move between accounts is logged for detection.
+ */
 export const registerDevice = async (
   deps: NotificationDeps,
   userId: string,
   input: RegisterDeviceRequest,
 ) => {
-  await deps.db
-    .insert(pushDevices)
-    .values({ userId, token: input.token, platform: input.platform })
-    .onConflictDoUpdate({
-      target: pushDevices.token,
-      set: { userId, platform: input.platform, updatedAt: new Date() },
-    });
+  const previous = await deps.db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ userId: pushDevices.userId })
+      .from(pushDevices)
+      .where(eq(pushDevices.token, input.token))
+      .for("update");
+    await tx
+      .insert(pushDevices)
+      .values({ userId, token: input.token, platform: input.platform })
+      .onConflictDoUpdate({
+        target: pushDevices.token,
+        set: { userId, platform: input.platform, updatedAt: new Date() },
+      });
+    return existing?.userId;
+  });
+  if (previous && previous !== userId)
+    deps.logger.warn(
+      { userId, previousUserId: previous },
+      "push token moved to another account",
+    );
 };
 
 export const unregisterDevice = async (

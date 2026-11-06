@@ -33,10 +33,11 @@ Pub/Sub
   topics: identity-events, member-events (+ <topic>-dlq)
   push subscription: notification--member, filtered to notification.requested.v1
 Cloud Scheduler (OIDC → /internal/jobs/*)
-  member-service: outbox-sweep (every 1 min), entry-reminders, compliance-recompute,
-    materialize-tasks, week-rollover, weekly-summary, complete-events, membership-expiry
-  identity-service: outbox-sweep (every 1 min)
-  notification-service: scheduled, receipts (planned jobs)
+  member-service: outbox-sweep (every 1 min), events-prune (daily), entry-reminders,
+    compliance-recompute, materialize-tasks, week-rollover, weekly-summary, complete-events,
+    membership-expiry
+  identity-service: outbox-sweep (every 1 min), events-prune (daily)
+  notification-service: events-prune (daily); scheduled, receipts (planned jobs)
 Cloud Storage: 1 private bucket, prefixes per module, lifecycle on reporting/exports (24 h)
 Secret Manager: DB passwords, NIK encryption key, HMAC key, JWT signing key (`JWT_PRIVATE_JWK`), MFA encryption key, Expo access token
 Artifact Registry: 1 Docker repo, cleanup policy keeps last 10 images per service

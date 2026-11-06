@@ -1,5 +1,4 @@
-import { createEventConsumer, mountEventRoutes } from "@repo/events";
-import type { EventEnvelope } from "@repo/contracts";
+import { mountEventRoutes } from "@repo/events";
 import {
   authenticate,
   createService,
@@ -8,7 +7,7 @@ import {
   type JwtVerifier,
 } from "@repo/service-kit";
 import { notificationsController } from "./modules/notifications/controller";
-import { deliverPush, recordRequested } from "./modules/notifications/service";
+import { notificationEvents } from "./modules/notifications/service";
 import { SERVICE, type NotificationDeps } from "./shared/http";
 
 export interface NotificationAppDeps extends NotificationDeps {
@@ -27,18 +26,10 @@ export const buildApp = (deps: NotificationAppDeps) => {
     },
   });
 
-  const consume = createEventConsumer({
-    db: deps.db,
-    logger: deps.logger,
-    handlers: { "notification.requested.v1": recordRequested },
-  });
   mountEventRoutes(app, {
+    db: deps.db,
     internalAuth: requireInternal(deps.internalAuth),
-    consumer: async (envelope: EventEnvelope) => {
-      const result = await consume(envelope);
-      if (result === "processed") await deliverPush(deps, envelope.id);
-      return result;
-    },
+    consumer: notificationEvents(deps),
   });
 
   app.use("/v1/*", authenticate(deps.verifier));

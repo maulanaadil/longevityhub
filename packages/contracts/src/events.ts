@@ -87,5 +87,27 @@ export type EventPayload<T extends EventType> = z.infer<
 export const isKnownEventType = (type: string): type is EventType =>
   type in EventPayloads;
 
+/**
+ * Consumers reject an event whose envelope `source` is not listed here. Defence in depth: in GCP,
+ * publish permission on each service's topic is the real control.
+ */
+export const EventProducers = {
+  "user.registered.v1": ["identity-service"],
+  "user.invited.v1": ["identity-service"],
+  "user.activated.v1": ["identity-service"],
+  "user.deactivated.v1": ["identity-service"],
+  "hub.created.v1": ["identity-service"],
+  "hub.updated.v1": ["identity-service"],
+  "role.assigned.v1": ["identity-service"],
+  "role.revoked.v1": ["identity-service"],
+  "notification.requested.v1": ["member-service"],
+  "audit.recorded.v1": ["identity-service", "member-service"],
+} as const satisfies { [K in EventType]: readonly string[] };
+
+export const isAllowedProducer = (type: EventType, source: string) => {
+  const producers: readonly string[] = EventProducers[type];
+  return producers.includes(source);
+};
+
 /** Pub/Sub topic per producing service. */
 export const topicFor = (source: string) => `${source}-events`;

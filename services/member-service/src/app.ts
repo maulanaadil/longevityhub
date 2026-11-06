@@ -60,6 +60,7 @@ export const buildApp = (deps: MemberAppDeps) => {
     logger: deps.logger,
   });
   mountEventRoutes(app, {
+    db: deps.db,
     internalAuth: requireInternal(deps.internalAuth),
     publisher,
   });

@@ -1,8 +1,4 @@
-import {
-  createEventConsumer,
-  createOutboxPublisher,
-  mountEventRoutes,
-} from "@repo/events";
+import { createOutboxPublisher, mountEventRoutes } from "@repo/events";
 import { createService } from "@repo/service-kit";
 import { authController } from "./modules/auth/controller";
 import { hubsController } from "./modules/hubs/controller";
@@ -26,14 +22,9 @@ export const buildApp = (deps: IdentityAppDeps) => {
     topic: `${SERVICE}-events`,
     logger: deps.logger,
   });
-  const consumer = createEventConsumer({
-    db: deps.db,
-    logger: deps.logger,
-    handlers: {},
-  });
   mountEventRoutes(app, {
+    db: deps.db,
     internalAuth: guards.internalAuth,
-    consumer,
     publisher,
   });
 
