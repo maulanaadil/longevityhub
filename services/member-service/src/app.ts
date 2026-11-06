@@ -1,7 +1,14 @@
 import {
+  createOutboxPublisher,
+  mountEventRoutes,
+  type EventTransport,
+} from "@repo/events";
+import {
   authenticate,
   createJwtVerifier,
   createService,
+  requireInternal,
+  type InternalAuthOptions,
   type JwtVerifier,
 } from "@repo/service-kit";
 import { agreementsController } from "./modules/agreements/controller";
@@ -9,7 +16,6 @@ import { coachingController } from "./modules/coaching/controller";
 import { communityController } from "./modules/community/controller";
 import { invoicesController } from "./modules/invoices/controller";
 import { membershipController } from "./modules/membership/controller";
-import { notificationsController } from "./modules/notifications/controller";
 import { packagesController } from "./modules/packages/controller";
 import { passportController } from "./modules/passport/controller";
 import { programController } from "./modules/program/controller";
@@ -21,6 +27,8 @@ import { SERVICE, type MemberDeps } from "./shared/data";
 
 export interface MemberAppDeps extends MemberDeps {
   verifier: JwtVerifier;
+  transport: EventTransport;
+  internalAuth: InternalAuthOptions;
   docs: boolean;
 }
 
@@ -45,6 +53,17 @@ export const buildApp = (deps: MemberAppDeps) => {
     },
   });
 
+  const publisher = createOutboxPublisher({
+    db: deps.db,
+    transport: deps.transport,
+    topic: `${SERVICE}-events`,
+    logger: deps.logger,
+  });
+  mountEventRoutes(app, {
+    internalAuth: requireInternal(deps.internalAuth),
+    publisher,
+  });
+
   app.use("/v1/*", authenticate(deps.verifier));
 
   registrationController(app, deps);
@@ -59,7 +78,6 @@ export const buildApp = (deps: MemberAppDeps) => {
   programController(app, deps);
   communityController(app, deps);
   coachingController(app, deps);
-  notificationsController(app, deps);
 
-  return app;
+  return { app, publisher };
 };

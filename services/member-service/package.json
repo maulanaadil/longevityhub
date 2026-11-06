@@ -32,7 +32,9 @@
     "pg": "8.23.1",
     "pino": "10.4.0",
     "uuid": "14.0.3",
-    "zod": "4.6.6"
+    "zod": "4.6.6",
+    "@repo/events": "*",
+    "@google-cloud/pubsub": "6.2.0"
   },
   "devDependencies": {
     "@repo/eslint-config": "*",

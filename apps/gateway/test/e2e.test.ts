@@ -1,10 +1,11 @@
 /**
  * Phase 1 end-to-end: Non-Member → Calon Member → Member Terverifikasi → skrining awal, entirely through the gateway,
- * with identity-service and member-service running in-process on real Postgres databases (P1-G01).
+ * with identity-, member- and notification-service running in-process on real Postgres databases (P1-G01).
  */
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, inject } from "vitest";
 import { AGREEMENT_DOCUMENTS, AgreementType } from "@repo/contracts";
+import { toPushBody, type EventTransport } from "@repo/events";
 import {
   createDb,
   createFieldCipher,
@@ -24,6 +25,7 @@ import {
   users,
 } from "identity-service/internals";
 import { buildApp as buildMember } from "member-service/app";
+import { buildApp as buildNotification } from "notification-service/app";
 import { buildGateway } from "../src/app";
 
 const PASSWORD = "Sangat-Rahasia-2026";
@@ -35,12 +37,15 @@ type InProcessApp = {
 
 let identityDb: ReturnType<typeof createDb>;
 let memberDb: ReturnType<typeof createDb>;
+let notificationDb: ReturnType<typeof createDb>;
+let publishMemberEvents: () => Promise<number>;
 let gateway: ReturnType<typeof buildGateway>;
 const storage = memoryDriver();
 
 beforeAll(async () => {
   identityDb = createDb(inject("identityDbUrl"), { max: 5 });
   memberDb = createDb(inject("memberDbUrl"), { max: 5 });
+  notificationDb = createDb(inject("notificationDbUrl"), { max: 5 });
   const keys = await loadSigningKeys({ db: identityDb.db, production: false });
 
   let identityApp: InProcessApp;
@@ -60,6 +65,32 @@ beforeAll(async () => {
   });
   identityApp = identity.app;
 
+  const notification = buildNotification({
+    db: notificationDb.db,
+    logger,
+    push: { send: async () => ({ invalidTokens: [] }) },
+    verifier: createJwtVerifier({
+      issuer: TEST_ISSUER,
+      audience: TEST_AUDIENCE,
+      jwks: keys.jwks,
+    }),
+    internalAuth: { mode: "dev", allowedCallers: [] },
+    docs: true,
+  });
+  const toNotification: EventTransport = {
+    async publish(_topic, envelope) {
+      const res = await notification.request("/internal/events", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-internal-caller": envelope.source,
+        },
+        body: JSON.stringify(toPushBody(envelope)),
+      });
+      if (!res.ok) throw new Error(`notification-service ${res.status}`);
+    },
+  };
+
   const member = buildMember({
     db: memberDb.db,
     logger,
@@ -74,21 +105,27 @@ beforeAll(async () => {
       note: "",
     },
     storage: storage.driver,
-    push: { send: async () => ({ invalidTokens: [] }) },
+    transport: toNotification,
+    internalAuth: { mode: "dev", allowedCallers: [] },
     identity: {
       baseUrl: "http://identity",
       client: async <T>(
         url: string,
         init: { method?: string; body?: unknown } = {},
       ) => {
-        const res = await identityApp.request(new URL(url).pathname, {
-          method: init.method ?? "GET",
-          headers: {
-            "content-type": "application/json",
-            "x-internal-caller": "member-service",
+        const target = new URL(url);
+        const res = await identityApp.request(
+          `${target.pathname}${target.search}`,
+          {
+            method: init.method ?? "GET",
+            headers: {
+              "content-type": "application/json",
+              "x-internal-caller": "member-service",
+            },
+            body:
+              init.body === undefined ? undefined : JSON.stringify(init.body),
           },
-          body: init.body === undefined ? undefined : JSON.stringify(init.body),
-        });
+        );
         return (await res.json()) as T;
       },
     },
@@ -100,9 +137,11 @@ beforeAll(async () => {
     docs: true,
   });
 
+  publishMemberEvents = member.publisher.publishPending;
   const apps: Record<string, InProcessApp> = {
     identity: identityApp,
-    member,
+    member: member.app,
+    notification,
   };
   gateway = buildGateway({
     logger,
@@ -111,7 +150,11 @@ beforeAll(async () => {
       audience: TEST_AUDIENCE,
       jwks: keys.jwks,
     }),
-    upstreams: { identity: "http://identity", member: "http://member" },
+    upstreams: {
+      identity: "http://identity",
+      member: "http://member",
+      notification: "http://notification",
+    },
     fetch: (async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(String(input));
       return apps[url.host]!.request(`${url.pathname}${url.search}`, init);
@@ -141,6 +184,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await identityDb.close();
   await memberDb.close();
+  await notificationDb.close();
 });
 
 let ownerSecret = "";
@@ -385,6 +429,23 @@ describe("Phase 1 golden path through the gateway", () => {
     );
     expect(agreed.status).toBe(201);
 
+    await publishMemberEvents();
+    const doctorInbox = await call("GET", "/v1/me/notifications", undefined, {
+      token: doctor.token,
+    });
+    expect(doctorInbox.status).toBe(200);
+    expect(doctorInbox.body).toMatchObject({
+      unreadCount: 1,
+      items: [{ type: "ORDER_PROGRAM", title: "Order program baru" }],
+    });
+    const device = await call(
+      "PUT",
+      "/v1/me/devices",
+      { token: "ExponentPushToken[e2e]", platform: "android" },
+      { token: doctor.token },
+    );
+    expect(device.status).toBe(204);
+
     const me = await call("GET", "/v1/me", undefined, { token: memberToken });
     expect(me.status).toBe(200);
     expect(me.body.user.data.roles).toEqual(["MEMBER"]);
@@ -424,6 +485,7 @@ describe("Phase 1 golden path through the gateway", () => {
         "/v1/auth/sign-up",
         "/v1/me/registration",
         "/v1/screenings/{screeningId}/decision",
+        "/v1/me/notifications",
       ]),
     );
   });
@@ -434,7 +496,11 @@ describe("Phase 1 golden path through the gateway", () => {
       verifier: async () => {
         throw new Error("unused");
       },
-      upstreams: { identity: "http://identity", member: "http://member" },
+      upstreams: {
+        identity: "http://identity",
+        member: "http://member",
+        notification: "http://notification",
+      },
       fetch: (async () => new Response(null, { status: 204 })) as typeof fetch,
       docs: false,
       limits: {

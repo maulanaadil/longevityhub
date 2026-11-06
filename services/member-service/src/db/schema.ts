@@ -1,7 +1,7 @@
 import { tstz, uuidv7 } from "@repo/service-kit";
 import { pgTable, text, uuid } from "drizzle-orm/pg-core";
 
-export { auditLog } from "@repo/service-kit";
+export { auditLog, outbox } from "@repo/service-kit";
 
 /** Copy of identity-service hubs, loaded at startup and refreshed when an unknown hub is requested. */
 export const hubRefs = pgTable("hub_ref", {

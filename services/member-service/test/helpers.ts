@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { inject } from "vitest";
+import { memoryTransport } from "@repo/events";
 import { createDb, createJwtVerifier, createLogger } from "@repo/service-kit";
 import { memoryDriver } from "@repo/storage";
 import {
@@ -12,12 +13,13 @@ import {
 import { AGREEMENT_DOCUMENTS, AgreementType } from "@repo/contracts";
 import type {
   DocumentUploadRequest,
+  EventEnvelope,
+  EventPayload,
   RegisterProfileRequest,
   RegistrationDocumentType,
   Role,
 } from "@repo/contracts";
 import { buildApp } from "../src/app";
-import type { PushMessage } from "../src/modules/notifications/push";
 import { hubRefs } from "../src/db/schema";
 
 export const setupMember = async () => {
@@ -32,13 +34,7 @@ export const setupMember = async () => {
     hubId: string;
     role?: Role;
   }[] = [];
-  const pushes: PushMessage[] = [];
-  const push = {
-    send: async (messages: PushMessage[]) => {
-      pushes.push(...messages);
-      return { invalidTokens: [] };
-    },
-  };
+  const events = memoryTransport();
   const identity = {
     baseUrl: "http://identity",
     client: async <T>(url: string): Promise<T> => {
@@ -71,7 +67,8 @@ export const setupMember = async () => {
     },
     storage: storage.driver,
     identity,
-    push,
+    transport: events.transport,
+    internalAuth: { mode: "dev" as const, allowedCallers: [] },
     verifier: createJwtVerifier({
       issuer: TEST_ISSUER,
       audience: TEST_AUDIENCE,
@@ -79,17 +76,31 @@ export const setupMember = async () => {
     }),
     docs: false,
   };
-  const app = buildApp(deps);
+  const { app, publisher } = buildApp(deps);
+
+  /** Notifications handed to notification-service for this user, newest first. */
+  const notices = async (userId: string) => {
+    await publisher.publishPending();
+    return events.published
+      .map((p) => p.envelope)
+      .filter(
+        (e): e is EventEnvelope<EventPayload<"notification.requested.v1">> =>
+          e.type === "notification.requested.v1",
+      )
+      .filter((e) => e.data.userIds.includes(userId))
+      .map((e) => e.data)
+      .reverse();
+  };
 
   const hubA = randomUUID();
   const hubB = randomUUID();
 
   const reset = async () => {
     coaches.length = 0;
-    pushes.length = 0;
+    events.published.length = 0;
     staffNames.clear();
     await db.execute(
-      sql`truncate table notifikasi, perangkat_push, peserta_acara, acara_komunitas, versi_program, program_member, jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table outbox, peserta_acara, acara_komunitas, versi_program, program_member, jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -405,7 +416,7 @@ export const setupMember = async () => {
     verifyReview,
     storage,
     coaches,
-    pushes,
+    notices,
     staffNames,
     passportData,
     consentedMember,

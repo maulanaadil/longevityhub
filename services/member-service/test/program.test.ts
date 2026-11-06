@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import { decodeJwt } from "jose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { MEAL_FOODS_MAX, MEAL_WATER_MAX_LITRES } from "@repo/contracts";
 import { atLocalTime, localDate, nextLocalDate } from "@repo/service-kit";
@@ -65,20 +65,9 @@ const hubStaff = async (
   return s;
 };
 
-const device = async (token: string) => {
-  const pushToken = `ExponentPushToken[${randomUUID()}]`;
-  const res = await t.call(
-    "PUT",
-    "/v1/me/devices",
-    { token: pushToken, platform: "ios" },
-    { token },
-  );
-  expect(res.status).toBe(204);
-  return pushToken;
-};
-
-const inbox = async (token: string) =>
-  (await t.call("GET", "/v1/me/notifications", undefined, { token })).body;
+const inbox = async (token: string) => ({
+  items: await t.notices(decodeJwt(token).sub ?? ""),
+});
 
 const myProgram = async (token: string) =>
   (await t.call("GET", "/v1/me/program", undefined, { token })).body;
@@ -149,7 +138,6 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
   it("opens the order once every agreement is accepted and tells the hub's doctors", async () => {
     const doctor = await hubStaff("DOKTER", "dr. Rina");
     await hubStaff("DOKTER", "dr. Bali", t.hubB);
-    const pushToken = await device(doctor.token);
 
     const m = await t.consentedMember();
     const mine = await t.call("GET", "/v1/me/registration", undefined, {
@@ -162,15 +150,16 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
     });
 
     const notes = await inbox(doctor.token);
-    expect(notes.unreadCount).toBe(1);
-    expect(notes.items[0]).toMatchObject({
-      type: "ORDER_PROGRAM",
-      target: { kind: "PROGRAM", id: mine.body.program.programId },
-    });
-    expect(notes.items[0].body).not.toContain("Siti");
-    expect(t.pushes).toEqual([
-      expect.objectContaining({ to: pushToken, title: "Order program baru" }),
+    expect(notes.items).toEqual([
+      expect.objectContaining({
+        userIds: [doctor.userId],
+        hubId: t.hubA,
+        type: "ORDER_PROGRAM",
+        title: "Order program baru",
+        target: { kind: "PROGRAM", id: mine.body.program.programId },
+      }),
     ]);
+    expect(notes.items[0]?.body).not.toContain("Siti");
 
     const queue = await t.call("GET", "/v1/programs", undefined, {
       token: doctor.token,
@@ -191,14 +180,6 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         })
       ).body.items,
     ).toEqual([]);
-
-    const read = await t.call(
-      "POST",
-      "/v1/me/notifications/read",
-      {},
-      { token: doctor.token },
-    );
-    expect(read.body.unreadCount).toBe(0);
   });
 
   it("takes 3 to 5 exercises, then lets the member reject with a reason and approve the revision", async () => {
@@ -219,7 +200,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       status: "MENUNGGU_PERSETUJUAN",
       versions: [{ version: 1, author: { name: "dr. Rina" }, decision: null }],
     });
-    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_SIAP_DITINJAU");
+    expect((await inbox(m.token)).items[0]?.type).toBe("PROGRAM_SIAP_DITINJAU");
 
     const review = await myProgram(m.token);
     expect(review.versions[0].content.exercises).toHaveLength(3);
@@ -240,7 +221,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       status: "PERLU_REVISI",
       versions: [{ decision: { decision: "DITOLAK", reason } }],
     });
-    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DITOLAK");
+    expect((await inbox(doctor.token)).items[0]?.type).toBe("PROGRAM_DITOLAK");
     const queue = await t.call("GET", "/v1/programs", undefined, {
       token: doctor.token,
     });
@@ -261,7 +242,9 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         { version: 1 },
       ],
     });
-    expect((await inbox(doctor.token)).items[0].type).toBe("PROGRAM_DISETUJUI");
+    expect((await inbox(doctor.token)).items[0]?.type).toBe(
+      "PROGRAM_DISETUJUI",
+    );
     expect((await decide(m.token, { decision: "DISETUJUI" })).body.code).toBe(
       "INVALID_STATUS_TRANSITION",
     );
@@ -396,8 +379,8 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
         .toISOString()
         .slice(0, 10),
     });
-    expect((await inbox(m.token)).items[0].type).toBe("PROGRAM_BERJALAN");
-    expect((await inbox(coach.token)).items[0].type).toBe("PROGRAM_BERJALAN");
+    expect((await inbox(m.token)).items[0]?.type).toBe("PROGRAM_BERJALAN");
+    expect((await inbox(coach.token)).items[0]?.type).toBe("PROGRAM_BERJALAN");
     const coachView = await t.call(
       "GET",
       `/v1/programs/${m.programId}`,
@@ -791,9 +774,11 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     const eventId = session.body.items[0].eventId as string;
     const m = await runningMember(doctor, coach);
     expect(
-      (await t.call("GET", `/v1/community-events/${eventId}`, undefined, {
-        token: admin.token,
-      })).body.participantCount,
+      (
+        await t.call("GET", `/v1/community-events/${eventId}`, undefined, {
+          token: admin.token,
+        })
+      ).body.participantCount,
     ).toBe(1);
     expect(await changeNotices(m.token)).toHaveLength(0);
 

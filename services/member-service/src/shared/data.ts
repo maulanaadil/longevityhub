@@ -38,7 +38,6 @@ import {
 } from "../modules/registration/schema";
 import { programs, programVersions } from "../modules/program/schema";
 import { screenings } from "../modules/screening/schema";
-import type { PushSender } from "../modules/notifications/push";
 
 export const SERVICE = "member-service";
 
@@ -51,7 +50,6 @@ export interface MemberDeps {
   paymentInstructions: PaymentInstructions;
   storage: StorageDriver;
   identity: { client: InternalClient; baseUrl: string } | null;
-  push: PushSender;
   logger: Logger;
 }
 

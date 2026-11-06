@@ -8,6 +8,7 @@ declare module "vitest" {
   export interface ProvidedContext {
     identityDbUrl: string;
     memberDbUrl: string;
+    notificationDbUrl: string;
   }
 }
 
@@ -23,12 +24,15 @@ export default async function setup(project: TestProject) {
   await admin.connect();
   await admin.query("create database identity_db");
   await admin.query("create database member_db");
+  await admin.query("create database notification_db");
   await admin.end();
   const identityDbUrl = withDb(url, "identity_db");
   const memberDbUrl = withDb(url, "member_db");
+  const notificationDbUrl = withDb(url, "notification_db");
   for (const [dbUrl, service] of [
     [identityDbUrl, "identity-service"],
     [memberDbUrl, "member-service"],
+    [notificationDbUrl, "notification-service"],
   ] as const) {
     const { db, close } = createDb(dbUrl, { max: 1 });
     await runMigrations(
@@ -41,6 +45,7 @@ export default async function setup(project: TestProject) {
   }
   project.provide("identityDbUrl", identityDbUrl);
   project.provide("memberDbUrl", memberDbUrl);
+  project.provide("notificationDbUrl", notificationDbUrl);
   return async () => {
     await container.stop();
   };

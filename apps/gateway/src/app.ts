@@ -12,7 +12,7 @@ import {
 import type { Context, MiddlewareHandler } from "hono";
 import { createRateLimiter, rateLimit } from "./rate-limit";
 
-export type UpstreamName = "identity" | "member";
+export type UpstreamName = "identity" | "member" | "notification";
 
 export interface GatewayDeps {
   logger: Logger;
@@ -54,8 +54,8 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/me/program", upstream: "member" },
   { prefix: "/v1/me/community-events", upstream: "member" },
   { prefix: "/v1/me/coaching", upstream: "member" },
-  { prefix: "/v1/me/notifications", upstream: "member" },
-  { prefix: "/v1/me/devices", upstream: "member" },
+  { prefix: "/v1/me/notifications", upstream: "notification" },
+  { prefix: "/v1/me/devices", upstream: "notification" },
   { prefix: "/v1/programs", upstream: "member" },
   { prefix: "/v1/community-events", upstream: "member" },
   { prefix: "/v1/members", upstream: "member" },
