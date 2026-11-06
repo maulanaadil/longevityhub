@@ -1,12 +1,12 @@
-# program-service
+# `program` and `coaching` modules (member-service)
 
-> **As built:** not a separate service. The member-service `program` module owns `program_member` (`status_program`: `MENUNGGU_PROGRAM` → `MENUNGGU_PERSETUJUAN` → `PERLU_REVISI` / `PILIH_COACH` → `MENUNGGU_JADWAL` → `BERJALAN`) and `versi_program` (the doctor's exercise, diet and supplement plan, approved or rejected by the member). The `coaching` module books coaching sessions. Weekly tasks, evidence, reviews, M5 compliance and closure are **not built**. Routes and columns: [member-service](./member-service.md#program-order-after-ketentuan--persetujuan); flow: [golden-path C and E](../golden-path.md#c-agreements--program-order--coach-choice-flows-0506). The rest of this document is the target design.
+> **As built:** not a separate service. The member-service `program` module owns `program_member` (`status_program`: `MENUNGGU_PROGRAM` → `MENUNGGU_PERSETUJUAN` → `PERLU_REVISI` / `PILIH_COACH` → `MENUNGGU_JADWAL` → `BERJALAN`) and `versi_program` (the doctor's exercise, diet and supplement plan, approved or rejected by the member). The `coaching` module books coaching sessions. Weekly tasks, evidence, reviews, M5 compliance and closure are **not built**. Routes and columns: [member-service](../services/member-service.md#program-order-after-ketentuan--persetujuan); flow: [golden-path C and E](../golden-path.md#c-agreements--program-order--coach-choice-flows-0506). The rest of this document is the target design. It stays in these modules ([ADR-002](../README.md#adr-002-two-services-notification-is-the-only-planned-split)); entity names are design names.
 
 |                     |                                                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------- |
 | **Bounded context** | 12-week Hub program: plan, tasks, evidence, coach review, evaluation                              |
-| **Location**        | `services/program-service`                                                                        |
-| **Database**        | `program_db`                                                                                      |
+| **Location**        | `services/member-service/src/modules/{program,coaching}`                                          |
+| **Database**        | `member_db`                                                                                       |
 | **Owned status**    | **program_status**                                                                                |
 | **Flow / SRS**      | 06 Program 12 Minggu, 07 Evaluasi & Penutupan · **M5** Kepatuhan Program Hub                      |
 | **Build weeks**     | W4–W5 (enrollment, plan, tasks, evidence, review), W6 (compliance basis), W7 (closure, hardening) |
@@ -27,8 +27,6 @@ Runs each member's personal **12-week program**. It enrolls the member, builds a
 | `weekly_review`     | id, enrollmentId, week, coachId, status (`PENDING`, `COMPLETED`), summary, memberFacingNote, flags[], completedAt                                         | unique(enrollmentId, week)                 |
 | `program_exception` | id, enrollmentId, type (PAUSE, TASK_WAIVER, EXTENSION), reason, approvedBy, from, to                                                                      |                                            |
 | `evaluation`        | id, enrollmentId, complianceSummary (jsonb), outcomes (jsonb), reassessmentRequested, recommendations, closedBy, closedAt                                 | one per enrollment                         |
-| `member_projection` | memberId, hubId, membershipStatus, clinicalStatus, restrictionCodes[], passportStatus, readinessConfirmed                                                 | from events                                |
-| `coach_roster`      | userId, hubId                                                                                                                                             | from `role.assigned.v1`                    |
 
 ## State machines
 
@@ -58,10 +56,12 @@ stateDiagram-v2
 
 ### Start gate (`READY → RUNNING`)
 
+Read from the owning modules' tables in the starting transaction:
+
 - `membershipStatus = ACTIVE`
 - `passportStatus = ISSUED` **and** `readinessConfirmed = true`
 - `clinicalStatus ≠ MERAH` and not `PENDING`
-- plan v1 published, coach assigned
+- plan v1 published, coach assigned (coaches come from identity-service `GET /internal/staff`, as today)
 
 **HIJAU alone does not start a program** (SRS). A program never runs without readiness (PO W5).
 
@@ -84,10 +84,11 @@ stateDiagram-v2
 | POST   | `/internal/jobs/materialize-tasks`                            | Cloud Scheduler             | daily: create next tasks, mark DUE/MISSED        |
 | POST   | `/internal/jobs/week-rollover`                                | Cloud Scheduler             | weekly: advance week, create review rows         |
 
-## Events
+## Module boundaries
 
-**Publishes:** `program.enrolled.v1`, `program.started.v1`, `program.paused.v1`, `program.resumed.v1`, `program.plan_versioned.v1`, `task.evidence_submitted.v1`, `task.missed.v1`, `review.completed.v1`, `program.completed.v1`, `program.withdrawn.v1`, `audit.recorded.v1`
-**Consumes:** `membership.activated.v1`, `membership.suspended.v1` (→ auto-pause), `membership.expired.v1`, `screening.decided.v1` (MERAH → pause + flag coach), `passport.issued.v1`, `passport.readiness_confirmed.v1`, `role.assigned.v1`
+- **Reads** `membership`, `passport` and `screening` for the start gate.
+- **Called by** `membership` when a period is suspended or expires (auto-pause) and by `screening` on a MERAH decision (pause + flag the coach). Both calls run in the caller's transaction through this module's service.
+- **Notifies** through `notify()`: program started, weekly review ready, a digest of evidence to review for the coach.
 
 ## Business rules & invariants
 
@@ -100,7 +101,6 @@ stateDiagram-v2
 
 ## Dependencies
 
-- Sync: none on the write path.
 - Storage: `program/{hubId}/{memberId}/evidence/…`
 
 ## Gate (W5/W6)

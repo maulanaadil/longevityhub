@@ -13,9 +13,9 @@
 
 Owns the **person record**. A Non-Member signs up in the app through a short onboarding and becomes a **Calon Member**. An **Admin hub** (`ADMIN_CRM` or `HUB_LEAD`) verifies or rejects them. Verification issues a unique **Member ID** and opens the **first screening**, which a **Doctor** decides.
 
-**Registration is not membership** (SRS M2.3): `profil_member.status` never changes when an invoice is paid. Packages, invoices, membership periods, the passport baseline, the program and community sessions were planned as separate services in v0.2; they are built as modules here, each owning its own tables. Their design docs keep the target split: [membership](./membership-service.md), [passport](./passport-service.md), [program](./program-service.md), [community](./community-service.md), [notification](./notification-service.md).
+**Registration is not membership** (SRS M2.3): `profil_member.status` never changes when an invoice is paid. Packages, invoices, membership periods, the passport baseline, the program and community sessions were planned as separate services in v0.2; they are modules here, each owning its own tables, and stay here ([ADR-002](../README.md#adr-002-two-services-notification-is-the-only-planned-split)). Their target designs: [membership](../modules/membership.md), [passport](../modules/passport.md), [program](../modules/program.md), [community](../modules/community.md), [notification](./notification-service.md).
 
-The first screening lives here for now to avoid a new service in Phase 1. It moves to [screening-service](./screening-service.md) when the full clinical flow (H/K/M, exam, referrals) is built.
+The first screening lives here, and the full clinical flow (H/K/M, exam, referrals) is built in the same [`screening` module](../modules/screening.md).
 
 ## Workflow
 
@@ -184,6 +184,6 @@ flowchart TD
 
 ## Later
 
-- Outbox + `member.verified.v1` / `screening.decided.v1` when a module moves into its own service.
-- Move `skrining_awal` to screening-service with the full clinical model.
+- Outbox + `notification.requested.v1` when the `notifications` module moves to [notification-service](./notification-service.md), the only planned split.
+- The full clinical model next to `skrining_awal` in the `screening` module.
 - Deferred registration data (emergency contacts, identity document, consents, duplicate checks, corrections): see [Phase 1 scope](../../roadmap/phase-1-registration.md#scope).

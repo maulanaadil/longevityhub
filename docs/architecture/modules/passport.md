@@ -1,12 +1,12 @@
-# passport-service
+# `passport` module (member-service)
 
-> **As built:** not a separate service. The member-service `passport` module owns `paspor_sehat` (one per membership period, issued when its invoice is paid) and `baseline_paspor` (8 domains, versioned rows, `status_data_baseline`). Health Coaches and Doctors fill the baseline, the member's coach validates it, and the member reads it (`GET /v1/me/baseline`). Daily entries, targets, readiness and M3 compliance are **not built**. Routes and columns: [member-service](./member-service.md). The rest of this document is the target design.
+> **As built:** not a separate service. The member-service `passport` module owns `paspor_sehat` (one per membership period, issued when its invoice is paid) and `baseline_paspor` (8 domains, versioned rows, `status_data_baseline`). Health Coaches and Doctors fill the baseline, the member's coach validates it, and the member reads it (`GET /v1/me/baseline`). Daily entries, targets, readiness and M3 compliance are **not built**. Routes and columns: [member-service](../services/member-service.md). The rest of this document is the target design. It stays in this module ([ADR-002](../README.md#adr-002-two-services-notification-is-the-only-planned-split)); entity names are design names.
 
 |                     |                                                                                                             |
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | **Bounded context** | Paspor Sehat (health passport), readiness, daily entries & filling compliance                               |
-| **Location**        | `services/passport-service`                                                                                 |
-| **Database**        | `passport_db`                                                                                               |
+| **Location**        | `services/member-service/src/modules/passport`                                                              |
+| **Database**        | `member_db`                                                                                                 |
 | **Owned status**    | passport status, readiness status, entry status, compliance snapshots                                       |
 | **Flow / SRS**      | 05 Paspor & Kesiapan Program, 06 daily passport · **M1** Pengisian Paspor Sehat, **M3** Kepatuhan Pengisian |
 | **Build weeks**     | W3–W4 (passport, baseline, consent, entries), W5–W6 (M3 compliance), W7 (hardening)                         |
@@ -15,7 +15,7 @@
 
 Holds the member's **Paspor Sehat**: baseline assessment, three priority targets, consent/teach-back, and program readiness. It also stores the member's **daily entries** (draft → submit → review → versioned revision). It computes **M3 filling compliance** from those entries under versioned rules.
 
-M3 lives here, not in reporting, because compliance needs the raw entry timestamps and revision history this service owns. Reporting receives the computed snapshots.
+M3 lives here, not in `reporting`, because compliance needs the raw entry timestamps and revision history this module owns. `reporting` reads the computed snapshots.
 
 ## Owned entities
 
@@ -32,7 +32,6 @@ M3 lives here, not in reporting, because compliance needs the raw entry timestam
 | `entry_review`         | id, entryId, reviewerId, status (`PENDING`, `REVIEWED`, `NEEDS_FOLLOW_UP`), note, reviewedAt                                                                                                 |                                            |
 | `compliance_rule`      | id, version, effectiveFrom, config (jsonb: expected days, cut-off time, grace, review SLA)                                                                                                   | versioned; never edited after use          |
 | `compliance_snapshot`  | id, memberId, periodStart, periodEnd, ruleVersion, expected (E), completed (C), onTime (O), reviewed (V), rate, status (`OK`, `AT_RISK`, `N_A`)                                              | unique(memberId, periodStart, ruleVersion) |
-| `member_projection`    | memberId, hubId, registrationStatus, membershipStatus, clinicalStatus, restrictionCodes[]                                                                                                    | from events                                |
 
 > **E/C/O/V** is taken from the PO report (W6, "Dashboard M3: E/C/O/V"). This doc assumes **E**xpected, **C**ompleted, **O**n-time, re**V**iewed. Confirm against SRS M3.
 
@@ -59,7 +58,7 @@ stateDiagram-v2
 
 ### Issuance prerequisites
 
-All are checked in one transaction against projections. If a projection is stale (> 5 min), a fresh sync check is made to membership-service.
+All are read from the owning modules' tables in the issuing transaction.
 
 - `registrationStatus = VERIFIED`
 - `membershipStatus = ACTIVE`
@@ -86,12 +85,13 @@ All are checked in one transaction against projections. If a projection is stale
 | GET    | `/v1/compliance/members/:memberId?period=` | staff, MEMBER (self)                        | latest snapshots                                |
 | GET    | `/v1/compliance/hubs/:hubId?period=`       | staff                                       | E/C/O/V per member                              |
 | POST   | `/internal/jobs/compliance-recompute`      | Cloud Scheduler                             | nightly + on demand                             |
-| POST   | `/internal/jobs/entry-reminders`           | Cloud Scheduler                             | emits reminder events for missing entries       |
+| POST   | `/internal/jobs/entry-reminders`           | Cloud Scheduler                             | `notify()` for members with a missing entry     |
 
-## Events
+## Module boundaries
 
-**Publishes:** `passport.created.v1`, `passport.issued.v1`, `passport.readiness_confirmed.v1`, `passport.entry_submitted.v1`, `passport.entry_revised.v1`, `passport.entry_missing.v1` (reminder trigger), `compliance.snapshot_updated.v1`, `audit.recorded.v1`
-**Consumes:** `member.verified.v1`, `membership.activated.v1`, `membership.suspended.v1`, `membership.expired.v1`, `screening.decided.v1`
+- **Reads** `registration`, `membership` (active period) and `screening` (status, restriction codes) for the issuance prerequisites.
+- **Read by** `program` (passport issued, readiness confirmed) and `reporting` (compliance snapshots).
+- **Notifies** through `notify()`: passport ready, missing daily entry, a daily digest of entries to review for the coach.
 
 ## Business rules & invariants
 
@@ -101,12 +101,8 @@ All are checked in one transaction against projections. If a projection is stale
 - Double submit with the same `Idempotency-Key`, or on an already submitted entry, returns `200` with the existing entry and creates no duplicates (PO W4 gate).
 - **E = 0 → status `N_A`**, never 0 % (PO W6).
 - Compliance rules are **versioned**. A snapshot records the `ruleVersion` it used. Changing a rule never rewrites past snapshots unless an admin explicitly asks for a recompute.
-- Compliance scores **never** affect clinical status. No call path to screening-service exists.
+- Compliance scores **never** affect clinical status. This module never writes `screening` tables.
 - A member cannot read another member's data. Every query is scoped by `memberId` from the JWT for the MEMBER role.
-
-## Dependencies
-
-- Sync (fallback only): membership-service `/internal/members/:id/membership-status`.
 
 ## Gate (W4/W6)
 
