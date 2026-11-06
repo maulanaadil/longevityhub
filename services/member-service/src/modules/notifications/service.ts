@@ -3,8 +3,13 @@ import type {
   NotificationType,
   Role,
 } from "@repo/contracts";
-import { enqueueEvent, systemContext, type Tx } from "@repo/service-kit";
-import { SERVICE, type MemberDeps } from "../../shared/data";
+import {
+  AppError,
+  enqueueEvent,
+  type ActionContext,
+  type Tx,
+} from "@repo/service-kit";
+import type { MemberDeps } from "../../shared/data";
 import { staffOfHub } from "../membership/service";
 
 /**
@@ -102,11 +107,11 @@ export type Notice = {
  * Writes the notice to the outbox in the caller's transaction (a `withTransaction` one, so the
  * publisher wakes on commit): it is sent exactly when the business change commits.
  */
-export const notify = async (tx: Tx, notice: Notice) => {
+export const notify = async (tx: Tx, ctx: ActionContext, notice: Notice) => {
   const userIds = [...new Set(notice.userIds)];
   const [first] = userIds;
   if (!first) return;
-  await enqueueEvent(tx, systemContext(SERVICE), {
+  await enqueueEvent(tx, ctx, {
     type: "notification.requested.v1",
     aggregateId: notice.target?.id ?? first,
     hubId: notice.hubId,
@@ -121,14 +126,27 @@ export const notify = async (tx: Tx, notice: Notice) => {
   });
 };
 
-/** Staff of a hub with any of the roles; identity has one role per query. Throws when identity is down. */
+/**
+ * Staff of a hub with any of the roles, looked up before the transaction opens so no row lock waits
+ * on identity. Null when identity is down: `requireStaff` then fails only an action that needs them.
+ */
 export const hubStaffIds = async (
   deps: MemberDeps,
   hubId: string,
-  roles: Role[],
-) => {
-  const lists = await Promise.all(
-    roles.map((role) => staffOfHub(deps, role, hubId)),
-  );
-  return lists.flat().map((s) => s.userId);
+  roles: readonly Role[],
+): Promise<string[] | null> => {
+  try {
+    const lists = await Promise.all(
+      roles.map((role) => staffOfHub(deps, role, hubId)),
+    );
+    return lists.flat().map((s) => s.userId);
+  } catch (err) {
+    deps.logger.warn({ err, hubId }, "staff lookup for notification failed");
+    return null;
+  }
+};
+
+export const requireStaff = (userIds: string[] | null) => {
+  if (!userIds) throw new AppError("UPSTREAM_UNAVAILABLE");
+  return userIds;
 };

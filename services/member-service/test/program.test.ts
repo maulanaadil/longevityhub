@@ -116,6 +116,26 @@ const runningMember = async (
   return { ...m, startDate };
 };
 
+/** Identity fails only the Admin Hub lookup, so coach lookups still work. */
+const withAdminLookupDown = async <T>(run: () => Promise<T>) => {
+  const identity = t.deps.identity;
+  const client = identity.client;
+  identity.client = async <R>(url: string): Promise<R> => {
+    const u = new URL(url);
+    if (
+      u.pathname === "/internal/staff" &&
+      u.searchParams.get("role") === "ADMIN_CRM"
+    )
+      throw new AppError("UPSTREAM_UNAVAILABLE");
+    return client<R>(url);
+  };
+  try {
+    return await run();
+  } finally {
+    identity.client = client;
+  }
+};
+
 const inDays = (days: number, time: string) =>
   atLocalTime(
     localDate(new Date(Date.now() + days * 86_400_000), JAKARTA),
@@ -363,17 +383,7 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
       { coachUserId: coach.userId },
       { token: m.token },
     );
-    const identity = t.deps.identity;
-    const client = identity.client;
-    identity.client = async <T>(url: string): Promise<T> => {
-      if (new URL(url).pathname === "/internal/staff")
-        throw new AppError("UPSTREAM_UNAVAILABLE");
-      return client<T>(url);
-    };
-
-    const down = await t.payInFull(m).finally(() => {
-      identity.client = client;
-    });
+    const down = await withAdminLookupDown(() => t.payInFull(m));
 
     expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
     expect((await inbox(m.admin.token)).items).toEqual([]);
@@ -394,6 +404,30 @@ describe("Order program (after Ketentuan & Persetujuan)", () => {
     expect(
       (await inbox(m.admin.token)).items.map((n: { type: string }) => n.type),
     ).toEqual(["PERLU_JADWAL_PELAKSANAAN"]);
+  });
+
+  it("lets the member choose a coach while identity is down unless Admin Hub must be told now", async () => {
+    const doctor = await hubStaff("DOKTER", "dr. Rina");
+    const coach = await hubStaff("HEALTH_COACH", "Coach Andi");
+    const choose = (token: string) =>
+      t.call(
+        "PUT",
+        "/v1/me/program/coach",
+        { coachUserId: coach.userId },
+        { token },
+      );
+
+    const unpaid = await approvedMember(doctor);
+    expect((await withAdminLookupDown(() => choose(unpaid.token))).status).toBe(
+      200,
+    );
+
+    const paid = await approvedMember(doctor);
+    await t.payInFull(paid);
+    const down = await withAdminLookupDown(() => choose(paid.token));
+    expect(down.body.code).toBe("UPSTREAM_UNAVAILABLE");
+    expect((await myProgram(paid.token)).status).toBe("PILIH_COACH");
+    expect((await choose(paid.token)).status).toBe(200);
   });
 
   it("needs an active membership and a start date from today to schedule the implementation", async () => {
@@ -881,9 +915,7 @@ describe("sesi komunitas: gambar dan perubahan", () => {
     await edit(admin.token, eventId, { educationTopic: "Tidur berkualitas" });
 
     const [notice] = await changeNotices(a.token);
-    expect(notice?.userIds.toSorted()).toEqual(
-      [a.userId, b.userId].toSorted(),
-    );
+    expect(notice?.userIds.toSorted()).toEqual([a.userId, b.userId].toSorted());
     expect(await changeNotices(b.token)).toEqual([notice]);
   });
 

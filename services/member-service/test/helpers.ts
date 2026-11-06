@@ -403,6 +403,7 @@ export const setupMember = async () => {
 
   return {
     app,
+    publisher,
     db,
     close,
     reset,

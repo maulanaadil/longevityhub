@@ -321,7 +321,7 @@ export const createEvents = async (
       usersOf.set(event.id, group);
     }
     for (const { event, userIds } of usersOf.values())
-      await notify(tx, {
+      await notify(tx, ctx, {
         userIds,
         hubId,
         type: "SESI_KOMUNITAS",
@@ -514,7 +514,7 @@ export const updateEvent = async (
       .from(communityParticipants)
       .innerJoin(profiles, eq(profiles.id, communityParticipants.profileId))
       .where(eq(communityParticipants.eventId, e.id));
-    await notify(tx, {
+    await notify(tx, ctx, {
       userIds: participants.map((r) => r.userId),
       hubId: e.hubId,
       type: "SESI_KOMUNITAS_DIUBAH",
