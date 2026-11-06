@@ -76,6 +76,7 @@ The gateway routes `/v1/me/notifications` and `/v1/me/devices` here; the app cal
 | `PUSH_TRANSPORT`           | `expo`                  | `log` only logs                                            |
 | `EXPO_ACCESS_TOKEN`        | —                       | when enhanced push security is on                          |
 | `INTERNAL_ALLOWED_CALLERS` | —                       | `google` mode: member-service and Pub/Sub service accounts |
+| `INTERNAL_AUDIENCE`        | —                       | `google` mode: required, this service's URL                |
 
 ## Planned
 

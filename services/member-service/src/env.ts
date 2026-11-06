@@ -41,4 +41,10 @@ export type MemberEnv = z.infer<typeof MemberEnv>;
 
 export const loadMemberEnv = (
   source: Record<string, string | undefined> = process.env,
-) => loadEnv(MemberEnv, source);
+) => {
+  const env = loadEnv(MemberEnv, source);
+  // The http and log defaults are for local work; in production they would silently stall notifications.
+  if (env.NODE_ENV === "production" && env.EVENT_TRANSPORT !== "pubsub")
+    throw new Error("EVENT_TRANSPORT must be pubsub in production");
+  return env;
+};

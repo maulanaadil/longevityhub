@@ -18,9 +18,15 @@ const oauthClient = new OAuth2Client();
  * - google: Cloud Run / Pub/Sub / Scheduler send a Google-signed OIDC ID token.
  * - dev: `x-internal-caller: <service>` header (never allowed in production, see loadEnv).
  */
-export const requireInternal =
-  (opts: InternalAuthOptions): MiddlewareHandler<AppEnv> =>
-  async (c, next) => {
+export const requireInternal = (
+  opts: InternalAuthOptions,
+): MiddlewareHandler<AppEnv> => {
+  // Without an audience, an ID token minted for another service would be accepted here.
+  if (opts.mode === "google" && !opts.audience)
+    throw new Error(
+      "INTERNAL_AUDIENCE is required when INTERNAL_AUTH_MODE=google",
+    );
+  return async (c, next) => {
     if (opts.mode === "dev") {
       const caller = c.req.header("x-internal-caller");
       if (!caller)
@@ -48,6 +54,7 @@ export const requireInternal =
     }
     await next();
   };
+};
 
 export interface InternalClientOptions {
   mode: "google" | "dev";

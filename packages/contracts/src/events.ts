@@ -66,8 +66,8 @@ export const EventPayloads = {
     userIds: z.array(z.uuid()).min(1),
     hubId: z.uuid().nullable(),
     type: NotificationType,
-    title: z.string().min(1),
-    body: z.string().min(1),
+    title: z.string().min(1).max(120),
+    body: z.string().min(1).max(1000),
     target: NotificationTarget.nullable(),
   }),
   "audit.recorded.v1": z.object({
