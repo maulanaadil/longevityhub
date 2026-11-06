@@ -24,6 +24,30 @@ export const communityController = (app: ServiceApp, deps: MemberDeps) => {
     ),
   );
 
+  app.openapi(routes.createImageUpload, async (c) =>
+    c.json(
+      await community.createImageUpload(
+        deps,
+        getPrincipal(c),
+        c.req.valid("json"),
+      ),
+      201,
+    ),
+  );
+
+  app.openapi(routes.updateEvent, async (c) =>
+    c.json(
+      await community.updateEvent(
+        deps,
+        ctx(c),
+        getPrincipal(c),
+        c.req.valid("param").eventId,
+        c.req.valid("json"),
+      ),
+      200,
+    ),
+  );
+
   app.openapi(routes.eventDetail, async (c) =>
     c.json(
       await community.eventDetail(

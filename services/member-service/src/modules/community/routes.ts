@@ -3,8 +3,11 @@ import {
   CommunityEventListQuery,
   CommunityEventListResponse,
   CommunityEventView,
+  CommunityImageUploadRequest,
+  CommunityImageUploadResponse,
   CreateCommunityEventRequest,
   RecordAttendanceRequest,
+  UpdateCommunityEventRequest,
 } from "@repo/contracts";
 import {
   bearerSecurity,
@@ -40,6 +43,32 @@ export const createEvents = createRoute({
     201: jsonContent(CommunityEventListResponse),
     ...errorResponses,
   },
+});
+
+export const createImageUpload = createRoute({
+  method: "post",
+  path: "/v1/community-events/images/upload-url",
+  tags: ["community"],
+  security: bearerSecurity,
+  middleware: [schedulers],
+  summary: "Short-lived URL to upload a photo for a sesi komunitas",
+  request: jsonBody(CommunityImageUploadRequest),
+  responses: {
+    201: jsonContent(CommunityImageUploadResponse),
+    ...errorResponses,
+  },
+});
+
+export const updateEvent = createRoute({
+  method: "patch",
+  path: "/v1/community-events/{eventId}",
+  tags: ["community"],
+  security: bearerSecurity,
+  middleware: [schedulers],
+  summary:
+    "Edits a sesi komunitas that has not started; every enrolled member is notified",
+  request: { params: EventParam, ...jsonBody(UpdateCommunityEventRequest) },
+  responses: { 200: jsonContent(CommunityEventView), ...errorResponses },
 });
 
 export const eventDetail = createRoute({

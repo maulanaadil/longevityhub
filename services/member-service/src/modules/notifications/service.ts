@@ -68,6 +68,14 @@ export const NOTIFICATION_COPY = {
     title: "Anda terdaftar di sesi komunitas",
     body: `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
   }),
+  SESI_KOMUNITAS_DIUBAH: (a: {
+    startsAt: Date;
+    location: string;
+    timezone: string;
+  }): Copy => ({
+    title: "Sesi komunitas diperbarui",
+    body: `Jadwal terbaru: ${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.location}. Buka aplikasi untuk detailnya.`,
+  }),
 } as const;
 
 export type Notice = {

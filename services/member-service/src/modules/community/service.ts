@@ -19,10 +19,17 @@ import {
 } from "@repo/service-kit";
 import type { z } from "zod";
 import type {
+  CommunityImageUploadRequest,
   CreateCommunityEventRequest as CreateSchema,
   RecordAttendanceRequest,
+  UpdateCommunityEventRequest,
 } from "@repo/contracts";
 import { communityEvents, communityParticipants } from "./schema";
+import {
+  assertImageUsable,
+  createImageUpload as signImageUpload,
+  imageUrls,
+} from "./images";
 import { hubRefs } from "../../db/schema";
 import { profiles } from "../registration/schema";
 import { programs } from "../program/schema";
@@ -140,10 +147,14 @@ const timezones = async (db: DbOrTx, hubIds: string[]) => {
   return new Map(rows.map((r) => [r.hubId, r.timezone]));
 };
 
+const isEditable = (e: EventRow) =>
+  e.status === "TERJADWAL" && e.startsAt.getTime() > Date.now();
+
 const toView = (
   e: EventRow,
   timezone: string,
   participantCount: number,
+  imageUrl: string | null = null,
   participants: CommunityEventView["participants"] = [],
   myAttendance?: Attendance | null,
 ): CommunityEventView => ({
@@ -158,7 +169,9 @@ const toView = (
   educationTopic: e.educationTopic,
   exerciseFocus: e.exerciseFocus,
   notes: e.notes,
+  imageUrl,
   status: e.status,
+  editable: isEditable(e),
   participantCount,
   participants,
   attendanceLocksAt: attendanceLocksAt(e.startsAt, timezone).toISOString(),
@@ -239,6 +252,7 @@ export const createEvents = async (
   const seriesId = uuidv7();
   const { rows, joined } = await withTransaction(deps.db, async (tx) => {
     await lockHubCommunity(tx, hubId);
+    if (input.imageId) await assertImageUsable(deps, tx, hubId, input.imageId);
     const rows = await tx
       .insert(communityEvents)
       .values(
@@ -251,6 +265,7 @@ export const createEvents = async (
           educationTopic: input.educationTopic,
           exerciseFocus: input.exerciseFocus,
           notes: input.notes || null,
+          imageId: input.imageId ?? null,
           createdBy: actor.userId,
         })),
       )
@@ -319,8 +334,20 @@ export const createEvents = async (
     deps.db,
     rows.map((r) => r.id),
   );
+  const images = await imageUrls(
+    deps,
+    deps.db,
+    rows.map((r) => r.imageId),
+  );
   return {
-    items: rows.map((r) => toView(r, hub.timezone, n.get(r.id) ?? 0)),
+    items: rows.map((r) =>
+      toView(
+        r,
+        hub.timezone,
+        n.get(r.id) ?? 0,
+        r.imageId ? (images.get(r.imageId) ?? null) : null,
+      ),
+    ),
   };
 };
 
@@ -357,9 +384,19 @@ export const listEvents = async (
     deps.db,
     rows.map((r) => r.hubId),
   );
+  const images = await imageUrls(
+    deps,
+    deps.db,
+    rows.map((r) => r.imageId),
+  );
   return {
     items: rows.map((r) =>
-      toView(r, zones.get(r.hubId) ?? DEFAULT_TIMEZONE, n.get(r.id) ?? 0),
+      toView(
+        r,
+        zones.get(r.hubId) ?? DEFAULT_TIMEZONE,
+        n.get(r.id) ?? 0,
+        r.imageId ? (images.get(r.imageId) ?? null) : null,
+      ),
     ),
   };
 };
@@ -372,12 +409,129 @@ export const eventDetail = async (
   const e = await loadEvent(deps.db, actor, eventId);
   const hub = await getHub(deps.db, e.hubId);
   const participants = await participantsOf(deps.db, e.id);
+  const images = await imageUrls(deps, deps.db, [e.imageId]);
   return toView(
     e,
     hub?.timezone ?? DEFAULT_TIMEZONE,
     participants.length,
+    e.imageId ? (images.get(e.imageId) ?? null) : null,
     participants,
   );
+};
+
+export const createImageUpload = async (
+  deps: MemberDeps,
+  actor: Principal,
+  input: CommunityImageUploadRequest,
+) => {
+  const hubId = actorHub(actor, input.hubId);
+  const hub = await getHub(deps.db, hubId);
+  if (!hub) throw new AppError("HUB_NOT_FOUND");
+  return signImageUpload(deps, actor, hubId, input);
+};
+
+/** The new time stays inside the same hub week: a member holds one session per week. */
+export const updateEvent = async (
+  deps: MemberDeps,
+  ctx: ActionContext,
+  actor: Principal,
+  eventId: string,
+  input: UpdateCommunityEventRequest,
+) => {
+  const changed = await withTransaction(deps.db, async (tx) => {
+    const e = await loadEvent(tx, actor, eventId);
+    if (!isEditable(e)) throw new AppError("COMMUNITY_EVENT_LOCKED");
+    await lockHubCommunity(tx, e.hubId);
+    const hub = await getHub(tx, e.hubId);
+    if (!hub) throw new AppError("HUB_NOT_FOUND");
+
+    const startsAt = input.startsAt ? new Date(input.startsAt) : e.startsAt;
+    if (input.startsAt) {
+      if (startsAt.getTime() <= Date.now())
+        throw new AppError("VALIDATION_FAILED", {
+          fieldErrors: [
+            { path: "startsAt", message: "Pilih waktu yang belum lewat" },
+          ],
+        });
+      const week = hubWeek(e.startsAt, hub.timezone);
+      if (startsAt < week.start || startsAt >= week.end)
+        throw new AppError("VALIDATION_FAILED", {
+          fieldErrors: [
+            {
+              path: "startsAt",
+              message:
+                "Pindahkan sesi di dalam minggu yang sama; buat sesi baru untuk minggu lain",
+            },
+          ],
+        });
+    }
+    if (input.imageId) await assertImageUsable(deps, tx, e.hubId, input.imageId);
+
+    const next = {
+      startsAt,
+      location: input.location || e.location,
+      educationTopic: input.educationTopic ?? e.educationTopic,
+      exerciseFocus: input.exerciseFocus ?? e.exerciseFocus,
+      notes: input.notes === undefined ? e.notes : input.notes,
+      imageId: input.imageId === undefined ? e.imageId : input.imageId,
+    };
+    const before = {
+      startsAt: e.startsAt,
+      location: e.location,
+      educationTopic: e.educationTopic,
+      exerciseFocus: e.exerciseFocus,
+      notes: e.notes,
+      imageId: e.imageId,
+    };
+    const fields = Object.keys(next) as (keyof typeof next)[];
+    const diff = fields.filter((k) =>
+      k === "startsAt"
+        ? next.startsAt.getTime() !== before.startsAt.getTime()
+        : next[k] !== before[k],
+    );
+    if (!diff.length) return null;
+
+    await tx
+      .update(communityEvents)
+      .set(next)
+      .where(eq(communityEvents.id, e.id));
+    await recordAudit(tx, ctx, {
+      action: "community_event.updated",
+      entity: "acara_komunitas",
+      entityId: e.id,
+      hubId: e.hubId,
+      before: { ...before, startsAt: before.startsAt.toISOString() },
+      after: { ...next, startsAt: next.startsAt.toISOString() },
+    });
+    const participants = await tx
+      .select({ userId: profiles.userId })
+      .from(communityParticipants)
+      .innerJoin(profiles, eq(profiles.id, communityParticipants.profileId))
+      .where(eq(communityParticipants.eventId, e.id));
+    return {
+      userIds: participants.map((r) => r.userId),
+      hubId: e.hubId,
+      timezone: hub.timezone,
+      startsAt: next.startsAt,
+      location: next.location,
+    };
+  });
+
+  if (changed)
+    for (const userId of changed.userIds)
+      await notify(deps, {
+        userIds: [userId],
+        hubId: changed.hubId,
+        type: "SESI_KOMUNITAS_DIUBAH",
+        copy: NOTIFICATION_COPY.SESI_KOMUNITAS_DIUBAH({
+          startsAt: changed.startsAt,
+          location: changed.location,
+          timezone: changed.timezone,
+        }),
+        target: { kind: "COMMUNITY_EVENT", id: eventId },
+      });
+
+  return eventDetail(deps, actor, eventId);
 };
 
 export const cancelEvent = async (
@@ -509,7 +663,21 @@ export const myEvents = async (deps: MemberDeps, userId: string) => {
     .orderBy(asc(communityEvents.startsAt));
   const timezone =
     (await getHub(deps.db, p.hubId))?.timezone ?? DEFAULT_TIMEZONE;
+  const images = await imageUrls(
+    deps,
+    deps.db,
+    rows.map((r) => r.e.imageId),
+  );
   return {
-    items: rows.map((r) => toView(r.e, timezone, 0, [], r.attendance)),
+    items: rows.map((r) =>
+      toView(
+        r.e,
+        timezone,
+        0,
+        r.e.imageId ? (images.get(r.e.imageId) ?? null) : null,
+        [],
+        r.attendance,
+      ),
+    ),
   };
 };
