@@ -47,8 +47,8 @@ Each section returns `{ data } | { error: { code, status } }`, so one slow servi
 | Method | Path                  | Roles  | Composes                                                                                            |
 | ------ | --------------------- | ------ | --------------------------------------------------------------------------------------------------- |
 | GET    | `/v1/me/home`         | MEMBER | registration, clinical safe summary, membership, passport, program, community, unread notifications |
-| GET    | `/v1/staff/home`      | staff  | action center counts from reporting-service                                                         |
-| GET    | `/v1/members/:id/360` | staff  | Member 360° projection + fresh status from each owner (1.5 s budget, partial results flagged)       |
+| GET    | `/v1/staff/home`      | staff  | action center counts from the member-service `reporting` module                                     |
+| GET    | `/v1/members/:id/360` | staff  | Member 360° from the member-service `reporting` module, one upstream call                           |
 
 Also planned: an `X-App-Version` check that returns `426` below the minimum supported version, and one retry on upstream GETs.
 

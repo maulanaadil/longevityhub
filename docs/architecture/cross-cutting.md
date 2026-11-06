@@ -123,10 +123,10 @@ Hub scope is checked in the service layer: list queries filter by `hubScope(prin
 
 ### 2.2 Async (events)
 
-- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. Only identity-service has an outbox today.
+- **Transactional outbox**: a domain write and its `outbox` row commit in the same DB transaction (`enqueueEvent`). The publisher runs after commit, and `POST /internal/jobs/outbox-sweep` republishes rows still unpublished. Only identity-service has an outbox today; member-service gets one for `notification.requested.v1`.
 - **Transport** (`EVENT_TRANSPORT`): `log` (local default), `http` (POST to the URLs in `EVENT_HTTP_SUBSCRIBERS`) or `pubsub`. Consumers receive events at `POST /internal/events`.
 - **Delivery**: at least once. Consumers record `event.id` in `processed_events` (PK) in the same transaction as their side effects, so duplicates do nothing.
-- **Planned** with Pub/Sub: one topic per producer, a push subscription per consumer filtered on `attributes.type`, ordering by `occurredAt` and `aggregateVersion`, 5 retries then a `<topic>-dlq` dead-letter topic with an alert.
+- **Planned** with Pub/Sub: one topic per producer (`identity-events`, `member-events`), a push subscription per consumer filtered on `attributes.type`, ordering by `occurredAt` and `aggregateVersion`, 5 retries then a `<topic>-dlq` dead-letter topic with an alert.
 
 ### 2.3 Event envelope
 
@@ -150,36 +150,18 @@ Rules: event names are past tense and end with a `.vN` version suffix. Payloads 
 
 ### 2.4 Event catalog
 
-Only the identity events and `audit.recorded.v1` are defined in `@repo/contracts` and published. The rest is the planned catalog for when modules need to react to each other across services.
+Events only cross a service boundary. Modules inside member-service share one database and call each other's service functions in the same transaction, so they never publish events to each other ([ADR-002](./README.md#adr-002-two-services-notification-is-the-only-planned-split)).
 
-| Event                                                                                                                       | Producer   | Consumers                                                | Payload (key fields)                                                      |
-| --------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `user.registered.v1` **(built)**                                                                                            | identity   | reporting                                                | userId, phone hash                                                        |
-| `user.invited.v1` / `user.activated.v1`                                                                                     | identity   | reporting                                                | userId, roles (staff)                                                     |
-| `hub.created.v1` / `hub.updated.v1`                                                                                         | identity   | membership, community, task, reporting                   | hubId, code, timezone, status                                             |
-| `role.assigned.v1` / `role.revoked.v1`                                                                                      | identity   | program (coach roster), task, reporting                  | userId, role, hubId, effectiveFrom/To                                     |
-| `member.verified.v1` _(planned, not implemented)_                                                                           | member     | screening, membership, passport, notification, reporting | memberId, memberNumber, hubId, userId                                     |
-| `registration.*`, `member.reverification_required.v1`, `member.profile_updated.v1`, `consent.*`, `duplicate.*`, `profile.*` | member     | —                                                        | **removed** in the simplified Phase 1                                     |
-| `screening.decided.v1`                                                                                                      | screening  | membership, passport, program, notification, reporting   | memberId, screeningId, version, status, hasRestrictions, referralRequired |
-| `referral.created.v1`                                                                                                       | screening  | notification, reporting                                  | memberId, referralId                                                      |
-| `invoice.issued.v1`                                                                                                         | membership | notification, reporting                                  | invoiceId, memberId, amount, dueDate                                      |
-| `payment.submitted.v1`                                                                                                      | membership | notification (Finance queue), reporting                  | paymentId, invoiceId                                                      |
-| `payment.verified.v1`                                                                                                       | membership | notification, reporting                                  | paymentId, invoiceId, result (APPROVED/REJECTED)                          |
-| `membership.activated.v1`                                                                                                   | membership | passport, program, community, notification, reporting    | memberId, periodId, hubId, startDate, endDate                             |
-| `membership.suspended.v1` / `expired.v1`                                                                                    | membership | passport, program, community, notification, reporting    | memberId, periodId, reason                                                |
-| `passport.issued.v1`                                                                                                        | passport   | program, notification, reporting                         | memberId, passportId                                                      |
-| `passport.readiness_confirmed.v1`                                                                                           | passport   | program, reporting                                       | memberId, passportId                                                      |
-| `passport.entry_submitted.v1`                                                                                               | passport   | notification (coach), reporting                          | memberId, entryId, entryDate, late                                        |
-| `compliance.snapshot_updated.v1`                                                                                            | passport   | reporting                                                | memberId, period, ruleVersion, E, C, O, V                                 |
-| `program.enrolled.v1` / `started.v1` / `paused.v1` / `completed.v1`                                                         | program    | notification, reporting                                  | memberId, enrollmentId, status                                            |
-| `task.evidence_submitted.v1`                                                                                                | program    | notification (coach), reporting                          | taskId, memberId                                                          |
-| `review.completed.v1`                                                                                                       | program    | notification, reporting                                  | reviewId, memberId, week                                                  |
-| `community.event_published.v1`                                                                                              | community  | notification, reporting                                  | eventId, hubId, startsAt                                                  |
-| `community.registered.v1` / `cancelled.v1`                                                                                  | community  | notification, reporting                                  | eventId, memberId                                                         |
-| `community.attendance_recorded.v1`                                                                                          | community  | reporting                                                | eventId, memberId, status (H/A)                                           |
-| `audit.recorded.v1`                                                                                                         | **all**    | reporting                                                | see §4                                                                    |
+| Event                                                                       | Producer | Consumers                     | Payload (key fields)                 |
+| --------------------------------------------------------------------------- | -------- | ----------------------------- | ------------------------------------ |
+| `user.registered.v1` **(built)**                                            | identity | —                             | userId, phone hash                   |
+| `user.invited.v1` / `user.activated.v1` / `user.deactivated.v1` **(built)** | identity | —                             | userId, roles (staff)                |
+| `hub.created.v1` / `hub.updated.v1` **(built)**                             | identity | — (member-service pulls hubs) | hubId, code, timezone, status        |
+| `role.assigned.v1` / `role.revoked.v1` **(built)**                          | identity | —                             | userId, role, hubId                  |
+| `audit.recorded.v1` **(built)**                                             | identity | —                             | see §4                               |
+| `notification.requested.v1` _(planned)_                                     | member   | notification-service          | userIds, kind, refs (IDs), sendAfter |
 
-**As built:** identity-service publishes the `user.*`, `hub.*`, `role.*` and `audit.recorded.v1` events; nothing consumes them yet. member-service has no outbox and publishes and consumes no events. Its modules share one database, so a screening decision or a payment verification changes the next module's state in the same transaction instead of through an event.
+**As built:** identity-service publishes the `user.*`, `hub.*`, `role.*` and `audit.recorded.v1` events; nothing consumes them yet. member-service has no outbox and publishes and consumes no events. It gets an outbox for one event, `notification.requested.v1`, when [notification-service](./services/notification-service.md) is extracted. Add a new event only when a new service needs it.
 
 ## 3. API conventions
 
@@ -208,8 +190,8 @@ Only the identity events and `audit.recorded.v1` are defined in `@repo/contracts
 ## 4. Audit
 
 - identity-service calls `service-kit`'s `audit(tx, ctx, { action, entity, entityId, hubId, before, after, reason })`. In the **same transaction** it writes (1) a row in the service's own `log_audit` table and (2) an `audit.recorded.v1` outbox row.
-- member-service writes `log_audit` through `recordAudit()` in `src/shared/data.ts`, in the same transaction as the change, without an event. The service-local table is the source of truth; a cross-service audit view in reporting-service is **planned**.
-- Audit payloads are the **only events allowed to carry field-level diffs**. Clinical fields are recorded as `"[clinical]"` placeholders with only the `screeningId`/`version` reference. The full clinical history stays in screening-service's append-only tables.
+- member-service writes `log_audit` through `recordAudit()` in `src/shared/data.ts`, in the same transaction as the change, without an event. The service-local table is the source of truth; an audit view in the member-service `reporting` module is **planned**.
+- Audit payloads are the **only events allowed to carry field-level diffs**. Clinical fields are recorded as `"[clinical]"` placeholders with only the `screeningId`/`version` reference. The full clinical history stays in the `screening` module's append-only tables.
 - `log_audit` tables are append-only by convention: no code updates or deletes them. Revoking `UPDATE`/`DELETE` from the service DB user is **planned**. Required fields (X-R03): user, time, object, before/after, reason, source.
 - These actions **must** be audited: login/MFA changes, role/hub changes, registration verify/reject, Member ID issue, every screening decision/referral/restriction, invoice issue/void, payment verify/reject, membership status changes, passport issue, entry revisions after submit, plan version changes, review decisions, attendance edits, exports, and document downloads of clinical/identity files.
 
@@ -223,7 +205,7 @@ Only the identity events and `audit.recorded.v1` are defined in `@repo/contracts
 ## 6. Security & privacy
 
 - **Data residency**: everything runs in `asia-southeast2` (Jakarta), as UU PDP No. 27/2022 requires.
-- **Clinical data isolation**: the first screening (`skrining_awal`) lives in `member_db`, readable only through the `screening` module's `DOKTER` routes and the member's own summary. Moving clinical data into its own database (screening-service) is **planned** with the full clinical flow.
+- **Clinical data isolation**: the first screening (`skrining_awal`) lives in `member_db`, readable only through the `screening` module's `DOKTER` routes and the member's own summary. Clinical data stays in `member_db` with the full clinical flow too (ADR-002). What isolates it instead: `DOKTER`-only routes, application-level encryption of the decision rationale and exam answers (**planned**, `createFieldCipher`), `[clinical]` placeholders in audit rows, and no clinical detail in notifications, logs or exports.
 - **PII**: NIK, DOB, address and emergency contacts live only in member-service; phone and email live in identity-service. NIK is stored as plain text with a partial unique index. Encrypting it with `service-kit`'s `createFieldCipher` (AES-GCM) plus a `createLookupHasher` HMAC for duplicate lookup is **planned**; identity already uses both for TOTP secrets.
 - **Documents**: private bucket, objects keyed `{service}/{hubId}/{ownerId}/{objectId}` (`tanpa-hub` when there is no hub). Upload is a signed PUT valid for 10 min, confirmed by a second call that checks the stored object. Download is a signed GET valid for 5 min, issued only after an authorization check. Allowed content types are restricted, with a 10 MB cap (5 MB for community session images).
 - **Secrets**: Secret Manager, mounted as env vars at deploy. No secrets in the repo or images.
@@ -236,16 +218,16 @@ Only the identity events and `audit.recorded.v1` are defined in `@repo/contracts
 
 LongevityHub is used in Indonesia. **Content and data are in Bahasa Indonesia; code and logs are in English.**
 
-| Layer                                                                       | Language                                             | Example                                                                               |
-| --------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| DB table and column names (domain tables)                                   | **Indonesian**, `snake_case`                         | `profil_member.nama_lengkap`, `kontak_darurat.hubungan`, `dibuat_pada`                |
-| Stored enum / status values                                                 | **Indonesian**, `UPPER_SNAKE` (taken from SRS terms) | `MENUNGGU_VERIFIKASI`, `TERVERIFIKASI`, `LAYAK_BERSYARAT`, `AKTIF`, `TIDAK_AKTIF`     |
-| Master/reference data and templates                                         | **Indonesian**                                       | consent text, orientation material, referral source labels, notification templates    |
-| User-facing API text (`problem+json` `title`/`detail`, validation messages) | **Indonesian**                                       | `"Nomor telepon tidak valid"`                                                         |
-| Infra/technical tables                                                      | English (library-owned or generic)                   | `sessions`, `signing_keys`, `outbox`, `processed_events`, `idempotency_keys`          |
-| TypeScript identifiers, files, folders                                      | English                                              | `fullName`, `registrationStatus`, `verifyRegistration()`                              |
-| API JSON keys, routes, event names, error `code`                            | English (code contract with the app)                 | `{ "fullName": … }`, `/v1/me/registration`, `member.verified.v1`, `DUPLICATE_PROFILE` |
-| Logs, traces, metrics, commit messages                                      | English                                              | `"registration verified"`                                                             |
+| Layer                                                                       | Language                                             | Example                                                                                      |
+| --------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| DB table and column names (domain tables)                                   | **Indonesian**, `snake_case`                         | `profil_member.nama_lengkap`, `kontak_darurat.hubungan`, `dibuat_pada`                       |
+| Stored enum / status values                                                 | **Indonesian**, `UPPER_SNAKE` (taken from SRS terms) | `MENUNGGU_VERIFIKASI`, `TERVERIFIKASI`, `LAYAK_BERSYARAT`, `AKTIF`, `TIDAK_AKTIF`            |
+| Master/reference data and templates                                         | **Indonesian**                                       | consent text, orientation material, referral source labels, notification templates           |
+| User-facing API text (`problem+json` `title`/`detail`, validation messages) | **Indonesian**                                       | `"Nomor telepon tidak valid"`                                                                |
+| Infra/technical tables                                                      | English (library-owned or generic)                   | `sessions`, `signing_keys`, `outbox`, `processed_events`, `idempotency_keys`                 |
+| TypeScript identifiers, files, folders                                      | English                                              | `fullName`, `registrationStatus`, `verifyRegistration()`                                     |
+| API JSON keys, routes, event names, error `code`                            | English (code contract with the app)                 | `{ "fullName": … }`, `/v1/me/registration`, `notification.requested.v1`, `DUPLICATE_PROFILE` |
+| Logs, traces, metrics, commit messages                                      | English                                              | `"registration verified"`                                                                    |
 
 How it works with Drizzle: the TypeScript property is English and the column is Indonesian, so code reads in English while the database stays in Indonesian.
 

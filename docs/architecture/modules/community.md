@@ -1,19 +1,19 @@
-# community-service
+# `community` module (member-service)
 
-> **As built:** not a separate service. The member-service `community` module owns `acara_komunitas` (weekly sessions, optionally a series, with an image in `gambar_acara_komunitas`, `status_jadwal`), and `peserta_acara` (`kehadiran`: `HADIR`, `TIDAK_HADIR`, `IZIN`). Members with a `BERJALAN` program are enrolled automatically; there is no member sign-up or capacity yet. Sessions can be edited until they start. Routes and rules: [member-service](./member-service.md#program-order-after-ketentuan--persetujuan). The rest of this document is the target design.
+> **As built:** not a separate service. The member-service `community` module owns `acara_komunitas` (weekly sessions, optionally a series, with an image in `gambar_acara_komunitas`, `status_jadwal`), and `peserta_acara` (`kehadiran`: `HADIR`, `TIDAK_HADIR`, `IZIN`). Members with a `BERJALAN` program are enrolled automatically; there is no member sign-up or capacity yet. Sessions can be edited until they start. Routes and rules: [member-service](../services/member-service.md#program-order-after-ketentuan--persetujuan). The rest of this document is the target design. It stays in this module ([ADR-002](../README.md#adr-002-two-services-notification-is-the-only-planned-split)); entity names are design names.
 
 |                     |                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------- |
 | **Bounded context** | Weekly community activities: calendar, sign-up, capacity, attendance            |
-| **Location**        | `services/community-service`                                                    |
-| **Database**        | `community_db`                                                                  |
+| **Location**        | `services/member-service/src/modules/community`                                 |
+| **Database**        | `member_db`                                                                     |
 | **Owned status**    | event status, registration status, attendance status                            |
 | **Flow / SRS**      | 06 (community part) · **M4** Komunitas Mingguan                                 |
 | **Build weeks**     | W5–W6 (events, registration, attendance), W7 (participation summary, hardening) |
 
 ## Purpose
 
-Lets hubs publish weekly community activities and lets members register or cancel. Staff record **attendance (H = hadir/present, A = absen/absent)**. The service produces **weekly participation summaries** per member and per hub.
+Lets hubs publish weekly community activities and lets members register or cancel. Staff record **attendance (H = hadir/present, A = absen/absent)**. The module produces **weekly participation summaries** per member and per hub.
 
 ## Owned entities
 
@@ -24,7 +24,6 @@ Lets hubs publish weekly community activities and lets members register or cance
 | `attendance`            | id, eventId, memberId, status (`H`, `A`), recordedBy, recordedAt, correctedFrom?                                                                                                                                       | **unique(eventId, memberId)**                                          |
 | `event_counter`         | eventId, registeredCount                                                                                                                                                                                               | updated with a conditional `UPDATE … WHERE registeredCount < capacity` |
 | `participation_summary` | id, memberId, hubId, weekStart, registered, attended, absent, rate                                                                                                                                                     | unique(memberId, weekStart)                                            |
-| `member_projection`     | memberId, hubId, membershipStatus, restrictionCodes[]                                                                                                                                                                  | from events                                                            |
 
 ## State machines
 
@@ -56,10 +55,11 @@ stateDiagram-v2
 | POST       | `/internal/jobs/weekly-summary`                      | Cloud Scheduler                  | Monday 01:00 WIB                                           |
 | POST       | `/internal/jobs/complete-events`                     | Cloud Scheduler                  | hourly                                                     |
 
-## Events
+## Module boundaries
 
-**Publishes:** `community.event_published.v1`, `community.event_cancelled.v1`, `community.registered.v1`, `community.cancelled.v1`, `community.attendance_recorded.v1`, `community.participation_summarized.v1`, `audit.recorded.v1`
-**Consumes:** `membership.activated.v1`, `membership.suspended.v1`, `membership.expired.v1`, `screening.decided.v1` (restriction codes for eligibility)
+- **Reads** `membership` (active period), `program` (`BERJALAN`, for today's auto-enrolment) and `screening` (restriction codes) for eligibility.
+- **Read by** `reporting` (participation summaries).
+- **Notifies** through `notify()`: new session for the hub (opt-in), registration confirmed, reminder 2 h before.
 
 ## Business rules & invariants
 
@@ -68,10 +68,6 @@ stateDiagram-v2
 - Registration and attendance are unique per member per event, enforced by DB constraints.
 - Eligibility: active membership required (configurable per event). Events that list a restriction code exclude members who have it (e.g. high-intensity activity).
 - Attendance can be corrected only by staff, and every correction is audited with the previous value.
-
-## Dependencies
-
-- None sync.
 
 ## Gate (W6)
 

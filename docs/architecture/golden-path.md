@@ -128,14 +128,15 @@ sequenceDiagram
 
 ## F. Planned, not built
 
-These steps keep their target design in the per-service docs:
+Each lands in a member-service module and keeps its target design in [`modules/`](./modules/):
 
-- **Daily Paspor Sehat entries, review and M3 compliance**: [passport](./services/passport-service.md).
-- **Weekly tasks, evidence, coach review, evaluation and closure**: [program](./services/program-service.md).
-- **Full clinical screening** (exam form, versioned H/K/M decisions, referrals, restrictions): [screening](./services/screening-service.md).
-- **Member sign-up for community sessions with capacity**: [community](./services/community-service.md). Today members with a running program are enrolled automatically and staff record attendance.
-- **Member 360°, action center, exports and the cross-service audit view**: [reporting](./services/reporting-service.md).
-- **Follow-up tasks** (tindak lanjut): task-service, see [README §5](./README.md#planned-not-built).
+- **Daily Paspor Sehat entries, review and M3 compliance**: [passport](./modules/passport.md).
+- **Weekly tasks, evidence, coach review, evaluation and closure**: [program](./modules/program.md).
+- **Full clinical screening** (exam form, versioned H/K/M decisions, referrals, restrictions): [screening](./modules/screening.md).
+- **Member sign-up for community sessions with capacity**: [community](./modules/community.md). Today members with a running program are enrolled automatically and staff record attendance.
+- **Member 360°, action center, exports and the audit view**: [reporting](./modules/reporting.md).
+- **Follow-up tasks** (tindak lanjut): a `tasks` module, see [README §5](./README.md#planned-not-built).
+- **Templates, preferences, reminders and receipts**: [notification-service](./services/notification-service.md), the only planned new service.
 
 ## Status independence: example
 

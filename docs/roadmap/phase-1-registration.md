@@ -1,12 +1,12 @@
 # Phase 1: Registration (Non-Member → Calon Member → Member Terverifikasi → skrining awal)
 
-|              |                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Window**   | W1–W2 · Mon 12 Oct – Fri 23 Oct 2026 (10 working days)                                                                                                                                                                                                                                                                                                             |
-| **Goal**     | A Non-Member **signs up in the app** with a short onboarding and becomes a **Calon Member**. The **Admin hub verifies** them: the person becomes a **Member Terverifikasi** with a Member ID, and the **first screening** opens automatically. A **Doctor** records the eligibility decision. Phase 1 ends at "Terverifikasi + Member ID + skrining awal decided"  |
-| **Services** | `gateway`, `identity-service`, `member-service` (registration + first screening), `apps/mobile`                                                                                                                                                                                                                                                                    |
-| **Specs**    | [identity-service](../architecture/services/identity-service.md) · [member-service](../architecture/services/member-service.md) · [cross-cutting](../architecture/cross-cutting.md) · [glossary](../architecture/glossary.md) · [golden path A](../architecture/golden-path.md#a-non-member--calon-member--member-terverifikasi-flows-0102) |
-| **SRS**      | M2-R01 (one profile, one Member ID) · M2.3 (registration ≠ membership) · X-R01, X-R03, X-R07 · NF-04, NF-05                                                                                                                                                                                                                                                        |
+|              |                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Window**   | W1–W2 · Mon 12 Oct – Fri 23 Oct 2026 (10 working days)                                                                                                                                                                                                                                                                                                            |
+| **Goal**     | A Non-Member **signs up in the app** with a short onboarding and becomes a **Calon Member**. The **Admin hub verifies** them: the person becomes a **Member Terverifikasi** with a Member ID, and the **first screening** opens automatically. A **Doctor** records the eligibility decision. Phase 1 ends at "Terverifikasi + Member ID + skrining awal decided" |
+| **Services** | `gateway`, `identity-service`, `member-service` (registration + first screening), `apps/mobile`                                                                                                                                                                                                                                                                   |
+| **Specs**    | [identity-service](../architecture/services/identity-service.md) · [member-service](../architecture/services/member-service.md) · [cross-cutting](../architecture/cross-cutting.md) · [glossary](../architecture/glossary.md) · [golden path A](../architecture/golden-path.md#a-non-member--calon-member--member-terverifikasi-flows-0102)                       |
+| **SRS**      | M2-R01 (one profile, one Member ID) · M2.3 (registration ≠ membership) · X-R01, X-R03, X-R07 · NF-04, NF-05                                                                                                                                                                                                                                                       |
 
 The PO found the earlier multi-section registration (sections, emergency contacts, documents, consents, duplicate review, fix rounds) too heavy for Phase 1. This page describes the **simplified scope** that follows the PO procedure (prosedur langkah 1–5).
 
@@ -28,17 +28,17 @@ A rejected member (`DITOLAK`) keeps their account so they can read `alasan_penol
 
 **Out (deferred):**
 
-| Item                                                                                               | Moves to                      |
-| -------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Emergency contacts, address, community origin, communication preferences                           | Phase 2 (activation data)     |
-| Identity number (KTP/NIK) + document upload, encryption/HMAC                                       | Phase 2, after PO policy      |
-| Versioned consents, rights & obligations, teach-back, orientation                                  | Phase 2–3 (before activation) |
-| Duplicate detection and review                                                                     | Phase 2 (before bulk import)  |
-| Correction requests, fix rounds, draft archiving                                                   | later, if the PO needs them   |
-| Full clinical screening (H/K/M, exam form, referrals, versions) and a separate `screening-service` | Phase 2                       |
-| Packages, invoices, payments, **Membership Aktif**                                                 | Phase 2                       |
-| Member-service events, push/email/WA notifications, OTP                                            | Phase 2                       |
-| Bulk import (X-R06)                                                                                | Phase 6                       |
+| Item                                                                                      | Moves to                      |
+| ----------------------------------------------------------------------------------------- | ----------------------------- |
+| Emergency contacts, address, community origin, communication preferences                  | Phase 2 (activation data)     |
+| Identity number (KTP/NIK) + document upload, encryption/HMAC                              | Phase 2, after PO policy      |
+| Versioned consents, rights & obligations, teach-back, orientation                         | Phase 2–3 (before activation) |
+| Duplicate detection and review                                                            | Phase 2 (before bulk import)  |
+| Correction requests, fix rounds, draft archiving                                          | later, if the PO needs them   |
+| Full clinical screening (H/K/M, exam form, referrals, versions) in the `screening` module | Phase 2                       |
+| Packages, invoices, payments, **Membership Aktif**                                        | Phase 2                       |
+| Member-service events, push/email/WA notifications, OTP                                   | Phase 2                       |
+| Bulk import (X-R06)                                                                       | Phase 6                       |
 
 ## Endpoints (through the gateway)
 
@@ -112,8 +112,8 @@ Still open: GCP staging + CD (P1-D11), alerting (needs Cloud Monitoring), PO dem
 
 **Deliberate simplifications** (to avoid over-engineering; each can be added later without rewriting data):
 
-- The first screening lives **inside member-service** (`skrining_awal`). It moves to [screening-service](../architecture/services/screening-service.md) when the full clinical flow arrives.
-- No member events. Phase 2 consumers will need `member.verified.v1` (via an outbox) or a snapshot endpoint.
+- The first screening lives **inside member-service** (`skrining_awal`). The full clinical flow is built in the same [`screening` module](../architecture/modules/screening.md).
+- No member events. Modules share one database; the first event, `notification.requested.v1`, comes with notification-service.
 - The Member ID sequence is `max(existing) + 1` per hub-month under a Postgres advisory transaction lock, with a unique index. No counter table.
 
 ## Definition of done (Phase 1)
