@@ -54,6 +54,8 @@ export const ErrorCode = z.enum([
   "PROOF_NOT_FOUND",
   "PROOF_NOT_UPLOADED",
   "PROOF_REQUIRED",
+  "PAYMENT_GATEWAY_UNAVAILABLE",
+  "PAYMENT_SIGNATURE_INVALID",
   "PASSPORT_DATA_INCOMPLETE",
   "MEMBERSHIP_NOT_FOUND",
   "COACH_NOT_FOUND",
@@ -132,6 +134,9 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   PROOF_NOT_FOUND: "Bukti pembayaran tidak ditemukan",
   PROOF_NOT_UPLOADED: "File bukti pembayaran belum terunggah",
   PROOF_REQUIRED: "Status lunas hanya dapat ditetapkan dengan bukti pembayaran",
+  PAYMENT_GATEWAY_UNAVAILABLE:
+    "Pembayaran online sedang tidak tersedia, gunakan transfer manual",
+  PAYMENT_SIGNATURE_INVALID: "Notifikasi pembayaran tidak valid",
   PASSPORT_DATA_INCOMPLETE:
     "Lengkapi alamat, preferensi komunikasi, dan kontak darurat terlebih dahulu",
   MEMBERSHIP_NOT_FOUND: "Membership tidak ditemukan",
@@ -144,7 +149,8 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   OFFICER_NOT_FOUND: "Petugas tidak ditemukan di Hub ini",
   PROGRAM_NOT_FOUND: "Program tidak ditemukan",
   COMMUNITY_EVENT_NOT_FOUND: "Sesi komunitas tidak ditemukan",
-  COMMUNITY_EVENT_LOCKED: "Sesi yang sudah berlangsung atau dibatalkan tidak bisa diubah",
+  COMMUNITY_EVENT_LOCKED:
+    "Sesi yang sudah berlangsung atau dibatalkan tidak bisa diubah",
   COMMUNITY_IMAGE_NOT_FOUND: "Gambar sesi tidak ditemukan atau belum terunggah",
   COACHING_WEEK_TAKEN:
     "Sesi coaching minggu ini sudah selesai. Pilih minggu lain.",

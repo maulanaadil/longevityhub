@@ -1,10 +1,10 @@
 import type { InvoiceView } from "@repo/contracts";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Alert, AppState, Text, View } from "react-native";
 import Animated, { Easing, FadeInDown } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
@@ -15,10 +15,11 @@ import { Detail } from "@/components/profile";
 import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/states";
 import { useRegistration } from "@/hooks/registration/use-registration";
-import { uploadProof, useSetInvoice, type PickedProof } from "@/hooks/invoices/use-invoice";
-import { formatDate, formatDueDate } from "@/lib/format";
+import { openCheckout, uploadProof, useSetInvoice, type PickedProof } from "@/hooks/invoices/use-invoice";
+import { formatDate, formatDateTime, formatDueDate } from "@/lib/format";
+import { keys } from "@/lib/query";
 import { uploadLabel, type UploadProgress } from "@/lib/upload";
-import { brand, colors } from "@/theme/colors";
+import { brand, colors, type } from "@/theme/colors";
 import { api } from "@/services";
 
 const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
@@ -94,12 +95,7 @@ function InvoiceContent({ invoice }: { invoice: InvoiceView }) {
 
       <InvoiceSummary invoice={invoice} />
 
-      {invoice.status === "MENUNGGU_PEMBAYARAN" && (
-        <>
-          <PaymentInstructionsCard instructions={invoice.paymentInstructions} total={invoice.total} />
-          <PaymentActions invoice={invoice} />
-        </>
-      )}
+      {invoice.status === "MENUNGGU_PEMBAYARAN" && <PaymentActions invoice={invoice} />}
 
       <ProofHistory proofs={invoice.proofs} />
     </>
@@ -108,6 +104,8 @@ function InvoiceContent({ invoice }: { invoice: InvoiceView }) {
 
 function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   const setInvoice = useSetInvoice();
+  const client = useQueryClient();
+  const refreshInvoice = () => client.invalidateQueries({ queryKey: keys.registration });
   const [progress, setProgress] = useState<UploadProgress>({ stage: "preparing" });
   const rejected = invoice.proofs[0]?.status === "DITOLAK" ? invoice.proofs[0] : undefined;
 
@@ -118,6 +116,24 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
       setInvoice(view);
     },
     onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+  });
+
+  const sync = useMutation({
+    mutationFn: () => api.member.v1.invoices.syncPayment(invoice.invoiceId),
+    onSuccess: (view) => {
+      if (view.status === "LUNAS") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setInvoice(view);
+    },
+    onError: refreshInvoice,
+  });
+
+  const online = useMutation({
+    mutationFn: () => openCheckout(invoice.invoiceId),
+    onSuccess: () => sync.mutate(),
+    onError: () => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      refreshInvoice();
+    },
   });
 
   const cancel = useMutation({
@@ -153,10 +169,55 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
       { text: "Ya, batalkan", style: "destructive", onPress: () => cancel.mutate() },
     ]);
 
-  const busy = upload.isPending || cancel.isPending;
+  const busy = upload.isPending || cancel.isPending || online.isPending || sync.isPending;
+  const checkout = invoice.onlinePayment;
+  const syncPayment = sync.mutate;
+
+  useEffect(() => {
+    if (!checkout || online.isPending) return;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") syncPayment();
+    });
+    return () => subscription.remove();
+  }, [checkout, online.isPending, syncPayment]);
 
   return (
     <View style={{ gap: 12 }}>
+      <Card title="Bayar online" testID="online-payment">
+        <Text style={type.subhead}>
+          {checkout
+            ? `Selesaikan pembayaran sebelum ${formatDateTime(checkout.expiresAt)}. Status lunas diperbarui otomatis.`
+            : "Virtual account, QRIS, e-wallet, atau kartu. Status lunas diperbarui otomatis."}
+        </Text>
+        <InlineError error={online.error} />
+        {sync.isError && (
+          <Text testID="online-sync-failed" style={type.subhead}>
+            Status pembayaran belum dapat diperiksa. Jika Anda sudah membayar, tagihan akan lunas otomatis.
+          </Text>
+        )}
+        <Button
+          testID="online-pay"
+          label={checkout ? "Lanjutkan pembayaran" : "Bayar sekarang"}
+          loading={online.isPending}
+          disabled={busy && !online.isPending}
+          onPress={() => online.mutate()}
+        />
+        {checkout && (
+          <Button
+            testID="online-check"
+            label="Cek status pembayaran"
+            variant="outline"
+            loading={sync.isPending}
+            disabled={busy && !sync.isPending}
+            onPress={() => sync.mutate()}
+          />
+        )}
+      </Card>
+
+      <Text accessibilityRole="header" style={type.section}>
+        Atau transfer manual
+      </Text>
+      <PaymentInstructionsCard instructions={invoice.paymentInstructions} total={invoice.total} />
       {rejected?.rejectionReason && (
         <Card testID="proof-rejected" style={{ backgroundColor: brand.dangerTint, borderColor: brand.dangerTint }}>
           <Text style={{ color: brand.danger, fontSize: 15, fontWeight: "600" }}>Bukti sebelumnya ditolak</Text>
@@ -167,8 +228,9 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
       <Button
         testID="proof-upload"
         label={upload.isPending ? uploadLabel(progress) : rejected ? "Unggah ulang bukti transfer" : "Unggah bukti transfer"}
+        variant="secondary"
         loading={upload.isPending}
-        disabled={cancel.isPending}
+        disabled={busy && !upload.isPending}
         onPress={pick}
       />
       <Text style={{ color: colors.secondaryLabel, fontSize: 13, lineHeight: 18 }}>

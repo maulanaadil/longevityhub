@@ -3,6 +3,7 @@ import type {
   InvoiceQueueQuery,
   InvoiceQueueResponse,
   InvoiceView,
+  MidtransPaymentResponse,
   ProofUploadRequest,
   ProofUploadResponse,
   RejectProofRequest,
@@ -14,6 +15,8 @@ import { data, http } from "@/config/http";
 export const invoices = {
   create: (body: CreateInvoiceRequest) => data(http.post<InvoiceView>("/v1/me/invoices", body)),
   cancel: (invoiceId: string) => data(http.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/cancel`, {})),
+  pay: (invoiceId: string) => data(http.post<MidtransPaymentResponse>(`/v1/me/invoices/${invoiceId}/payments`, {})),
+  syncPayment: (invoiceId: string) => data(http.post<InvoiceView>(`/v1/me/invoices/${invoiceId}/payments/sync`, {})),
   requestProofUpload: (invoiceId: string, body: ProofUploadRequest) =>
     data(http.post<ProofUploadResponse>(`/v1/me/invoices/${invoiceId}/proofs/upload-url`, body)),
   confirmProof: (invoiceId: string, proofId: string) =>

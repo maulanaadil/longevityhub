@@ -7,6 +7,7 @@ import { formatDateTime, formatDayTime, formatRupiah } from "@/lib/format";
 import {
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_TONE,
+  PAYMENT_METHOD_LABEL,
   PERIOD_LABEL,
   PROOF_STATUS_LABEL,
   PROOF_STATUS_TONE,
@@ -95,17 +96,27 @@ export default async function PaymentDetail({
                   value={formatDateTime(invoice.paidAt, invoice.hubTimezone)}
                 />
               )}
-              <Field
-                label="Rekening tujuan"
-                value={`${invoice.paymentInstructions.bankName} ${invoice.paymentInstructions.accountNumber} a.n. ${invoice.paymentInstructions.accountHolder}`}
-              />
+              {invoice.paymentMethod && (
+                <Field
+                  label="Metode pembayaran"
+                  value={PAYMENT_METHOD_LABEL[invoice.paymentMethod]}
+                />
+              )}
+              {invoice.paymentMethod !== "MIDTRANS" && (
+                <Field
+                  label="Rekening tujuan"
+                  value={`${invoice.paymentInstructions.bankName} ${invoice.paymentInstructions.accountNumber} a.n. ${invoice.paymentInstructions.accountHolder}`}
+                />
+              )}
             </dl>
           </Card>
 
           <Card title="Bukti pembayaran">
             {!latest ? (
               <p className="text-md text-muted">
-                Member belum mengunggah bukti transfer.
+                {invoice.paymentMethod === "MIDTRANS"
+                  ? "Dibayar online melalui Midtrans, tanpa bukti transfer."
+                  : "Member belum mengunggah bukti transfer."}
               </p>
             ) : (
               <div className="flex flex-col gap-5">

@@ -4,6 +4,7 @@ import {
   BillingPeriod,
   HubTimezone,
   InvoiceStatus,
+  PaymentMethod,
   ProofStatus,
 } from "./enums";
 
@@ -71,6 +72,15 @@ export const InvoiceView = z.object({
   total: z.number().int(),
   createdAt: z.string(),
   paidAt: z.string().nullable(),
+  paymentMethod: PaymentMethod.nullable(),
+  onlinePayment: z
+    .object({
+      orderId: z.string(),
+      expiresAt: z.string(),
+      paymentType: z.string().nullable(),
+    })
+    .nullable()
+    .describe("The Midtrans checkout still open for this invoice"),
   verificationDueAt: z.string().nullable(),
   overdue: z.boolean(),
   proofs: z.array(ProofView),
@@ -119,3 +129,24 @@ export const RejectProofRequest = z.object({
   reason: z.string().trim().min(5).max(500),
 });
 export type RejectProofRequest = z.infer<typeof RejectProofRequest>;
+
+export const MidtransPaymentResponse = z.object({
+  orderId: z.string(),
+  token: z.string(),
+  redirectUrl: z.string().describe("Midtrans Snap payment page"),
+  expiresAt: z.string(),
+});
+export type MidtransPaymentResponse = z.infer<typeof MidtransPaymentResponse>;
+
+/** Midtrans HTTP notification; amounts and codes arrive as strings and are signed as such. */
+export const MidtransNotification = z.looseObject({
+  order_id: z.string().min(1).max(50),
+  status_code: z.string(),
+  gross_amount: z.string(),
+  signature_key: z.string(),
+  transaction_status: z.string(),
+});
+export type MidtransNotification = z.infer<typeof MidtransNotification>;
+
+export const MidtransNotificationAck = z.object({ received: z.literal(true) });
+export type MidtransNotificationAck = z.infer<typeof MidtransNotificationAck>;

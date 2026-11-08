@@ -27,4 +27,26 @@ describe("member-service env", () => {
       }).EVENT_TRANSPORT,
     ).toBe("pubsub");
   });
+
+  it("keeps Midtrans off without a key and refuses a sandbox key in production mode", () => {
+    expect(loadMemberEnv({ ...base, MIDTRANS_SERVER_KEY: "" })).toMatchObject({
+      MIDTRANS_SERVER_KEY: undefined,
+      MIDTRANS_IS_PRODUCTION: false,
+    });
+    expect(() =>
+      loadMemberEnv({
+        ...base,
+        MIDTRANS_SERVER_KEY: "SB-Mid-server-x",
+        MIDTRANS_IS_PRODUCTION: "true",
+      }),
+    ).toThrow("sandbox key cannot run with MIDTRANS_IS_PRODUCTION");
+    expect(
+      loadMemberEnv({
+        ...base,
+        NODE_ENV: "production",
+        EVENT_TRANSPORT: "pubsub",
+        MIDTRANS_SERVER_KEY: "SB-Mid-server-x",
+      }).MIDTRANS_IS_PRODUCTION,
+    ).toBe(false);
+  });
 });

@@ -19,6 +19,7 @@ export const notificationTypeEnum = pgEnum("jenis_notifikasi", [
   "PROGRAM_BERJALAN",
   "SESI_KOMUNITAS",
   "SESI_KOMUNITAS_DIUBAH",
+  "PEMBAYARAN_PERLU_REFUND",
 ]);
 
 /** In-app inbox; push messages mirror it without any health content. */

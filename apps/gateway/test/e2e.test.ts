@@ -105,6 +105,7 @@ beforeAll(async () => {
       note: "",
     },
     storage: storage.driver,
+    midtrans: null,
     transport: toNotification,
     internalAuth: { mode: "dev", allowedCallers: [] },
     identity: {
@@ -476,6 +477,17 @@ describe("Phase 1 golden path through the gateway", () => {
       "UNAUTHENTICATED",
     );
     expect((await call("GET", "/v1/unknown", undefined, {})).status).toBe(401);
+  });
+
+  it("lets a Midtrans notification through without a token, to be judged by its signature", async () => {
+    const res = await call("POST", "/v1/payments/midtrans/notification", {
+      order_id: "INV-JKT01-2611-00001-1",
+      status_code: "200",
+      gross_amount: "750000.00",
+      signature_key: "0".repeat(128),
+      transaction_status: "settlement",
+    });
+    expect(res.body.code).toBe("PAYMENT_GATEWAY_UNAVAILABLE");
   });
 
   it("serves combined OpenAPI docs in non-production", async () => {

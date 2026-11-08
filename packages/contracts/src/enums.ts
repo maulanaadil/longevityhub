@@ -174,6 +174,9 @@ export const ProofStatus = z.enum([
 ]);
 export type ProofStatus = z.infer<typeof ProofStatus>;
 
+export const PaymentMethod = z.enum(["TRANSFER_MANUAL", "MIDTRANS"]);
+export type PaymentMethod = z.infer<typeof PaymentMethod>;
+
 export const CommunicationPreference = z.enum(["WHATSAPP", "TELEPON", "EMAIL"]);
 export type CommunicationPreference = z.infer<typeof CommunicationPreference>;
 
@@ -250,5 +253,6 @@ export const NotificationType = z.enum([
   "PROGRAM_BERJALAN",
   "SESI_KOMUNITAS",
   "SESI_KOMUNITAS_DIUBAH",
+  "PEMBAYARAN_PERLU_REFUND",
 ]);
 export type NotificationType = z.infer<typeof NotificationType>;
