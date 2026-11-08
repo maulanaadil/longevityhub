@@ -29,6 +29,30 @@ export const invoicesController = (app: ServiceApp, deps: MemberDeps) => {
     ),
   );
 
+  app.openapi(routes.createMidtransPayment, async (c) =>
+    c.json(
+      await billing.createMidtransPayment(
+        deps,
+        ctx(c),
+        getPrincipal(c).userId,
+        c.req.valid("param").invoiceId,
+      ),
+      201,
+    ),
+  );
+
+  app.openapi(routes.syncMidtransPayment, async (c) =>
+    c.json(
+      await billing.syncMidtransPayment(
+        deps,
+        getPrincipal(c).userId,
+        c.req.valid("param").invoiceId,
+        c.get("requestId"),
+      ),
+      200,
+    ),
+  );
+
   app.openapi(routes.createProofUpload, async (c) =>
     c.json(
       await billing.createProofUpload(
@@ -93,6 +117,23 @@ export const invoicesController = (app: ServiceApp, deps: MemberDeps) => {
         getPrincipal(c),
         c.req.valid("param").invoiceId,
         c.req.valid("json").reason,
+      ),
+      200,
+    ),
+  );
+};
+
+/** Mounted before `authenticate`: Midtrans sends no bearer token, the signature authenticates it. */
+export const midtransNotificationController = (
+  app: ServiceApp,
+  deps: MemberDeps,
+) => {
+  app.openapi(routes.midtransNotification, async (c) =>
+    c.json(
+      await billing.handleMidtransNotification(
+        deps,
+        c.req.valid("json"),
+        c.get("requestId"),
       ),
       200,
     ),

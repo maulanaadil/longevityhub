@@ -1,5 +1,7 @@
 import { PROOF_MAX_BYTES, type InvoiceView, type ProfileView } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
+import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 
 import { keys } from "@/lib/query";
 import { sendToStorage, type PickedFile, type UploadProgress } from "@/lib/upload";
@@ -37,4 +39,12 @@ export const uploadProof = async (invoiceId: string, file: PickedProof, onProgre
     onProgress,
   );
   return api.member.v1.invoices.confirmProof(invoiceId, target.proofId);
+};
+
+/** Resolves once the Snap page closes; whether it was paid is always read back from the server. */
+export const openCheckout = async (invoiceId: string) => {
+  const checkout = await api.member.v1.invoices.pay(invoiceId);
+  await WebBrowser.openAuthSessionAsync(checkout.redirectUrl, Linking.createURL("invoice"), {
+    preferEphemeralSession: true,
+  });
 };

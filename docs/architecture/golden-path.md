@@ -86,9 +86,18 @@ sequenceDiagram
   actor M as Member (app)
   actor A as Admin hub
   participant MEM as member-service
+  participant MT as Midtrans
 
   M->>MEM: GET /v1/packages → POST /v1/me/invoices {packageId, period}
   Note over MEM: invoices: tagihan MENUNGGU_PEMBAYARAN (INV-{HUB}-{YYMM}-{SEQ5})
+  opt pay online (ADR-003)
+    M->>MEM: POST /v1/me/invoices/:id/payments → open Snap redirectUrl
+    MT->>MEM: POST /v1/payments/midtrans/notification (signed)
+    MEM->>MT: GET /v2/{order_id}/status (source of truth)
+    MEM->>MEM: tx: tagihan LUNAS (MIDTRANS) → periode_membership + paspor_sehat
+    M->>MEM: POST /v1/me/invoices/:id/payments/sync when Snap closes
+  end
+  Note over M,MEM: fallback: bank transfer and proof upload
   M->>MEM: POST /v1/me/invoices/:id/proofs/upload-url → PUT to GCS → /confirm
   Note over MEM: tagihan MENUNGGU_VERIFIKASI, bukti_pembayaran MENUNGGU_VERIFIKASI
   A->>MEM: GET /v1/invoices?status=MENUNGGU_VERIFIKASI

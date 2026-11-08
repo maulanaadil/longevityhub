@@ -20,6 +20,25 @@ export const MemberEnv = BaseEnv.extend({
     .default(
       "Transfer sesuai total tagihan, lalu unggah bukti transfer di aplikasi.",
     ),
+  /** Unset disables Midtrans; members then pay by transfer and upload a proof. */
+  MIDTRANS_SERVER_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  MIDTRANS_IS_PRODUCTION: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
+  /** Where Snap sends the member after paying, e.g. the app's `longevityhub://` link. */
+  MIDTRANS_ORDER_PREFIX: z
+    .string()
+    .regex(/^[A-Za-z0-9]{0,10}$/)
+    .optional()
+    .transform((v) => v || undefined),
+  MIDTRANS_FINISH_URL: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
   STORAGE_BUCKET: z.string().default("lh-dev-documents"),
   /** fake-gcs-server endpoint for local development. */
   STORAGE_EMULATOR_HOST: z.string().optional(),
@@ -46,5 +65,10 @@ export const loadMemberEnv = (
   // The http and log defaults are for local work; in production they would silently stall notifications.
   if (env.NODE_ENV === "production" && env.EVENT_TRANSPORT !== "pubsub")
     throw new Error("EVENT_TRANSPORT must be pubsub in production");
+  // Staging runs NODE_ENV=production on sandbox, and newer sandbox keys may lack `SB-`; only a clear mismatch fails.
+  if (env.MIDTRANS_IS_PRODUCTION && env.MIDTRANS_SERVER_KEY?.startsWith("SB-"))
+    throw new Error(
+      "a Midtrans sandbox key cannot run with MIDTRANS_IS_PRODUCTION",
+    );
   return env;
 };

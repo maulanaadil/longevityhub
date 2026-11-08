@@ -28,6 +28,17 @@ export const proofStatusEnum = pgEnum("status_bukti", [
   "DITOLAK",
 ]);
 
+export const paymentMethodEnum = pgEnum("metode_pembayaran", [
+  "TRANSFER_MANUAL",
+  "MIDTRANS",
+]);
+
+export const midtransStatusEnum = pgEnum("status_transaksi_midtrans", [
+  "MENUNGGU",
+  "BERHASIL",
+  "GAGAL",
+]);
+
 /** Invoice with a snapshot of package, price and payment account at the time it was issued (SOP langkah 9). */
 export const invoices = pgTable(
   "tagihan",
@@ -55,6 +66,7 @@ export const invoices = pgTable(
       .notNull(),
     verificationDueAt: tstz("tenggat_verifikasi"),
     paidAt: tstz("lunas_pada"),
+    paymentMethod: paymentMethodEnum("metode_pembayaran"),
     paidVerifiedBy: uuid("lunas_diverifikasi_oleh"),
     cancelledAt: tstz("dibatalkan_pada"),
     ...timestamps(),
@@ -90,4 +102,30 @@ export const paymentProofs = pgTable(
     createdAt: tstz("dibuat_pada").notNull().defaultNow(),
   },
   (t) => [index("bukti_pembayaran_tagihan_idx").on(t.invoiceId)],
+);
+
+/** One Snap checkout per attempt; Midtrans refuses a reused order_id, so a retry gets a new row. */
+export const midtransTransactions = pgTable(
+  "transaksi_midtrans",
+  {
+    id: id(),
+    invoiceId: uuid("tagihan_id")
+      .notNull()
+      .references(() => invoices.id),
+    orderId: text("order_id").notNull(),
+    grossAmount: integer("nominal").notNull(),
+    status: midtransStatusEnum("status").notNull().default("MENUNGGU"),
+    snapToken: text("snap_token"),
+    redirectUrl: text("redirect_url"),
+    expiresAt: tstz("kedaluwarsa_pada").notNull(),
+    paymentType: text("jenis_pembayaran"),
+    midtransTransactionId: text("midtrans_transaction_id"),
+    midtransStatus: text("status_midtrans"),
+    lastStatusAt: tstz("status_terakhir_pada"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("transaksi_midtrans_order_uq").on(t.orderId),
+    index("transaksi_midtrans_tagihan_idx").on(t.invoiceId, t.status),
+  ],
 );

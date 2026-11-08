@@ -62,7 +62,10 @@ const ROUTES: { prefix: string; upstream: UpstreamName }[] = [
   { prefix: "/v1/registrations", upstream: "member" },
   { prefix: "/v1/screenings", upstream: "member" },
   { prefix: "/v1/packages", upstream: "member" },
+  { prefix: "/v1/payments/midtrans", upstream: "member" },
 ];
+
+const MIDTRANS_NOTIFICATION = "/v1/payments/midtrans/notification";
 
 const PUBLIC = new Set([
   "POST /v1/auth/sign-up",
@@ -72,6 +75,7 @@ const PUBLIC = new Set([
   "POST /v1/auth/accept-invitation",
   "POST /v1/auth/reset-password",
   "GET /v1/hubs",
+  `POST ${MIDTRANS_NOTIFICATION}`,
 ]);
 
 /** Endpoints a staff user may call before finishing MFA enrollment. */
@@ -214,14 +218,15 @@ export const buildGateway = (deps: GatewayDeps) => {
     }),
   );
   app.use("/v1/*", edgeAuth);
-  app.use(
-    "/v1/*",
-    rateLimit(limiter, {
-      name: "default",
-      limit: deps.limits.defaultPerMinute,
-      windowMs: 60_000,
-      key: "user",
-    }),
+  const defaultLimit = rateLimit(limiter, {
+    name: "default",
+    limit: deps.limits.defaultPerMinute,
+    windowMs: 60_000,
+    key: "user",
+  });
+  // Midtrans posts from a few shared IPs and is authenticated by its signature; a spoofed X-Forwarded-For must not starve it.
+  app.use("/v1/*", (c, next) =>
+    c.req.path === MIDTRANS_NOTIFICATION ? next() : defaultLimit(c, next),
   );
 
   app.get("/v1/me", async (c) => {
