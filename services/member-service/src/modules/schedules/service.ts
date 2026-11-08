@@ -10,13 +10,15 @@ import {
   notExists,
   sql,
 } from "drizzle-orm";
-import type {
-  BookScreeningVisitRequest,
-  PendingBaselineItem,
-  ScheduleStatus,
-  ScheduleView,
-  ScreeningVisitOptions,
-  UpdateScheduleRequest,
+import {
+  HubTimezone,
+  type BookScreeningVisitRequest,
+  type CreateScheduleRequest as CreateSchema,
+  type PendingBaselineItem,
+  type ScheduleStatus,
+  type ScheduleView,
+  type ScreeningVisitOptions,
+  type UpdateScheduleRequest,
 } from "@repo/contracts";
 import {
   addBusinessDays,
@@ -32,7 +34,6 @@ import {
   type Principal,
 } from "@repo/service-kit";
 import type { z } from "zod";
-import type { CreateScheduleRequest as CreateSchema } from "@repo/contracts";
 import { hubRefs } from "../../db/schema";
 import { memberships } from "../membership/schema";
 import { profiles } from "../registration/schema";
@@ -408,10 +409,12 @@ export const mySchedules = async (deps: MemberDeps, userId: string) => {
     .where(and(eq(schedules.profileId, p.id), lt(schedules.startsAt, now)))
     .orderBy(desc(schedules.startsAt))
     .limit(10);
+  const hub = await getHub(deps.db, p.hubId);
   return {
     items: [...upcoming, ...past].map((row) =>
       toView({ ...row, motivationNote: null }),
     ),
+    timezone: HubTimezone.parse(hub?.timezone ?? "Asia/Jakarta"),
   };
 };
 

@@ -57,6 +57,19 @@ export const HubTimezone = z.enum([
 ]);
 export type HubTimezone = z.infer<typeof HubTimezone>;
 
+export const HUB_TIMEZONE_LABEL: Record<HubTimezone, string> = {
+  "Asia/Jakarta": "WIB",
+  "Asia/Makassar": "WITA",
+  "Asia/Jayapura": "WIT",
+};
+
+/** Indonesia observes no daylight saving, so each hub zone is a fixed UTC offset. */
+export const HUB_TIMEZONE_OFFSET_MINUTES: Record<HubTimezone, number> = {
+  "Asia/Jakarta": 7 * 60,
+  "Asia/Makassar": 8 * 60,
+  "Asia/Jayapura": 9 * 60,
+};
+
 export const RegistrationStatus = z.enum([
   "MENUNGGU_VERIFIKASI",
   "TERVERIFIKASI",

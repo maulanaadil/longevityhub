@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LocalDate, paginated, PaginationQuery } from "./common";
-import { ScheduleStatus, ScheduleType } from "./enums";
+import { HubTimezone, ScheduleStatus, ScheduleType } from "./enums";
 
 export const CreateScheduleRequest = z.object({
   profileId: z.uuid(),
@@ -82,7 +82,10 @@ export const PendingBaselineResponse = z.object({
 });
 export type PendingBaselineResponse = z.infer<typeof PendingBaselineResponse>;
 
-export const MyScheduleResponse = z.object({ items: z.array(ScheduleView) });
+export const MyScheduleResponse = z.object({
+  items: z.array(ScheduleView),
+  timezone: HubTimezone.describe("The member's hub zone; visit and session times are wall-clock times there"),
+});
 export type MyScheduleResponse = z.infer<typeof MyScheduleResponse>;
 
 /** The member picks their own skrining visit (SOP Skrining §5 langkah 1); the server owns the bookable days and times. */
