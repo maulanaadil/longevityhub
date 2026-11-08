@@ -3,6 +3,7 @@ import {
   agreementsComplete,
   type ErrorCode,
   eligibilityOf,
+  HubTimezone,
   type AgreementRecordView,
   type InvoiceView,
   type MembershipView,
@@ -121,6 +122,10 @@ export const getHub = async (db: DbOrTx, hubId: string) => {
   const [h] = await db.select().from(hubRefs).where(eq(hubRefs.hubId, hubId));
   return h;
 };
+
+/** A hub not yet replicated into hub_ref uses WIB, the identity-service default. */
+export const hubTimezoneOf = (timezone: string | null | undefined) =>
+  HubTimezone.parse(timezone ?? "Asia/Jakarta");
 
 export const getProfile = async (
   db: DbOrTx,
@@ -374,6 +379,7 @@ export const profileView = async (
     memberNumber: p.memberNumber,
     hubId: p.hubId,
     hubName: hub?.name ?? null,
+    hubTimezone: hubTimezoneOf(hub?.timezone),
     fullName: p.fullName,
     birthDate: p.birthDate,
     sex: p.sex,
@@ -403,11 +409,7 @@ export const profileView = async (
           }
         : null,
     passportDataComplete: passportDataComplete(p),
-    membership: await currentMembership(
-      db,
-      p.id,
-      hub?.timezone ?? "Asia/Jakarta",
-    ),
+    membership: await currentMembership(db, p.id, hubTimezoneOf(hub?.timezone)),
     program: program ? await programView(db, program) : null,
   };
 };

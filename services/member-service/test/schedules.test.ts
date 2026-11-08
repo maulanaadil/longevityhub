@@ -35,7 +35,40 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
     );
     expect(byProfile[late.profileId].overdue).toBe(true);
     expect(byProfile[fresh.profileId].overdue).toBe(false);
+    expect(byProfile[fresh.profileId].hubTimezone).toBe("Asia/Jakarta");
     expect(pending.body.items[0].profileId).toBe(late.profileId);
+
+    const denpasar = await t.activeMember({ hubId: t.hubB });
+    const lead = await t.staff("HUB_LEAD", [t.hubB]);
+    const wita = await t.call(
+      "GET",
+      "/v1/schedules/pending-baseline",
+      undefined,
+      { token: lead.token },
+    );
+    expect(
+      wita.body.items.find(
+        (i: { profileId: string }) => i.profileId === denpasar.profileId,
+      )?.hubTimezone,
+    ).toBe("Asia/Makassar");
+    const witaVisit = await create(lead.token, {
+      profileId: denpasar.profileId,
+      type: "BASELINE",
+      startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+      location: "Hub Denpasar",
+    });
+    expect(witaVisit.body.hubTimezone).toBe("Asia/Makassar");
+    const listed = await t.call("GET", "/v1/schedules", undefined, {
+      token: lead.token,
+    });
+    expect(listed.body.items[0].hubTimezone).toBe("Asia/Makassar");
+    const profile = await t.call(
+      "GET",
+      `/v1/registrations/${denpasar.profileId}`,
+      undefined,
+      { token: lead.token },
+    );
+    expect(profile.body.hubTimezone).toBe("Asia/Makassar");
 
     await create(admin.token, {
       profileId: late.profileId,

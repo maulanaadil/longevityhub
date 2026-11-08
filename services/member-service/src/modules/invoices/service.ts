@@ -31,6 +31,7 @@ import {
   assertSameHub,
   cursorOffset,
   getHub,
+  hubTimezoneOf,
   latestAgreements,
   passportDataComplete,
   loadInvoiceView,
@@ -270,6 +271,14 @@ export const confirmProof = async (
     return loadInvoiceView(tx, updated!);
   });
 
+const staffColumns = {
+  inv: invoices,
+  fullName: profiles.fullName,
+  memberNumber: profiles.memberNumber,
+  hubName: hubRefs.name,
+  hubTimezone: hubRefs.timezone,
+};
+
 const staffRow = async (
   db: DbOrTx,
   actor: Principal,
@@ -277,12 +286,7 @@ const staffRow = async (
   opts: { lock?: boolean } = {},
 ) => {
   const q = db
-    .select({
-      inv: invoices,
-      fullName: profiles.fullName,
-      memberNumber: profiles.memberNumber,
-      hubName: hubRefs.name,
-    })
+    .select(staffColumns)
     .from(invoices)
     .innerJoin(profiles, eq(profiles.id, invoices.profileId))
     .leftJoin(hubRefs, eq(hubRefs.hubId, invoices.hubId))
@@ -314,6 +318,7 @@ const staffView = async (
     fullName: row.fullName,
     memberNumber: row.memberNumber,
     hubName: row.hubName,
+    hubTimezone: hubTimezoneOf(row.hubTimezone),
     proofDownloadUrl: download?.url ?? null,
   };
 };
@@ -327,12 +332,7 @@ export const listInvoices = async (
   if (scope && !scope.length) return { items: [], nextCursor: null };
   const offset = cursorOffset(q.cursor);
   const rows = await deps.db
-    .select({
-      inv: invoices,
-      fullName: profiles.fullName,
-      memberNumber: profiles.memberNumber,
-      hubName: hubRefs.name,
-    })
+    .select(staffColumns)
     .from(invoices)
     .innerJoin(profiles, eq(profiles.id, invoices.profileId))
     .leftJoin(hubRefs, eq(hubRefs.hubId, invoices.hubId))
@@ -353,7 +353,7 @@ export const listInvoices = async (
   return {
     items: rows
       .slice(0, q.limit)
-      .map(({ inv, fullName, memberNumber, hubName }) => {
+      .map(({ inv, fullName, memberNumber, hubName, hubTimezone }) => {
         const v = invoiceView(inv, []);
         return {
           invoiceId: inv.id,
@@ -362,6 +362,7 @@ export const listInvoices = async (
           fullName,
           memberNumber,
           hubName,
+          hubTimezone: hubTimezoneOf(hubTimezone),
           packageName: inv.packageName,
           period: inv.period,
           total: inv.total,
