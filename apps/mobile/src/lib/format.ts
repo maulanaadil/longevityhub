@@ -1,3 +1,5 @@
+import { HUB_TIMEZONE_LABEL, HUB_TIMEZONE_OFFSET_MINUTES, type HubTimezone } from "@repo/contracts";
+
 const dateTime = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
@@ -56,3 +58,30 @@ export const toIsoDate = (value: Date) =>
 
 const rupiah = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 export const formatRupiah = (amount: number) => rupiah.format(amount);
+
+const utc = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("id-ID", { ...options, timeZone: "UTC" });
+const hubScheduleDay = utc({ weekday: "long", day: "numeric", month: "short" });
+const hubDayLong = utc({ weekday: "long", day: "numeric", month: "long" });
+const hubDayMonth = utc({ day: "numeric", month: "short" });
+const twoDigits = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Visits and sessions happen at the hub, so their dates and times follow the hub's zone (WIB, WITA or WIT), not the
+ * phone's. Shifting by the fixed offset and formatting in UTC avoids depending on the device's timezone database.
+ */
+export const hubClock = (timeZone: HubTimezone) => {
+  const offsetMs = HUB_TIMEZONE_OFFSET_MINUTES[timeZone] * 60_000;
+  const wall = (d: Date) => new Date(d.getTime() + offsetMs);
+  const label = HUB_TIMEZONE_LABEL[timeZone];
+  const time = (d: Date) => `${twoDigits(wall(d).getUTCHours())}.${twoDigits(wall(d).getUTCMinutes())}`;
+  return {
+    label,
+    dayKey: (d: Date) => wall(d).toISOString().slice(0, 10),
+    time,
+    dayMonth: (d: Date) => hubDayMonth.format(wall(d)),
+    schedule: (d: Date) => `${hubScheduleDay.format(wall(d))} · ${time(d)} ${label}`,
+    dayLong: (d: Date) => hubDayLong.format(wall(d)),
+  };
+};
+
+export type HubClock = ReturnType<typeof hubClock>;

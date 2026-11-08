@@ -1,7 +1,7 @@
 import type { CoachingOptions } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
@@ -15,7 +15,7 @@ import { EmptyState, ErrorState, InlineError, LoadingState } from "@/components/
 import { useCoachingOptions } from "@/hooks/coaching/use-coaching";
 import { useMemberProgramCache } from "@/hooks/program/use-program";
 import { ApiError } from "@/config/http";
-import { formatDayMonth, formatScheduleShort, formatTime, parseLocalDate } from "@/lib/format";
+import { hubClock, parseLocalDate, type HubClock } from "@/lib/format";
 import { brand, colors } from "@/theme/colors";
 import { api } from "@/services";
 
@@ -25,16 +25,18 @@ const longDay = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeri
 
 type Week = CoachingOptions["weeks"][number];
 
-const weekStatus = (w: Week) => {
+const weekStatus = (w: Week, clock: HubClock) => {
   if (!w.session) return "Belum dipesan";
   if (w.session.status === "SELESAI") return "Selesai";
-  return `${formatDayMonth(w.session.startsAt)}, ${formatTime(w.session.startsAt)}`;
+  const startsAt = new Date(w.session.startsAt);
+  return `${clock.dayMonth(startsAt)}, ${clock.time(startsAt)} ${clock.label}`;
 };
 
 export function CoachingScreen() {
   const options = useCoachingOptions();
   const cache = useMemberProgramCache();
-  const [date, setDate] = useState<string>();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const [date, setDate] = useState(params.date);
   const [time, setTime] = useState<string>();
 
   const data = options.data;
@@ -63,6 +65,7 @@ export function CoachingScreen() {
   if (options.isError) return <ErrorState error={options.error} onRetry={() => options.refetch()} />;
 
   const o = options.data;
+  const clock = hubClock(o.timezone);
   const upcoming = o.weeks.filter((w) => w.session?.status === "TERJADWAL");
 
   return (
@@ -83,7 +86,7 @@ export function CoachingScreen() {
                 key={w.week}
                 testID={`coaching-booked-${w.week}`}
                 label={`Minggu ${w.week}`}
-                value={formatScheduleShort(w.session!.startsAt)}
+                value={clock.schedule(new Date(w.session!.startsAt))}
               />
             ))}
           </ListSection>
@@ -126,7 +129,7 @@ export function CoachingScreen() {
               })}
             </ScrollView>
 
-            <SectionLabel>Jam</SectionLabel>
+            <SectionLabel>{`Jam (${clock.label})`}</SectionLabel>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {day.times.map((t) => (
                 <Chip
@@ -171,7 +174,7 @@ export function CoachingScreen() {
             <ListRow
               key={w.week}
               label={`Minggu ${w.week}`}
-              subtitle={`${dayMonth.format(parseLocalDate(w.startDate))}–${dayMonth.format(parseLocalDate(w.endDate))} · ${weekStatus(w)}`}
+              subtitle={`${dayMonth.format(parseLocalDate(w.startDate))}–${dayMonth.format(parseLocalDate(w.endDate))} · ${weekStatus(w, clock)}`}
             />
           ))}
         </ListSection>

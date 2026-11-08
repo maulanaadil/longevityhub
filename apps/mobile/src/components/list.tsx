@@ -48,13 +48,14 @@ type RowProps = {
   value?: string | null;
   subtitle?: string | null;
   icon?: Symbol;
+  iconTint?: string;
   onPress?: () => void;
   destructive?: boolean;
   multiline?: boolean;
   testID?: string;
 };
 
-export function ListRow({ label, value, subtitle, icon, onPress, destructive, multiline, testID }: RowProps) {
+export function ListRow({ label, value, subtitle, icon, iconTint, onPress, destructive, multiline, testID }: RowProps) {
   const tint = destructive ? brand.danger : colors.label;
   const body = (
     <View
@@ -67,7 +68,7 @@ export function ListRow({ label, value, subtitle, icon, onPress, destructive, mu
         gap: multiline ? 4 : 12,
       }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexShrink: subtitle ? 1 : 0, flexGrow: subtitle ? 1 : 0 }}>
-        {icon && <IconTile icon={icon} tint={destructive ? brand.danger : brand.primary} />}
+        {icon && <IconTile icon={icon} tint={destructive ? brand.danger : (iconTint ?? brand.primary)} />}
         <View style={{ flexShrink: 1, gap: 2 }}>
           <Text
             style={{

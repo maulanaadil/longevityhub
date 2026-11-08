@@ -13,6 +13,16 @@ export const brand = {
   dangerTint: "#FBEAEC",
 };
 
+/** Calendar categories; kept apart from brand and status hues so a category never reads as a state. */
+export const category = {
+  visit: "#2563EB",
+  visitTint: "#EAF1FE",
+  coaching: "#0F766E",
+  coachingTint: "#E3F3F1",
+  community: "#BE185D",
+  communityTint: "#FCEAF3",
+};
+
 export const colors = {
   label: "#1A1A1A",
   secondaryLabel: "#6B6B6B",
