@@ -4,6 +4,9 @@ import {
   InvoiceQueueQuery,
   InvoiceQueueResponse,
   InvoiceView,
+  MidtransNotification,
+  MidtransNotificationAck,
+  MidtransPaymentResponse,
   ProofUploadRequest,
   ProofUploadResponse,
   RejectProofRequest,
@@ -42,6 +45,38 @@ export const cancelInvoice = createRoute({
   middleware: [memberOnly],
   request: { params: InvoiceParam },
   responses: { 200: jsonContent(InvoiceView), ...errorResponses },
+});
+
+export const createMidtransPayment = createRoute({
+  method: "post",
+  path: "/v1/me/invoices/{invoiceId}/payments",
+  tags: ["invoices"],
+  security: bearerSecurity,
+  middleware: [memberOnly],
+  summary: "Opens a Midtrans Snap checkout, or returns the one still open",
+  request: { params: InvoiceParam },
+  responses: { 201: jsonContent(MidtransPaymentResponse), ...errorResponses },
+});
+
+export const syncMidtransPayment = createRoute({
+  method: "post",
+  path: "/v1/me/invoices/{invoiceId}/payments/sync",
+  tags: ["invoices"],
+  security: bearerSecurity,
+  middleware: [memberOnly],
+  summary: "Re-reads open Midtrans checkouts after the Snap page closes",
+  request: { params: InvoiceParam },
+  responses: { 200: jsonContent(InvoiceView), ...errorResponses },
+});
+
+export const midtransNotification = createRoute({
+  method: "post",
+  path: "/v1/payments/midtrans/notification",
+  tags: ["invoices"],
+  summary:
+    "Midtrans HTTP notification; public, authenticated by its signature_key",
+  request: jsonBody(MidtransNotification),
+  responses: { 200: jsonContent(MidtransNotificationAck), ...errorResponses },
 });
 
 export const createProofUpload = createRoute({

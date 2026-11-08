@@ -14,7 +14,10 @@ import {
 import { agreementsController } from "./modules/agreements/controller";
 import { coachingController } from "./modules/coaching/controller";
 import { communityController } from "./modules/community/controller";
-import { invoicesController } from "./modules/invoices/controller";
+import {
+  invoicesController,
+  midtransNotificationController,
+} from "./modules/invoices/controller";
 import { membershipController } from "./modules/membership/controller";
 import { packagesController } from "./modules/packages/controller";
 import { passportController } from "./modules/passport/controller";
@@ -65,6 +68,7 @@ export const buildApp = (deps: MemberAppDeps) => {
     publisher,
   });
 
+  midtransNotificationController(app, deps);
   app.use("/v1/*", authenticate(deps.verifier));
 
   registrationController(app, deps);

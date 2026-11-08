@@ -34,6 +34,7 @@ const deps = {
   },
   storage: memoryDriver().driver,
   identity: null,
+  midtrans: null,
 };
 
 const existing = new Set(

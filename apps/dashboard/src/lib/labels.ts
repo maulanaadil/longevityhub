@@ -62,6 +62,11 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const PERIOD_LABEL = { BULANAN: "Bulanan", TAHUNAN: "Tahunan" } as const;
 
+export const PAYMENT_METHOD_LABEL = {
+  TRANSFER_MANUAL: "Transfer manual",
+  MIDTRANS: "Online (Midtrans)",
+} as const;
+
 export const INVOICE_STATUS_LABEL = {
   MENUNGGU_PEMBAYARAN: "Menunggu pembayaran",
   MENUNGGU_VERIFIKASI: "Menunggu verifikasi",

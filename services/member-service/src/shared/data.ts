@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, ne } from "drizzle-orm";
 import {
   agreementsComplete,
   type ErrorCode,
@@ -28,8 +28,13 @@ import {
 } from "@repo/service-kit";
 import type { StorageDriver } from "@repo/storage";
 import { agreements } from "../modules/agreements/schema";
+import type { MidtransGateway } from "../modules/invoices/midtrans";
 import { auditLog, hubRefs } from "../db/schema";
-import { invoices, paymentProofs } from "../modules/invoices/schema";
+import {
+  invoices,
+  midtransTransactions,
+  paymentProofs,
+} from "../modules/invoices/schema";
 import { memberships } from "../modules/membership/schema";
 import { passports } from "../modules/passport/schema";
 import {
@@ -50,6 +55,7 @@ export interface MemberDeps {
   paymentInstructions: PaymentInstructions;
   storage: StorageDriver;
   identity: { client: InternalClient; baseUrl: string } | null;
+  midtrans: MidtransGateway | null;
   logger: Logger;
 }
 
@@ -183,10 +189,15 @@ export const screeningView = (s: ScreeningRow): ScreeningView => ({
 
 export type InvoiceRow = typeof invoices.$inferSelect;
 type ProofRow = typeof paymentProofs.$inferSelect;
+type CheckoutRow = Pick<
+  typeof midtransTransactions.$inferSelect,
+  "orderId" | "expiresAt" | "paymentType"
+>;
 
 export const invoiceView = (
   inv: InvoiceRow,
   proofs: ProofRow[],
+  checkout: CheckoutRow | null = null,
 ): InvoiceView => ({
   invoiceId: inv.id,
   invoiceNumber: inv.invoiceNumber,
@@ -201,6 +212,15 @@ export const invoiceView = (
   total: inv.total,
   createdAt: inv.createdAt.toISOString(),
   paidAt: inv.paidAt?.toISOString() ?? null,
+  paymentMethod: inv.paymentMethod,
+  onlinePayment:
+    inv.status === "MENUNGGU_PEMBAYARAN" && checkout
+      ? {
+          orderId: checkout.orderId,
+          expiresAt: checkout.expiresAt.toISOString(),
+          paymentType: checkout.paymentType,
+        }
+      : null,
   verificationDueAt: inv.verificationDueAt?.toISOString() ?? null,
   overdue:
     inv.status === "MENUNGGU_VERIFIKASI" &&
@@ -234,8 +254,34 @@ export const uploadedProofs = (db: DbOrTx, invoiceIds: string[]) =>
         )
     : Promise.resolve([]);
 
+/** The newest checkout the member can still pay; older open ones stay payable but are not offered. */
+export const openCheckout = async (db: DbOrTx, invoiceId: string) => {
+  const [row] = await db
+    .select({
+      orderId: midtransTransactions.orderId,
+      expiresAt: midtransTransactions.expiresAt,
+      paymentType: midtransTransactions.paymentType,
+    })
+    .from(midtransTransactions)
+    .where(
+      and(
+        eq(midtransTransactions.invoiceId, invoiceId),
+        eq(midtransTransactions.status, "MENUNGGU"),
+        isNotNull(midtransTransactions.snapToken),
+        gt(midtransTransactions.expiresAt, new Date()),
+      ),
+    )
+    .orderBy(desc(midtransTransactions.createdAt))
+    .limit(1);
+  return row ?? null;
+};
+
 export const loadInvoiceView = async (db: DbOrTx, inv: InvoiceRow) =>
-  invoiceView(inv, await uploadedProofs(db, [inv.id]));
+  invoiceView(
+    inv,
+    await uploadedProofs(db, [inv.id]),
+    await openCheckout(db, inv.id),
+  );
 
 const currentInvoice = async (db: DbOrTx, profileId: string) => {
   const [inv] = await db

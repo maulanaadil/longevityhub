@@ -10,6 +10,7 @@ import { transportFromEnv } from "@repo/events";
 import { gcsDriver } from "@repo/storage";
 import { fileURLToPath } from "node:url";
 import { buildApp, createVerifier } from "./app";
+import { midtransGateway } from "./modules/invoices/midtrans";
 import { SERVICE } from "./shared/data";
 import { syncHubs } from "./shared/hubs";
 import { loadMemberEnv } from "./env";
@@ -58,6 +59,15 @@ const deps = {
     }),
     baseUrl: env.IDENTITY_URL,
   },
+  midtrans: env.MIDTRANS_SERVER_KEY
+    ? midtransGateway({
+        serverKey: env.MIDTRANS_SERVER_KEY,
+        production: env.MIDTRANS_IS_PRODUCTION,
+        finishUrl: env.MIDTRANS_FINISH_URL,
+        orderPrefix: env.MIDTRANS_ORDER_PREFIX,
+        logger,
+      })
+    : null,
   transport: transportFromEnv(env, logger),
   internalAuth: {
     mode: env.INTERNAL_AUTH_MODE,

@@ -75,7 +75,9 @@ export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
             <Animated.View entering={RESULT_ENTER}>
               <Card style={{ backgroundColor: brand.successTint, borderColor: brand.successTint }}>
                 <Text style={{ color: brand.success, fontSize: 15, fontWeight: "600" }}>Pembayaran lunas</Text>
-                <Text style={{ color: colors.label, fontSize: 15 }}>Diverifikasi {formatDateTime(invoice.paidAt)}</Text>
+                <Text style={{ color: colors.label, fontSize: 15 }}>
+                  {invoice.paymentMethod === "MIDTRANS" ? "Dibayar online" : "Diverifikasi"} {formatDateTime(invoice.paidAt)}
+                </Text>
               </Card>
             </Animated.View>
           )}
@@ -88,11 +90,13 @@ export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
 
           <InvoiceSummary invoice={invoice} />
 
-          <Card title="Rekening tujuan">
-            <Row label="Bank" value={invoice.paymentInstructions.bankName} />
-            <Row label="Nomor rekening" value={invoice.paymentInstructions.accountNumber} />
-            <Row label="Atas nama" value={invoice.paymentInstructions.accountHolder} />
-          </Card>
+          {invoice.paymentMethod !== "MIDTRANS" && (
+            <Card title="Rekening tujuan">
+              <Row label="Bank" value={invoice.paymentInstructions.bankName} />
+              <Row label="Nomor rekening" value={invoice.paymentInstructions.accountNumber} />
+              <Row label="Atas nama" value={invoice.paymentInstructions.accountHolder} />
+            </Card>
+          )}
 
           <LatestProof invoice={invoice} />
 

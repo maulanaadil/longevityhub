@@ -15,7 +15,7 @@ The gateway holds **no business rules**. Every service still enforces its own au
 
 ## Responsibilities (built)
 
-1. Verify the access JWT against identity-service's JWKS and return `401` early. Public routes: `POST /v1/auth/sign-up|sign-in|refresh|sign-out|accept-invitation|reset-password` and `GET /v1/hubs`.
+1. Verify the access JWT against identity-service's JWKS and return `401` early. Public routes: `POST /v1/auth/sign-up|sign-in|refresh|sign-out|accept-invitation|reset-password` `GET /v1/hubs` and `POST /v1/payments/midtrans/notification` (authenticated by its Midtrans signature in member-service).
 2. Enforce MFA for staff: a staff token with `mfa: false` may only call `/v1/auth/mfa/*`, `/v1/users/me` and `/v1/me`.
 3. Rate limit in memory per instance: sign-up per IP per hour, sign-in per IP per minute, every other `/v1` route per user per minute.
 4. Assign or propagate `x-request-id`; forward `traceparent`, `idempotency-key` and `if-match`.
@@ -26,12 +26,12 @@ The gateway holds **no business rules**. Every service still enforces its own au
 
 `ROUTES` in `src/app.ts` is an explicit list; the first matching prefix wins and anything else returns `404`. `/internal/*` is never exposed.
 
-| Prefix                                                                                                                                                                                                                                | Target               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| `/v1/auth`, `/v1/users`, `/v1/hubs`, `/v1/sessions`                                                                                                                                                                                   | identity-service     |
-| `/v1/me/registration`, `/v1/me/screening`, `/v1/me/agreements`, `/v1/me/invoices`, `/v1/me/passport-data`, `/v1/me/schedules`, `/v1/me/onboarding`, `/v1/me/baseline`, `/v1/me/program`, `/v1/me/community-events`, `/v1/me/coaching` | member-service       |
-| `/v1/registrations`, `/v1/screenings`, `/v1/schedules`, `/v1/invoices`, `/v1/packages`, `/v1/coaches`, `/v1/doctors`, `/v1/memberships`, `/v1/passports`, `/v1/members`, `/v1/programs`, `/v1/community-events`                       | member-service       |
-| `/v1/me/notifications`, `/v1/me/devices`                                                                                                                                                                                              | notification-service |
+| Prefix                                                                                                                                                                                                                                   | Target               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `/v1/auth`, `/v1/users`, `/v1/hubs`, `/v1/sessions`                                                                                                                                                                                      | identity-service     |
+| `/v1/me/registration`, `/v1/me/screening`, `/v1/me/agreements`, `/v1/me/invoices`, `/v1/me/passport-data`, `/v1/me/schedules`, `/v1/me/onboarding`, `/v1/me/baseline`, `/v1/me/program`, `/v1/me/community-events`, `/v1/me/coaching`    | member-service       |
+| `/v1/registrations`, `/v1/screenings`, `/v1/schedules`, `/v1/invoices`, `/v1/packages`, `/v1/coaches`, `/v1/doctors`, `/v1/memberships`, `/v1/passports`, `/v1/members`, `/v1/programs`, `/v1/community-events`, `/v1/payments/midtrans` | member-service       |
+| `/v1/me/notifications`, `/v1/me/devices`                                                                                                                                                                                                 | notification-service |
 
 A new member-service module needs its prefixes added here. `/v1/memberships` is still listed but member-service has no route under it, so it answers `404` from the service.
 

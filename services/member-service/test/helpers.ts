@@ -20,6 +20,8 @@ import type {
   Role,
 } from "@repo/contracts";
 import { buildApp } from "../src/app";
+import { midtransGateway } from "../src/modules/invoices/midtrans";
+import { fakeMidtrans, MIDTRANS_TEST_KEY } from "./fake-midtrans";
 import { hubRefs } from "../src/db/schema";
 
 export const setupMember = async () => {
@@ -35,6 +37,8 @@ export const setupMember = async () => {
     role?: Role;
   }[] = [];
   const events = memoryTransport();
+  const midtrans = fakeMidtrans();
+  const logger = createLogger({ service: "member-test", level: "silent" });
   const identity = {
     baseUrl: "http://identity",
     client: async <T>(url: string): Promise<T> => {
@@ -54,7 +58,7 @@ export const setupMember = async () => {
   };
   const deps = {
     db,
-    logger: createLogger({ service: "member-test", level: "silent" }),
+    logger,
     calendar: { holidays: new Set<string>(), closingHour: 17 },
     screeningSlaDays: 2,
     paymentVerificationSlaDays: 1,
@@ -67,6 +71,12 @@ export const setupMember = async () => {
     },
     storage: storage.driver,
     identity,
+    midtrans: midtransGateway({
+      serverKey: MIDTRANS_TEST_KEY,
+      production: false,
+      logger,
+      fetch: midtrans.fetch,
+    }),
     transport: events.transport,
     internalAuth: { mode: "dev" as const, allowedCallers: [] },
     verifier: createJwtVerifier({
@@ -99,8 +109,9 @@ export const setupMember = async () => {
     coaches.length = 0;
     events.published.length = 0;
     staffNames.clear();
+    midtrans.reset();
     await db.execute(
-      sql`truncate table outbox, peserta_acara, acara_komunitas, versi_program, program_member, jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
+      sql`truncate table outbox, peserta_acara, acara_komunitas, versi_program, program_member, jadwal_member, paspor_sehat, periode_membership, bukti_pembayaran, transaksi_midtrans, tagihan, persetujuan_member, skrining_awal, dokumen_pendaftaran, profil_member, hub_ref, log_audit, harga_paket, paket cascade`,
     );
     await db.insert(hubRefs).values([
       {
@@ -426,6 +437,7 @@ export const setupMember = async () => {
     preparePayment,
     hubA,
     hubB,
+    midtrans,
     deps,
   };
 };

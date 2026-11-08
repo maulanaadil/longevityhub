@@ -87,6 +87,11 @@ export const NOTIFICATION_COPY = {
       "Anda terdaftar di sesi komunitas",
       `${longDate(a.startsAt, a.timezone)}, ${clock(a.startsAt, a.timezone)} di ${a.hub}. 1 jam edukasi, lalu 1 jam latihan bersama.`,
     ),
+  PEMBAYARAN_PERLU_REFUND: () =>
+    copy(
+      "Pembayaran perlu dikembalikan",
+      "Satu tagihan menerima pembayaran ganda atau setelah dibatalkan. Periksa log audit tagihan dan proses refund.",
+    ),
   SESI_KOMUNITAS_DIUBAH: (a: {
     startsAt: Date;
     hub: string;

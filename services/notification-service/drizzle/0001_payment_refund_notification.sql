@@ -1,0 +1,1 @@
+ALTER TYPE "public"."jenis_notifikasi" ADD VALUE 'PEMBAYARAN_PERLU_REFUND';
