@@ -18,6 +18,7 @@ const schedule = (over: Partial<ScheduleView>): ScheduleView => ({
   motivationNote: null,
   status: "TERJADWAL",
   createdAt: "2026-11-01T00:00:00.000Z",
+  hubTimezone: "Asia/Jakarta",
   ...over,
 });
 

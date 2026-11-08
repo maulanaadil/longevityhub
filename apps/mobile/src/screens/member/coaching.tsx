@@ -1,8 +1,8 @@
-import type { CoachingOptions } from "@repo/contracts";
+import { LocalDate, type CoachingOptions } from "@repo/contracts";
 import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
 import { Button } from "@/components/button";
@@ -16,7 +16,7 @@ import { useCoachingOptions } from "@/hooks/coaching/use-coaching";
 import { useMemberProgramCache } from "@/hooks/program/use-program";
 import { ApiError } from "@/config/http";
 import { hubClock, parseLocalDate, type HubClock } from "@/lib/format";
-import { brand, colors } from "@/theme/colors";
+import { brand, colors, type } from "@/theme/colors";
 import { api } from "@/services";
 
 const weekday = new Intl.DateTimeFormat("id-ID", { weekday: "short" });
@@ -35,20 +35,31 @@ const weekStatus = (w: Week, clock: HubClock) => {
 export function CoachingScreen() {
   const options = useCoachingOptions();
   const cache = useMemberProgramCache();
-  const params = useLocalSearchParams<{ date?: string }>();
-  const [date, setDate] = useState(params.date);
+  const params = useLocalSearchParams();
+  const [date, setDate] = useState(() => {
+    const requested = LocalDate.safeParse(params.date);
+    return requested.success ? requested.data : undefined;
+  });
   const [time, setTime] = useState<string>();
 
+  const scroll = useRef<ScrollView>(null);
+  const scrolledTo = useRef<string>(undefined);
+
   const data = options.data;
-  const day = data?.days.find((d) => d.date === date) ?? data?.days[0];
+  const exact = data?.days.find((d) => d.date === date);
+  const nearest = date ? (data?.days.find((d) => d.date > date) ?? data?.days.at(-1)) : undefined;
+  const day = exact ?? nearest ?? data?.days[0];
+  const requestedFull = !!date && !!data && !exact;
+  const chosenTime = exact && time && exact.times.includes(time) ? time : undefined;
   const week = day && data?.weeks[day.week - 1];
   const moving = week?.session?.status === "TERJADWAL";
 
   const submit = useMutation({
-    mutationFn: () => api.member.v1.coaching.bookSession({ date: day!.date, time: time! }),
+    mutationFn: () => api.member.v1.coaching.bookSession({ date: exact!.date, time: chosenTime! }),
     onSuccess: () => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       cache();
+      setDate(undefined);
       setTime(undefined);
       options.refetch();
     },
@@ -101,30 +112,42 @@ export function CoachingScreen() {
         ) : (
           <>
             <SectionLabel>Hari</SectionLabel>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {requestedFull && date && (
+              <Text testID="coaching-requested-full" style={type.subhead}>
+                {`Tidak ada jam kosong lagi pada ${longDay.format(parseLocalDate(date))}. Kami tampilkan hari terdekat yang masih kosong.`}
+              </Text>
+            )}
+            <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {o.days.map((d) => {
                 const selected = d.date === day.date;
                 const value = parseLocalDate(d.date);
                 return (
-                  <Chip
+                  <View
                     key={d.date}
-                    testID={`coaching-day-${d.date}`}
-                    label={`${longDay.format(value)}, minggu ${d.week}`}
-                    selected={selected}
-                    onPress={() => {
-                      setDate(d.date);
-                      setTime(undefined);
+                    onLayout={(e) => {
+                      if (!selected || scrolledTo.current === d.date) return;
+                      scrolledTo.current = d.date;
+                      scroll.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false });
                     }}>
-                    <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 13, fontWeight: "600" }}>
-                      {weekday.format(value)}
-                    </Text>
-                    <Text style={{ color: selected ? brand.onPrimary : colors.label, fontSize: 17, fontWeight: "600" }}>
-                      {dayMonth.format(value)}
-                    </Text>
-                    <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 11 }}>
-                      {`Mg ${d.week}`}
-                    </Text>
-                  </Chip>
+                    <Chip
+                      testID={`coaching-day-${d.date}`}
+                      label={`${longDay.format(value)}, minggu ${d.week}`}
+                      selected={selected}
+                      onPress={() => {
+                        setDate(d.date);
+                        setTime(undefined);
+                      }}>
+                      <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 13, fontWeight: "600" }}>
+                        {weekday.format(value)}
+                      </Text>
+                      <Text style={{ color: selected ? brand.onPrimary : colors.label, fontSize: 17, fontWeight: "600" }}>
+                        {dayMonth.format(value)}
+                      </Text>
+                      <Text style={{ color: selected ? brand.onPrimary : colors.secondaryLabel, fontSize: 11 }}>
+                        {`Mg ${d.week}`}
+                      </Text>
+                    </Chip>
+                  </View>
                 );
               })}
             </ScrollView>
@@ -136,11 +159,14 @@ export function CoachingScreen() {
                   key={t}
                   testID={`coaching-time-${t.replace(":", "")}`}
                   label={`Pukul ${t}`}
-                  selected={t === time}
-                  onPress={() => setTime(t)}>
+                  selected={t === chosenTime}
+                  onPress={() => {
+                    setDate(day.date);
+                    setTime(t);
+                  }}>
                   <Text
                     style={{
-                      color: t === time ? brand.onPrimary : colors.label,
+                      color: t === chosenTime ? brand.onPrimary : colors.label,
                       fontSize: 17,
                       fontWeight: "600",
                       fontVariant: ["tabular-nums"],
@@ -156,13 +182,13 @@ export function CoachingScreen() {
               <Button
                 testID="coaching-submit"
                 label={moving ? `Pindahkan sesi minggu ${day.week}` : `Pesan sesi minggu ${day.week}`}
-                disabled={!time}
+                disabled={!chosenTime}
                 loading={submit.isPending}
                 onPress={() => submit.mutate()}
               />
               <Text style={{ color: colors.secondaryLabel, fontSize: 13, textAlign: "center", lineHeight: 18 }}>
-                {time
-                  ? `${longDay.format(parseLocalDate(day.date))} pukul ${time}.${moving ? " Jadwal lama di minggu ini diganti." : ""}`
+                {chosenTime
+                  ? `${longDay.format(parseLocalDate(day.date))} pukul ${chosenTime}.${moving ? " Jadwal lama di minggu ini diganti." : ""}`
                   : "Pilih jam dulu untuk melanjutkan. Jam yang sudah terisi tidak ditampilkan."}
               </Text>
             </View>
