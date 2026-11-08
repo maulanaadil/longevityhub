@@ -44,6 +44,7 @@ apps/mobile/src/app/
   (member)/(home)/baseline.tsx        kondisi awal: the 8 baseline domains, read-only
   (member)/(home)/coaching.tsx        book a coaching session
   (member)/(home)/community-sessions.tsx   sesi komunitas the member is enrolled in
+  (member)/schedule/                  Jadwal: week calendar of the member's visits, coaching and sesi komunitas, plus the Health Coach's free slots
   (member)/packages/                  Paket list and detail
   (member)/account/                   Profil: data pribadi, Paspor Sehat & kontak darurat, keanggotaan, keluar
   (staff)/(verify)/                   Verifikasi queue, registration detail, reject sheet, member schedules
@@ -65,7 +66,7 @@ Hub Admin means `ADMIN_CRM`, `HUB_LEAD` or `SUPER_ADMIN_IT` (`src/lib/session.ts
 
 | Role         | Tabs (built)                                        |
 | ------------ | --------------------------------------------------- |
-| MEMBER       | Beranda · Paket · Profil                            |
+| MEMBER       | Beranda · Jadwal · Paket · Profil                   |
 | Hub Admin    | Verifikasi · Pembayaran · Jadwal · Program · Profil |
 | DOKTER       | Skrining · Program · Profil                         |
 | HEALTH_COACH | Jadwal · Profil                                     |

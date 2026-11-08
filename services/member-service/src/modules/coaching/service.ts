@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   COACHING_SESSION_MINUTES,
+  HubTimezone,
   PROGRAM_WEEKS,
   type BookCoachingRequest,
   type CoachingOptions,
@@ -95,7 +96,7 @@ export const coachingOptions = async (
   const member = await memberProfile(deps.db, userId);
   const p = await runningProgram(deps.db, member.id);
   const hub = await getHub(deps.db, p.hubId);
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const timezone = HubTimezone.parse(hub?.timezone ?? "Asia/Jakarta");
   const sessions = await coachingSessions(deps.db, member.id);
   const sessionOf = (week: number) => {
     const { startDate, endDate } = weekRange(p.startDate, week);

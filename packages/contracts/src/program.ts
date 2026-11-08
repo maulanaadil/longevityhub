@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LocalDate, paginated, PaginationQuery } from "./common";
 import {
   HealthStatus,
+  HubTimezone,
   MealTime,
   NotificationType,
   ProgramDecision,
@@ -414,7 +415,7 @@ export type RecordAttendanceRequest = z.infer<typeof RecordAttendanceRequest>;
 /** Weekly 1:1 with the chosen Health Coach, booked by the member, one per program week. */
 export const CoachingOptions = z.object({
   coach: CoachRef,
-  timezone: z.string(),
+  timezone: HubTimezone,
   durationMinutes: z.number().int(),
   startDate: LocalDate,
   endDate: LocalDate,

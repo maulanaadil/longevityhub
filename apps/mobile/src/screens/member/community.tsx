@@ -10,7 +10,8 @@ import { Refresh, ScreenScroll } from "@/components/screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { useMyCommunityEvents } from "@/hooks/community/use-community";
-import { formatScheduleLong, formatTime } from "@/lib/format";
+import { useMyHubTimezone } from "@/hooks/schedules/use-my-schedules";
+import { hubClock } from "@/lib/format";
 import { ATTENDANCE_TONE } from "@/lib/labels";
 import { reachableUploadUrl } from "@/lib/upload";
 import { colors } from "@/theme/colors";
@@ -19,10 +20,13 @@ const endOf = (startsAt: string, minutes: number) => new Date(new Date(startsAt)
 
 export function MemberCommunityScreen() {
   const events = useMyCommunityEvents();
+  const zone = useMyHubTimezone();
   const [now] = useState(() => Date.now());
-  if (events.isPending) return <LoadingState />;
   if (events.isError) return <ErrorState error={events.error} onRetry={() => events.refetch()} />;
+  if (zone.isError) return <ErrorState error={zone.error} onRetry={() => zone.refetch()} />;
+  if (events.isPending || zone.isPending) return <LoadingState />;
   const items = events.data;
+  const clock = hubClock(zone.data);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -46,6 +50,7 @@ export function MemberCommunityScreen() {
             const end = endOf(e.startsAt, e.durationMinutes);
             const past = end.getTime() < now;
             const cancelled = e.status === "DIBATALKAN";
+            const startsAt = new Date(e.startsAt);
             const educationEnd = endOf(e.startsAt, e.educationMinutes);
             return (
               <Card key={e.eventId} testID={`member-community-${e.eventId}`} style={{ opacity: past || cancelled ? 0.6 : 1 }}>
@@ -70,11 +75,11 @@ export function MemberCommunityScreen() {
                   />
                 ) : null}
                 <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>
-                  {`${formatScheduleLong(e.startsAt)}–${formatTime(end)}`}
+                  {`${clock.dayLong(startsAt)} · ${clock.time(startsAt)}–${clock.time(end)} ${clock.label}`}
                 </Text>
                 <Row label="Tempat" value={e.location} />
-                <Row label={`Edukasi · ${formatTime(e.startsAt)}`} value={e.educationTopic} />
-                <Row label={`Latihan · ${formatTime(educationEnd)}`} value={e.exerciseFocus} />
+                <Row label={`Edukasi · ${clock.time(startsAt)}`} value={e.educationTopic} />
+                <Row label={`Latihan · ${clock.time(educationEnd)}`} value={e.exerciseFocus} />
                 {e.notes ? <Text style={{ color: colors.secondaryLabel, fontSize: 14, lineHeight: 19 }}>{e.notes}</Text> : null}
               </Card>
             );

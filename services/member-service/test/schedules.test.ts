@@ -110,6 +110,7 @@ describe("scheduling (SOP Registrasi langkah 11)", () => {
       "BASELINE",
       "MONITORING_MINGGU_6",
     ]);
+    expect(mine.body.timezone).toBe("Asia/Jakarta");
   });
 
   it("reschedules, completes and then freezes a schedule", async () => {

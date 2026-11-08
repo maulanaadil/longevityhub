@@ -1,1 +1,1 @@
-export { brand, colors, type } from "@repo/ui/tokens";
+export { brand, category, colors, type } from "@repo/ui/tokens";
