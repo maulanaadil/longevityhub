@@ -20,7 +20,7 @@ import {
   wallClock,
   type CalendarView,
 } from "@/lib/calendar";
-import { formatDueDate, zoneLabel } from "@/lib/format";
+import { formatDayTime, zoneLabel } from "@/lib/format";
 import {
   SCHEDULE_STATUS_LABEL,
   SCHEDULE_STATUS_TONE,
@@ -77,9 +77,12 @@ export default async function SchedulesPage({
       date: next.date ?? date,
       ...(next.selected ? { selected: next.selected } : {}),
     })}`;
-  const events = schedules.map((s) =>
-    toCalendarEvent(s, timezone, href({ selected: s.scheduleId })),
-  );
+  const events = schedules
+    .map((s) => toCalendarEvent(s, href({ selected: s.scheduleId })))
+    .filter((e) => days.includes(e.day));
+  const zoneNote = schedules.every((s) => s.hubTimezone === timezone)
+    ? `waktu ${zoneLabel(timezone)}`
+    : "jam setempat tiap hub";
   const selected = schedules.find((s) => s.scheduleId === params.selected);
 
   return (
@@ -93,7 +96,7 @@ export default async function SchedulesPage({
       <CalendarToolbar
         today={today}
         title={formatRange(view, date)}
-        subtitle={`${schedules.length} jadwal · waktu ${zoneLabel(timezone)}`}
+        subtitle={`${events.length} jadwal · ${zoneNote}`}
         prevHref={href({ date: shift(view, date, -1) })}
         todayHref={href({ date: today })}
         nextHref={href({ date: shift(view, date, 1) })}
@@ -122,13 +125,7 @@ export default async function SchedulesPage({
       )}
       <CalendarLegend items={[...LEGEND]} />
 
-      {selected && (
-        <ScheduleDetail
-          schedule={selected}
-          timezone={timezone}
-          closeHref={href({})}
-        />
-      )}
+      {selected && <ScheduleDetail schedule={selected} closeHref={href({})} />}
     </>
   );
 }
@@ -154,7 +151,7 @@ function PendingBaselines({ items }: { items: PendingBaselineItem[] }) {
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm text-muted">
-                Tenggat {formatDueDate(item.dueAt)}
+                Tenggat {formatDayTime(item.dueAt, item.hubTimezone)}
               </span>
               {item.overdue && <Badge tone="warning">Lewat tenggat</Badge>}
               <Link
@@ -173,13 +170,12 @@ function PendingBaselines({ items }: { items: PendingBaselineItem[] }) {
 
 function ScheduleDetail({
   schedule,
-  timezone,
   closeHref,
 }: {
   schedule: ScheduleView;
-  timezone: string;
   closeHref: string;
 }) {
+  const timezone = schedule.hubTimezone;
   const { day, minutes } = wallClock(schedule.startsAt, timezone);
   return (
     <div className="fixed inset-0 z-40 flex justify-end">

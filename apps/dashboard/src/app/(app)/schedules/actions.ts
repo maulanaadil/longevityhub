@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 
 import { ApiError } from "@/config/http";
 import { hubDateTimeToIso } from "@/lib/format";
-import { requireRole, SCHEDULER_ROLES } from "@/lib/me";
+import { getMe, requireRole, SCHEDULER_ROLES } from "@/lib/me";
+import { memberScheduleTimezone } from "@/lib/schedules";
 import { api } from "@/services";
 
 export type ActionState = { error?: string; done?: boolean };
@@ -28,17 +29,17 @@ export async function createSchedule(
   if (!type.success) return { error: "Pilih jenis jadwal." };
   if (!date || !time) return { error: "Isi tanggal dan jam." };
   if (location.length < 2) return { error: "Isi lokasi." };
+  const profileId = String(form.get("profileId"));
   const officerUserId = String(form.get("officerUserId") ?? "");
   const notes = String(form.get("notes") ?? "").trim();
   try {
+    const timezone = await memberScheduleTimezone(await getMe(), profileId);
+    if (!timezone)
+      return { error: "Zona waktu hub tidak ditemukan. Hubungi Admin Hub." };
     await api.member.v1.schedules.create({
-      profileId: String(form.get("profileId")),
+      profileId,
       type: type.data,
-      startsAt: hubDateTimeToIso(
-        date,
-        time,
-        String(form.get("timezone") ?? "Asia/Jakarta"),
-      ),
+      startsAt: hubDateTimeToIso(date, time, timezone),
       durationMinutes: Number(form.get("durationMinutes") ?? 60),
       location,
       ...(officerUserId ? { officerUserId } : {}),

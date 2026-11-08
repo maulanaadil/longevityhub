@@ -1,14 +1,14 @@
-import type { CommunityEventView, HubView } from "@repo/contracts";
+import type { CommunityEventView, HubTimezone, HubView } from "@repo/contracts";
 
 import { addDays, startOfWeek, todayIn, wallClock } from "@/lib/calendar";
 import { api } from "@/services";
 
-const DEFAULT_TIMEZONE = "Asia/Jakarta";
+const DEFAULT_TIMEZONE: HubTimezone = "Asia/Jakarta";
 
 export type HubDirectory = {
   all: HubView[];
   get: (hubId: string) => HubView | undefined;
-  timezoneOf: (hubId: string) => string;
+  timezoneOf: (hubId: string) => HubTimezone;
 };
 
 /** Hubs are read once per render and shared, so a page never re-fetches them per row. */
@@ -25,7 +25,7 @@ export const hubDirectory = async (): Promise<HubDirectory> => {
 export type SessionDetail = {
   event: CommunityEventView;
   hub: HubView | undefined;
-  timezone: string;
+  timezone: HubTimezone;
   day: string;
   minutes: number;
   weekStart: string;
@@ -60,7 +60,7 @@ export const sessionDetail = async (
 export type SessionRow = {
   event: CommunityEventView;
   hubName: string;
-  timezone: string;
+  timezone: HubTimezone;
 };
 
 /** Upcoming sessions of the hubs this staff member works in, newest hub data attached. */

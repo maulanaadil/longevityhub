@@ -1,13 +1,12 @@
 "use client";
 
-import { PROGRAM_WEEKS } from "@repo/contracts";
+import { PROGRAM_WEEKS, type HubTimezone } from "@repo/contracts";
 import Link from "next/link";
 import { useActionState, useState, type ReactNode } from "react";
 
-import { Drawer } from "@repo/ui/web";
-import { Button } from "@repo/ui/web";
+import { Button, Drawer } from "@repo/ui/web";
 import { addDays, wallClock } from "@/lib/calendar";
-import { formatBirthDate, formatScheduleTime } from "@/lib/format";
+import { formatBirthDate, formatDayTime } from "@/lib/format";
 
 import { startProgram, type ActionState } from "../actions";
 
@@ -33,7 +32,7 @@ export type CommunitySession = { startsAt: string; educationTopic: string };
 
 const firstSessionIn = (
   sessions: CommunitySession[],
-  timezone: string,
+  timezone: HubTimezone,
   start: string,
   end: string,
 ) =>
@@ -61,7 +60,7 @@ export function ImplementationDrawer({
   memberName: string;
   coachName: string | null;
   today: string;
-  timezone: string;
+  timezone: HubTimezone;
   membershipEnd: string | null;
   sessions: CommunitySession[];
 }) {
@@ -116,7 +115,7 @@ function ImplementationForm({
   programId: string;
   profileId: string;
   today: string;
-  timezone: string;
+  timezone: HubTimezone;
   coachName: string | null;
   membershipEnd: string | null;
   sessions: CommunitySession[];
@@ -219,7 +218,7 @@ function ImplementationForm({
               <div>
                 <dt className="text-muted">Sesi pertama</dt>
                 <dd className="font-semibold text-ink">
-                  {formatScheduleTime(firstSession.startsAt)}
+                  {formatDayTime(firstSession.startsAt, timezone)}
                 </dd>
               </div>
               <div>

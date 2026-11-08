@@ -1,6 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Text, View, type ViewStyle } from "react-native";
 
 import { Button } from "@/components/button";
 import type { Symbol } from "@/components/list";
@@ -167,27 +167,33 @@ export function WeekStrip({
   );
 }
 
+/** Each kind has its own shape so the strip never relies on colour alone, even on the filled selected day. */
+const MARKER_SHAPE: Record<AgendaKind, ViewStyle> = {
+  VISIT: { borderRadius: 999 },
+  COACHING: { borderRadius: 1.5 },
+  COMMUNITY: { borderRadius: 1, transform: [{ rotate: "45deg" }], width: "80%", height: "80%" },
+};
+
+function KindMarker({ kind, color, size }: { kind: AgendaKind; color: string; size: number }) {
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <View style={[{ width: "100%", height: "100%", backgroundColor: color }, MARKER_SHAPE[kind]]} />
+    </View>
+  );
+}
+
+function CoachRing({ color, size }: { color: string; size: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: color }} />;
+}
+
 function DayMarkers({ items, coachFree, onPrimary }: { items: AgendaItem[]; coachFree: boolean; onPrimary: boolean }) {
   const kinds = [...new Set(items.map((i) => i.kind))].slice(0, 3);
   return (
-    <View style={{ height: 6, flexDirection: "row", gap: 3 }}>
+    <View style={{ height: 7, flexDirection: "row", gap: 3 }}>
       {kinds.map((kind) => (
-        <View
-          key={kind}
-          style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: onPrimary ? brand.onPrimary : KIND_STYLE[kind].tint }}
-        />
+        <KindMarker key={kind} kind={kind} size={7} color={onPrimary ? brand.onPrimary : KIND_STYLE[kind].tint} />
       ))}
-      {coachFree && (
-        <View
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: 3,
-            borderWidth: 1.5,
-            borderColor: onPrimary ? brand.onPrimary : category.coaching,
-          }}
-        />
-      )}
+      {coachFree && <CoachRing size={7} color={onPrimary ? brand.onPrimary : category.coaching} />}
     </View>
   );
 }
@@ -197,11 +203,11 @@ export function CalendarLegend() {
     <View accessible style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 6 }}>
       {(Object.keys(KIND_STYLE) as AgendaKind[]).map((kind) => (
         <LegendItem key={kind} label={KIND_STYLE[kind].label}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: KIND_STYLE[kind].tint }} />
+          <KindMarker kind={kind} size={9} color={KIND_STYLE[kind].tint} />
         </LegendItem>
       ))}
       <LegendItem label="Coach tersedia">
-        <View style={{ width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: category.coaching }} />
+        <CoachRing size={9} color={category.coaching} />
       </LegendItem>
     </View>
   );
@@ -299,7 +305,7 @@ export function CoachReadyCard({
         backgroundColor: colors.background,
       }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: category.coaching }} />
+        {day.booked ? <KindMarker kind="COACHING" size={10} color={category.coaching} /> : <CoachRing size={10} color={category.coaching} />}
         <Text style={[type.section, { flex: 1 }]}>{day.booked ? `Sesi minggu program ke-${day.week} sudah dipesan` : "Health Coach siap"}</Text>
       </View>
       <Text style={type.subhead}>

@@ -1,7 +1,6 @@
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   COACHING_SESSION_MINUTES,
-  HubTimezone,
   PROGRAM_WEEKS,
   type BookCoachingRequest,
   type CoachingOptions,
@@ -18,6 +17,7 @@ import { programs } from "../program/schema";
 import { schedules } from "../schedules/schema";
 import {
   getHub,
+  hubTimezoneOf,
   recordAudit,
   type MemberDeps,
   type ProgramRow,
@@ -96,7 +96,7 @@ export const coachingOptions = async (
   const member = await memberProfile(deps.db, userId);
   const p = await runningProgram(deps.db, member.id);
   const hub = await getHub(deps.db, p.hubId);
-  const timezone = HubTimezone.parse(hub?.timezone ?? "Asia/Jakarta");
+  const timezone = hubTimezoneOf(hub?.timezone);
   const sessions = await coachingSessions(deps.db, member.id);
   const sessionOf = (week: number) => {
     const { startDate, endDate } = weekRange(p.startDate, week);
@@ -157,7 +157,7 @@ export const bookCoaching = async (
 ) => {
   const member = await memberProfile(deps.db, userId);
   const hub = await getHub(deps.db, member.hubId);
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const timezone = hubTimezoneOf(hub?.timezone);
   const times = coachingTimes(deps);
   if (!times.includes(input.time))
     throw new AppError("VALIDATION_FAILED", {
@@ -253,6 +253,7 @@ export const bookCoaching = async (
       fullName: member.fullName,
       memberNumber: member.memberNumber,
       motivationNote: null,
+      hubTimezone: timezone,
     });
   });
 };

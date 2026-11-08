@@ -1,5 +1,6 @@
 import {
   AGREEMENT_DOCUMENTS,
+  type HubTimezone,
   type ProfileView,
   type ProgramStatus,
   type ScheduleView,
@@ -11,9 +12,8 @@ import { Card } from "@repo/ui/web";
 import {
   formatBirthDate,
   formatDateTime,
-  formatDueDate,
+  formatDayTime,
   formatRupiah,
-  formatScheduleTime,
 } from "@/lib/format";
 import {
   ELIGIBILITY_LABEL,
@@ -73,6 +73,7 @@ const implementationBlocked = (p: ProfileView) => {
 
 function buildSteps(
   p: ProfileView,
+  timezone: HubTimezone,
   screeningVisit?: ScheduleView,
   implementationAction?: ReactNode,
 ): Step[] {
@@ -143,8 +144,8 @@ function buildSteps(
       waiting: {
         owner: "dokter",
         note: s?.overdue
-          ? `Lewat tenggat ${formatDueDate(s.dueAt)}`
-          : s && `Tenggat ${formatDueDate(s.dueAt)}`,
+          ? `Lewat tenggat ${formatDayTime(s.dueAt, timezone)}`
+          : s && `Tenggat ${formatDayTime(s.dueAt, timezone)}`,
       },
       events: s
         ? [
@@ -157,7 +158,7 @@ function buildSteps(
             ...(screeningVisit && !screened
               ? [
                   {
-                    label: `Dijadwalkan ${formatScheduleTime(screeningVisit.startsAt)}`,
+                    label: `Dijadwalkan ${formatDayTime(screeningVisit.startsAt, timezone)}`,
                   },
                 ]
               : []),
@@ -241,7 +242,7 @@ function buildSteps(
       waiting: proofPending
         ? {
             owner: "Admin Hub",
-            note: `Memeriksa bukti bayar${invoice?.verificationDueAt ? ` · tenggat ${formatDueDate(invoice.verificationDueAt)}` : ""}`,
+            note: `Memeriksa bukti bayar${invoice?.verificationDueAt ? ` · tenggat ${formatDayTime(invoice.verificationDueAt, timezone)}` : ""}`,
           }
         : {
             owner: "member",
@@ -375,15 +376,17 @@ function Marker({ state }: { state: State }) {
 
 export function RegistrationTimeline({
   profile,
+  timezone,
   screeningVisit,
   implementationAction,
 }: {
   profile: ProfileView;
+  timezone: HubTimezone;
   screeningVisit?: ScheduleView;
   implementationAction?: ReactNode;
 }) {
   const steps = withStart(
-    buildSteps(profile, screeningVisit, implementationAction),
+    buildSteps(profile, timezone, screeningVisit, implementationAction),
   );
   const doneCount = steps.filter((s) => s.state === "done").length;
 
@@ -452,7 +455,7 @@ export function RegistrationTimeline({
                 </div>
                 {step.state === "done" && step.at && (
                   <p className="text-sm text-muted tabular-nums">
-                    {formatDateTime(step.at)}
+                    {formatDateTime(step.at, timezone)}
                   </p>
                 )}
                 {step.detail && step.state !== "upcoming" && (
@@ -492,7 +495,7 @@ export function RegistrationTimeline({
                         {e.at && (
                           <span className="tabular-nums">
                             {" "}
-                            · {formatDateTime(e.at)}
+                            · {formatDateTime(e.at, timezone)}
                           </span>
                         )}
                       </li>

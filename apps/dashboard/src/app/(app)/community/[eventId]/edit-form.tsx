@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   COMMUNITY_IMAGE_MAX_BYTES,
   type CommunityEventView,
+  type HubTimezone,
 } from "@repo/contracts";
 import {
   Banner,
@@ -44,7 +45,7 @@ export function EditForm({
   today,
 }: {
   event: CommunityEventView;
-  timezone: string;
+  timezone: HubTimezone;
   day: string;
   time: string;
   weekStart: string;
@@ -122,11 +123,7 @@ export function EditForm({
           />
         </div>
         <div className="md:col-span-2">
-          <ControlledInput
-            control={control}
-            name="location"
-            label="Lokasi"
-          />
+          <ControlledInput control={control} name="location" label="Lokasi" />
         </div>
         <div className="md:col-span-2">
           <ControlledTextarea

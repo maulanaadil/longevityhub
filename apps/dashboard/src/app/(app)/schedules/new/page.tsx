@@ -53,9 +53,13 @@ export default async function NewSchedulePage({
   const profile = isHubAdmin
     ? await api.member.v1.verification.get(params.profileId)
     : null;
-  const hubs = (await api.identity.v1.hubs.list()).items;
-  const hub = hubs.find((h) => h.id === (profile?.hubId ?? me.hubIds[0]));
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const ownHub = profile
+    ? undefined
+    : (await api.identity.v1.hubs.list()).items.find(
+        (h) => h.id === me.hubIds[0],
+      );
+  const timezone = profile?.hubTimezone ?? ownHub?.timezone ?? "Asia/Jakarta";
+  const hubName = profile?.hubName ?? ownHub?.name ?? "";
   const [coaches, doctors] = profile
     ? await Promise.all(
         [
@@ -122,7 +126,7 @@ export default async function NewSchedulePage({
         />
         <TimeGrid
           days={days}
-          events={schedules.map((s) => toCalendarEvent(s, timezone))}
+          events={schedules.map((s) => toCalendarEvent(s))}
           today={today}
           nowMinutes={wallClock(new Date().toISOString(), timezone).minutes}
           slotHref={(day, minutes) => href({ date: day, time: minutes })}
@@ -150,7 +154,7 @@ export default async function NewSchedulePage({
         timezone={timezone}
         coaches={coaches ?? null}
         doctors={doctors ?? null}
-        defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+        defaultLocation={hubName.replace(" (DRAF)", "")}
       />
     </>
   );

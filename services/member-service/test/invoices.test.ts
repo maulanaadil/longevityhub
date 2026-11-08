@@ -184,7 +184,11 @@ describe("invoice and payment verification (SOP Registrasi langkah 9)", () => {
       token: m.admin.token,
     });
     expect(queue.body.items).toHaveLength(1);
-    expect(queue.body.items[0]).toMatchObject({ invoiceId, total: 7_650_000 });
+    expect(queue.body.items[0]).toMatchObject({
+      invoiceId,
+      total: 7_650_000,
+      hubTimezone: "Asia/Jakarta",
+    });
 
     const rejected = await t.call(
       "POST",
@@ -204,6 +208,7 @@ describe("invoice and payment verification (SOP Registrasi langkah 9)", () => {
       token: lead.token,
     });
     expect(detail.body.proofDownloadUrl).toMatch(/^memory:\/\/download\//);
+    expect(detail.body.hubTimezone).toBe("Asia/Jakarta");
     const paid = await t.call(
       "POST",
       `/v1/invoices/${invoiceId}/verify`,
@@ -282,6 +287,25 @@ describe("invoice and payment verification (SOP Registrasi langkah 9)", () => {
       (await createInvoice(ready.token, monthlyOnly.body.packageId, "TAHUNAN"))
         .body.code,
     ).toBe("PRICE_NOT_AVAILABLE");
+  });
+
+  it("carries the invoice hub's own zone to staff", async () => {
+    const denpasar = await t.activeMember({ hubId: t.hubB });
+    const lead = await t.staff("HUB_LEAD", [t.hubB]);
+    const paid = await t.call("GET", "/v1/invoices?status=LUNAS", undefined, {
+      token: lead.token,
+    });
+    const item = paid.body.items.find(
+      (i: { profileId: string }) => i.profileId === denpasar.profileId,
+    );
+    expect(item.hubTimezone).toBe("Asia/Makassar");
+    const detail = await t.call(
+      "GET",
+      `/v1/invoices/${item.invoiceId}`,
+      undefined,
+      { token: lead.token },
+    );
+    expect(detail.body.hubTimezone).toBe("Asia/Makassar");
   });
 
   it("keeps invoices inside the hub and the member's own account", async () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { paginated, PaginationQuery } from "./common";
 import {
   BillingPeriod,
+  HubTimezone,
   InvoiceStatus,
   PaymentMethod,
   ProofStatus,
@@ -99,6 +100,7 @@ export const InvoiceQueueItem = z.object({
   fullName: z.string(),
   memberNumber: z.string().nullable(),
   hubName: z.string().nullable(),
+  hubTimezone: HubTimezone,
   packageName: z.string(),
   period: BillingPeriod,
   total: z.number().int(),
@@ -115,6 +117,7 @@ export const StaffInvoiceView = InvoiceView.extend({
   fullName: z.string(),
   memberNumber: z.string().nullable(),
   hubName: z.string().nullable(),
+  hubTimezone: HubTimezone,
   proofDownloadUrl: z
     .string()
     .nullable()

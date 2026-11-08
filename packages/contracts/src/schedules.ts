@@ -46,6 +46,9 @@ export const ScheduleView = z.object({
     .describe("Admin Hub's note on why the member joined; null for the member"),
   status: ScheduleStatus,
   createdAt: z.string(),
+  hubTimezone: HubTimezone.describe(
+    "The member's hub zone; startsAt is shown as wall-clock time there",
+  ),
 });
 export type ScheduleView = z.infer<typeof ScheduleView>;
 
@@ -75,6 +78,7 @@ export const PendingBaselineItem = z.object({
   activatedAt: z.string(),
   dueAt: z.string(),
   overdue: z.boolean(),
+  hubTimezone: HubTimezone,
 });
 export type PendingBaselineItem = z.infer<typeof PendingBaselineItem>;
 export const PendingBaselineResponse = z.object({
@@ -84,7 +88,9 @@ export type PendingBaselineResponse = z.infer<typeof PendingBaselineResponse>;
 
 export const MyScheduleResponse = z.object({
   items: z.array(ScheduleView),
-  timezone: HubTimezone.describe("The member's hub zone; visit and session times are wall-clock times there"),
+  timezone: HubTimezone.describe(
+    "The member's hub zone; visit and session times are wall-clock times there",
+  ),
 });
 export type MyScheduleResponse = z.infer<typeof MyScheduleResponse>;
 
@@ -96,7 +102,7 @@ export const ScreeningVisitOptions = z.object({
     .nullable()
     .describe("Doctor whose free times are listed; null until one is chosen"),
   location: z.string(),
-  timezone: z.string(),
+  timezone: HubTimezone,
   dueAt: z.string(),
   current: ScheduleView.nullable(),
   days: z.array(z.object({ date: LocalDate, times: z.array(z.string()) })),

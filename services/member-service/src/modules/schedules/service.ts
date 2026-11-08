@@ -11,7 +11,6 @@ import {
   sql,
 } from "drizzle-orm";
 import {
-  HubTimezone,
   type BookScreeningVisitRequest,
   type CreateScheduleRequest as CreateSchema,
   type PendingBaselineItem,
@@ -43,6 +42,7 @@ import {
   assertSameHub,
   cursorOffset,
   getHub,
+  hubTimezoneOf,
   getProfile,
   recordAudit,
   staffName,
@@ -56,6 +56,7 @@ type Joined = {
   fullName: string;
   memberNumber: string | null;
   motivationNote: string | null;
+  hubTimezone: string | null;
 };
 
 export const toView = ({
@@ -63,6 +64,7 @@ export const toView = ({
   fullName,
   memberNumber,
   motivationNote,
+  hubTimezone,
 }: Joined): ScheduleView => ({
   scheduleId: s.id,
   profileId: s.profileId,
@@ -77,6 +79,7 @@ export const toView = ({
   motivationNote,
   status: s.status,
   createdAt: s.createdAt.toISOString(),
+  hubTimezone: hubTimezoneOf(hubTimezone),
 });
 
 export const joined = (db: DbOrTx) =>
@@ -86,9 +89,11 @@ export const joined = (db: DbOrTx) =>
       fullName: profiles.fullName,
       memberNumber: profiles.memberNumber,
       motivationNote: profiles.motivationNote,
+      hubTimezone: hubRefs.timezone,
     })
     .from(schedules)
-    .innerJoin(profiles, eq(profiles.id, schedules.profileId));
+    .innerJoin(profiles, eq(profiles.id, schedules.profileId))
+    .leftJoin(hubRefs, eq(hubRefs.hubId, profiles.hubId));
 
 export const activeMembership = async (
   db: DbOrTx,
@@ -219,6 +224,7 @@ export const createSchedule = async (
       fullName: p.fullName,
       memberNumber: p.memberNumber,
       motivationNote: p.motivationNote,
+      hubTimezone: (await getHub(tx, p.hubId))?.timezone ?? null,
     });
   });
 };
@@ -365,10 +371,11 @@ export const pendingBaselines = async (
   return {
     items: rows
       .map(({ m, fullName, memberNumber, timezone }) => {
+        const hubTimezone = hubTimezoneOf(timezone);
         const dueAt = addBusinessDays(
           m.createdAt,
           deps.baselineSlaDays,
-          timezone ?? "Asia/Jakarta",
+          hubTimezone,
           deps.calendar,
         );
         return {
@@ -383,6 +390,7 @@ export const pendingBaselines = async (
           activatedAt: m.createdAt.toISOString(),
           dueAt: dueAt.toISOString(),
           overdue: dueAt.getTime() < now,
+          hubTimezone,
         };
       })
       .sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
@@ -414,7 +422,7 @@ export const mySchedules = async (deps: MemberDeps, userId: string) => {
     items: [...upcoming, ...past].map((row) =>
       toView({ ...row, motivationNote: null }),
     ),
-    timezone: HubTimezone.parse(hub?.timezone ?? "Asia/Jakarta"),
+    timezone: hubTimezoneOf(hub?.timezone),
   };
 };
 
@@ -548,7 +556,7 @@ export const screeningVisitOptions = async (
       extra: { screening: screening?.status ?? null },
     });
   const hub = await getHub(deps.db, p.hubId);
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const timezone = hubTimezoneOf(hub?.timezone);
   const doctors = (await doctorsOfHub(deps, p.hubId)).map((d) => ({
     userId: d.userId,
     name: d.name,
@@ -590,7 +598,7 @@ export const bookScreeningVisit = async (
 ) => {
   const p = await memberProfile(deps.db, userId);
   const hub = await getHub(deps.db, p.hubId);
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const timezone = hubTimezoneOf(hub?.timezone);
   if (!bookableDays(deps, timezone).includes(input.date))
     throw new AppError("VALIDATION_FAILED", {
       detail: "Pilih hari kerja dalam dua minggu ke depan, mulai besok.",
@@ -680,6 +688,7 @@ export const bookScreeningVisit = async (
       fullName: p.fullName,
       memberNumber: p.memberNumber,
       motivationNote: null,
+      hubTimezone: timezone,
     });
   });
 };
