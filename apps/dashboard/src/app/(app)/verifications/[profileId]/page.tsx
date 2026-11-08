@@ -12,11 +12,10 @@ import { ApiError } from "@/config/http";
 import {
   ageFrom,
   formatBirthDate,
-  formatDate,
+  formatHubDate,
   formatDateTime,
-  formatDueDate,
+  formatDayTime,
   formatRupiah,
-  formatScheduleTime,
 } from "@/lib/format";
 import { addDays, todayIn } from "@/lib/calendar";
 import {
@@ -75,13 +74,7 @@ export default async function VerificationDetail({
     awaitingScreening || verifying
       ? (await api.member.v1.membership.doctors(profile.hubId)).items
       : [];
-  const hub =
-    profile.membership || awaitingScreening || verifying
-      ? (await api.identity.v1.hubs.list()).items.find(
-          (h) => h.id === profile.hubId,
-        )
-      : undefined;
-  const timezone = hub?.timezone ?? "Asia/Jakarta";
+  const timezone = profile.hubTimezone;
   const today = todayIn(timezone);
   const screeningVisit = schedules.find((s) => s.type === "SKRINING");
   const readyToSchedule =
@@ -129,12 +122,12 @@ export default async function VerificationDetail({
               <Field label="Hub" value={profile.hubName} />
               <Field
                 label="Tanggal daftar"
-                value={formatDateTime(profile.createdAt)}
+                value={formatDateTime(profile.createdAt, timezone)}
               />
               {profile.verifiedAt && (
                 <Field
                   label="Diverifikasi"
-                  value={formatDate(profile.verifiedAt)}
+                  value={formatHubDate(profile.verifiedAt, timezone)}
                 />
               )}
               {profile.nik && <Field label="NIK" value={profile.nik} />}
@@ -151,7 +144,7 @@ export default async function VerificationDetail({
               <dl>
                 <Field
                   label="Diajukan ulang"
-                  value={formatDateTime(profile.reappliedAt)}
+                  value={formatDateTime(profile.reappliedAt, timezone)}
                 />
                 {profile.rejectionReason && (
                   <Field
@@ -200,7 +193,7 @@ export default async function VerificationDetail({
                   <>
                     <Field
                       label="Tenggat"
-                      value={formatDueDate(screening.dueAt)}
+                      value={formatDayTime(screening.dueAt, timezone)}
                     />
                     <Field
                       label="Dokter"
@@ -268,7 +261,10 @@ export default async function VerificationDetail({
                     profile.membership.onboardingCompletedAt ? (
                       <Badge tone="success">
                         Selesai{" "}
-                        {formatDate(profile.membership.onboardingCompletedAt)}
+                        {formatHubDate(
+                          profile.membership.onboardingCompletedAt,
+                          timezone,
+                        )}
                       </Badge>
                     ) : (
                       <Badge>Belum</Badge>
@@ -308,7 +304,7 @@ export default async function VerificationDetail({
                         {SCHEDULE_TYPE_LABEL[s.type]}
                       </p>
                       <p className="text-sm text-muted">
-                        {formatScheduleTime(s.startsAt)} · {s.location} ·{" "}
+                        {formatDayTime(s.startsAt, timezone)} · {s.location} ·{" "}
                         {s.type === "SKRINING"
                           ? `Dokter: ${s.officer.name}`
                           : s.officer.name}
@@ -356,7 +352,9 @@ export default async function VerificationDetail({
                   timezone={timezone}
                   coaches={profile.membership ? coaches : null}
                   doctors={awaitingScreening ? doctors : null}
-                  defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+                  defaultLocation={
+                    profile.hubName?.replace(" (DRAF)", "") ?? ""
+                  }
                 />
               )}
             </Card>
@@ -439,7 +437,7 @@ export default async function VerificationDetail({
                               {current ? "Disetujui" : "Versi lama"}
                             </Badge>
                             <span className="text-sm text-muted">
-                              {formatDateTime(record.decidedAt)}
+                              {formatDateTime(record.decidedAt, timezone)}
                             </span>
                           </span>
                         ) : (
@@ -474,11 +472,12 @@ export default async function VerificationDetail({
               doctors={doctors}
               today={today}
               timezone={timezone}
-              defaultLocation={hub?.name.replace(" (DRAF)", "") ?? ""}
+              defaultLocation={profile.hubName?.replace(" (DRAF)", "") ?? ""}
             />
           )}
           <RegistrationTimeline
             profile={profile}
+            timezone={timezone}
             screeningVisit={screeningVisit}
             implementationAction={
               readyToSchedule &&

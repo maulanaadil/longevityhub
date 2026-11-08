@@ -1,17 +1,34 @@
-import type { MeResponse, ScheduleStatus, ScheduleView } from "@repo/contracts";
+import type {
+  HubTimezone,
+  MeResponse,
+  ScheduleStatus,
+  ScheduleView,
+} from "@repo/contracts";
 
 import type { CalendarEvent } from "@/components/calendar";
 import { addDays, wallClock, wallToIso } from "@/lib/calendar";
 import { SCHEDULE_TYPE_COLOR, SCHEDULE_TYPE_LABEL } from "@/lib/labels";
+import { hasRole, VERIFIER_ROLES } from "@/lib/me";
 import { api } from "@/services";
 
 const MAX_SCHEDULES = 1000;
 
-/** The calendar shows the wall clock of the staff member's first hub. */
-export const calendarTimezone = async (me: MeResponse) => {
-  const hubs = (await api.identity.v1.hubs.list()).items;
-  return hubs.find((h) => h.id === me.hubIds[0])?.timezone ?? "Asia/Jakarta";
-};
+const firstHubTimezone = async (me: MeResponse) =>
+  (await api.identity.v1.hubs.list()).items.find((h) => h.id === me.hubIds[0])
+    ?.timezone;
+
+/** The grid, its today line and fetch range follow the staff member's first hub; events keep their own hub's zone. */
+export const calendarTimezone = async (me: MeResponse) =>
+  (await firstHubTimezone(me)) ?? "Asia/Jakarta";
+
+/** Hub admins read the member's own zone; a Health Coach cannot open a profile, so their first hub's zone is used. */
+export const memberScheduleTimezone = async (
+  me: MeResponse,
+  profileId: string,
+): Promise<HubTimezone | undefined> =>
+  hasRole(me, ...VERIFIER_ROLES)
+    ? (await api.member.v1.verification.get(profileId)).hubTimezone
+    : firstHubTimezone(me);
 
 const listByStatus = async (
   status: ScheduleStatus,
@@ -35,7 +52,10 @@ const listByStatus = async (
 };
 
 /** Upcoming and finished schedules of the given days; cancelled ones stay off the calendar. */
-export const schedulesForDays = async (days: string[], timezone: string) => {
+export const schedulesForDays = async (
+  days: string[],
+  timezone: HubTimezone,
+) => {
   const from = wallToIso(days[0]!, timezone);
   const to = wallToIso(addDays(days.at(-1)!, 1), timezone);
   const [upcoming, done] = await Promise.all([
@@ -47,10 +67,9 @@ export const schedulesForDays = async (days: string[], timezone: string) => {
 
 export const toCalendarEvent = (
   schedule: ScheduleView,
-  timezone: string,
   href?: string,
 ): CalendarEvent => {
-  const { day, minutes } = wallClock(schedule.startsAt, timezone);
+  const { day, minutes } = wallClock(schedule.startsAt, schedule.hubTimezone);
   return {
     id: schedule.scheduleId,
     title: schedule.fullName,

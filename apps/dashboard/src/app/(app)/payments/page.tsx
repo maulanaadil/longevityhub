@@ -2,7 +2,7 @@ import { InvoiceStatus } from "@repo/contracts";
 import Link from "next/link";
 
 import { Badge, PageTitle } from "@repo/ui/web";
-import { formatDate, formatDueDate, formatRupiah } from "@/lib/format";
+import { formatDayTime, formatHubDate, formatRupiah } from "@/lib/format";
 import {
   INVOICE_FILTERS,
   INVOICE_STATUS_LABEL,
@@ -85,9 +85,7 @@ export default async function PaymentsQueue({
                     >
                       {item.fullName}
                     </Link>
-                    <p className="text-sm text-muted">
-                      {item.invoiceNumber}
-                    </p>
+                    <p className="text-sm text-muted">{item.invoiceNumber}</p>
                   </td>
                   <td className="px-6 py-4 text-muted">
                     {item.packageName} · {PERIOD_LABEL[item.period]}
@@ -97,8 +95,8 @@ export default async function PaymentsQueue({
                   </td>
                   <td className="px-6 py-4 text-muted">
                     {status === "MENUNGGU_VERIFIKASI"
-                      ? formatDueDate(item.verificationDueAt)
-                      : formatDate(item.createdAt)}
+                      ? formatDayTime(item.verificationDueAt, item.hubTimezone)
+                      : formatHubDate(item.createdAt, item.hubTimezone)}
                   </td>
                   <td className="px-6 py-4">
                     <span className="inline-flex gap-2">

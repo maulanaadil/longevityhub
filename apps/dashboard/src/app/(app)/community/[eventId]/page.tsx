@@ -1,8 +1,13 @@
-import type { CommunityEventView } from "@repo/contracts";
+import type { CommunityEventView, HubTimezone } from "@repo/contracts";
 import Link from "next/link";
 
 import { Badge, Card, Field, PageTitle } from "@repo/ui/web";
-import { formatClock, formatLongDay, toTimeInput, wallClock } from "@/lib/calendar";
+import {
+  formatClock,
+  formatLongDay,
+  toTimeInput,
+  wallClock,
+} from "@/lib/calendar";
 import { sessionDetail } from "@/lib/community";
 import { zoneLabel } from "@/lib/format";
 import { SCHEDULE_STATUS_LABEL, SCHEDULE_STATUS_TONE } from "@/lib/labels";
@@ -136,7 +141,7 @@ function ReadOnly({
   timezone,
 }: {
   event: CommunityEventView;
-  timezone: string;
+  timezone: HubTimezone;
 }) {
   const { day, minutes } = wallClock(event.startsAt, timezone);
   return (

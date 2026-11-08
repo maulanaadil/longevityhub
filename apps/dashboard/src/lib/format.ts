@@ -1,23 +1,13 @@
+import {
+  HUB_TIMEZONE_LABEL,
+  HUB_TIMEZONE_OFFSET_MINUTES,
+  type HubTimezone,
+} from "@repo/contracts";
+
 const date = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "long",
   year: "numeric",
-});
-const dateTime = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
-});
-const dueDate = new Intl.DateTimeFormat("id-ID", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
 });
 
 const localDate = (value: string) => {
@@ -27,10 +17,6 @@ const localDate = (value: string) => {
 
 export const formatDate = (iso: string | null | undefined) =>
   iso ? date.format(new Date(iso)) : "–";
-export const formatDateTime = (iso: string | null | undefined) =>
-  iso ? dateTime.format(new Date(iso)) : "–";
-export const formatDueDate = (iso: string | null | undefined) =>
-  iso ? `${dueDate.format(new Date(iso))} WIB` : "–";
 export const formatBirthDate = (value: string) => date.format(localDate(value));
 
 export const ageFrom = (birthDate: string, today = new Date()) => {
@@ -51,35 +37,59 @@ const rupiah = new Intl.NumberFormat("id-ID", {
 });
 export const formatRupiah = (amount: number) => rupiah.format(amount);
 
-const scheduleTime = new Intl.DateTimeFormat("id-ID", {
-  weekday: "long",
+export const zoneLabel = (timezone: HubTimezone) =>
+  HUB_TIMEZONE_LABEL[timezone];
+
+export const zoneOffsetMinutes = (timezone: HubTimezone) =>
+  HUB_TIMEZONE_OFFSET_MINUTES[timezone];
+
+/** Instants print as wall-clock time at the hub, shifted by its offset and formatted in UTC. */
+const atHub = (iso: string, timezone: HubTimezone) =>
+  new Date(Date.parse(iso) + zoneOffsetMinutes(timezone) * 60_000);
+
+const hubDate = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "long",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  timeZone: "UTC",
 });
-export const formatScheduleTime = (iso: string) =>
-  `${scheduleTime.format(new Date(iso))} WIB`;
+export const formatHubDate = (
+  iso: string | null | undefined,
+  timezone: HubTimezone,
+) => (iso ? hubDate.format(atHub(iso, timezone)) : "–");
 
-const ZONES: Record<string, { offset: string; label: string }> = {
-  "Asia/Jakarta": { offset: "+07:00", label: "WIB" },
-  "Asia/Makassar": { offset: "+08:00", label: "WITA" },
-  "Asia/Jayapura": { offset: "+09:00", label: "WIT" },
-};
-const zone = (timezone: string) => ZONES[timezone] ?? ZONES["Asia/Jakarta"]!;
+const inHub =
+  (format: Intl.DateTimeFormat) =>
+  (iso: string | null | undefined, timezone: HubTimezone) =>
+    iso ? `${format.format(atHub(iso, timezone))} ${zoneLabel(timezone)}` : "–";
 
-export const zoneLabel = (timezone: string) => zone(timezone).label;
-
-/** Indonesian zones have no daylight saving, so a fixed offset is exact. */
-export const zoneOffsetMinutes = (timezone: string) => {
-  const [h, m] = zone(timezone).offset.slice(1).split(":").map(Number);
-  return h! * 60 + m!;
-};
+export const formatDateTime = inHub(
+  new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }),
+);
+export const formatDayTime = inHub(
+  new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+  }),
+);
 
 /** `<input type=date|time>` values are wall-clock time at the hub; turn them into an ISO instant. */
 export const hubDateTimeToIso = (
   date: string,
   time: string,
-  timezone: string,
-) => new Date(`${date}T${time}:00${zone(timezone).offset}`).toISOString();
+  timezone: HubTimezone,
+) =>
+  new Date(
+    Date.parse(`${date}T${time}:00Z`) - zoneOffsetMinutes(timezone) * 60_000,
+  ).toISOString();

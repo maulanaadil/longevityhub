@@ -1,6 +1,6 @@
 "use client";
 
-import type { CoachView, ScheduleType } from "@repo/contracts";
+import type { CoachView, HubTimezone, ScheduleType } from "@repo/contracts";
 import { useActionState, useEffect, useState } from "react";
 
 import { DatePicker } from "@/components/date-picker";
@@ -35,7 +35,7 @@ export function ScheduleForm({
   defaultTime: string;
   minDate?: string;
   today: string;
-  timezone: string;
+  timezone: HubTimezone;
   coaches: CoachView[] | null;
   doctors: CoachView[] | null;
   defaultLocation: string;
@@ -168,7 +168,6 @@ export function ScheduleForm({
   return (
     <form action={action} className="flex min-h-0 flex-1 flex-col">
       <input type="hidden" name="profileId" value={profileId} />
-      <input type="hidden" name="timezone" value={timezone} />
       {stay && <input type="hidden" name="stay" value="1" />}
       <div className="flex-1 overflow-y-auto px-6 py-6">{fields}</div>
       <div className="flex flex-col gap-3 border-t border-line px-6 py-4">

@@ -1,3 +1,4 @@
+import type { HubTimezone } from "@repo/contracts";
 import { zoneOffsetMinutes } from "./format";
 
 export type CalendarView = "day" | "week" | "month";
@@ -21,7 +22,7 @@ export const isDay = (value: string | undefined): value is string =>
 export const addDays = (day: string, days: number) =>
   toDay(new Date(fromDay(day).getTime() + days * DAY_MS));
 
-export const wallClock = (iso: string, timezone: string) => {
+export const wallClock = (iso: string, timezone: HubTimezone) => {
   const wall = new Date(Date.parse(iso) + zoneOffsetMinutes(timezone) * 60_000);
   return {
     day: toDay(wall),
@@ -29,7 +30,7 @@ export const wallClock = (iso: string, timezone: string) => {
   };
 };
 
-export const todayIn = (timezone: string) =>
+export const todayIn = (timezone: HubTimezone) =>
   wallClock(new Date().toISOString(), timezone).day;
 
 export const startOfWeek = (day: string) =>
@@ -60,7 +61,7 @@ export const shift = (view: CalendarView, day: string, direction: 1 | -1) =>
     ? addMonths(day, direction)
     : addDays(day, direction * (view === "week" ? 7 : 1));
 
-export const wallToIso = (day: string, timezone: string) =>
+export const wallToIso = (day: string, timezone: HubTimezone) =>
   new Date(
     fromDay(day).getTime() - zoneOffsetMinutes(timezone) * 60_000,
   ).toISOString();

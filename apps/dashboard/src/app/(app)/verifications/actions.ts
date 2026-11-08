@@ -1,5 +1,6 @@
 "use server";
 
+import type { ProfileView } from "@repo/contracts";
 import { revalidatePath } from "next/cache";
 
 import { ApiError } from "@/config/http";
@@ -31,8 +32,9 @@ export async function verifyMember(
   if (schedule && (!date || !time))
     return { error: "Isi tanggal dan jam skrining." };
   if (schedule && location.length < 2) return { error: "Isi lokasi skrining." };
+  let profile: ProfileView;
   try {
-    await api.member.v1.verification.verify(profileId, {
+    profile = await api.member.v1.verification.verify(profileId, {
       motivationNote: String(form.get("motivationNote") ?? "").trim(),
       nik: String(form.get("nik") ?? "").trim(),
       identityMatches,
@@ -45,11 +47,7 @@ export async function verifyMember(
       await api.member.v1.schedules.create({
         profileId,
         type: "SKRINING",
-        startsAt: hubDateTimeToIso(
-          date,
-          time,
-          String(form.get("timezone") ?? "Asia/Jakarta"),
-        ),
+        startsAt: hubDateTimeToIso(date, time, profile.hubTimezone),
         durationMinutes: 60,
         location,
         officerUserId: doctor,

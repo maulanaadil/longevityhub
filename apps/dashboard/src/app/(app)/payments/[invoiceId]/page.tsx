@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import { Badge, Card, Field, PageTitle } from "@repo/ui/web";
 import { ApiError } from "@/config/http";
-import { formatDateTime, formatDueDate, formatRupiah } from "@/lib/format";
+import { formatDateTime, formatDayTime, formatRupiah } from "@/lib/format";
 import {
   INVOICE_STATUS_LABEL,
   INVOICE_STATUS_TONE,
@@ -76,15 +76,24 @@ export default async function PaymentDetail({
                   </strong>
                 }
               />
-              <Field label="Dibuat" value={formatDateTime(invoice.createdAt)} />
+              <Field
+                label="Dibuat"
+                value={formatDateTime(invoice.createdAt, invoice.hubTimezone)}
+              />
               {invoice.status === "MENUNGGU_VERIFIKASI" && (
                 <Field
                   label="Tenggat verifikasi"
-                  value={formatDueDate(invoice.verificationDueAt)}
+                  value={formatDayTime(
+                    invoice.verificationDueAt,
+                    invoice.hubTimezone,
+                  )}
                 />
               )}
               {invoice.paidAt && (
-                <Field label="Lunas" value={formatDateTime(invoice.paidAt)} />
+                <Field
+                  label="Lunas"
+                  value={formatDateTime(invoice.paidAt, invoice.hubTimezone)}
+                />
               )}
               <Field
                 label="Rekening tujuan"
@@ -130,7 +139,7 @@ export default async function PaymentDetail({
                         </Badge>
                         <span className="text-muted">{p.fileName}</span>
                         <span className="text-sm text-muted">
-                          {formatDateTime(p.uploadedAt)}
+                          {formatDateTime(p.uploadedAt, invoice.hubTimezone)}
                         </span>
                       </div>
                       {p.rejectionReason && (

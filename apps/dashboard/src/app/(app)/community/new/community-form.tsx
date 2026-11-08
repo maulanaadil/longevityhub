@@ -1,7 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { COMMUNITY_IMAGE_MAX_BYTES, PROGRAM_WEEKS } from "@repo/contracts";
+import {
+  COMMUNITY_IMAGE_MAX_BYTES,
+  PROGRAM_WEEKS,
+  type HubTimezone,
+} from "@repo/contracts";
 import {
   Banner,
   Button,
@@ -12,12 +16,7 @@ import {
   Input,
   Select,
 } from "@repo/ui/web";
-import {
-  useActionState,
-  useState,
-  useTransition,
-  type FormEvent,
-} from "react";
+import { useActionState, useState, useTransition, type FormEvent } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 
 import { DatePicker } from "@/components/date-picker";
@@ -36,7 +35,7 @@ type Inputs = {
 export type HubOption = {
   id: string;
   name: string;
-  timezone: string;
+  timezone: HubTimezone;
   today: string;
   defaultDate: string;
 };
@@ -88,9 +87,7 @@ export function CommunityForm({
       noValidate
       className="flex flex-col gap-6"
     >
-      {profileId && (
-        <input type="hidden" name="profileId" value={profileId} />
-      )}
+      {profileId && <input type="hidden" name="profileId" value={profileId} />}
       <div className="grid gap-5 md:grid-cols-2">
         {fixedHubId ? (
           <input type="hidden" name="hubId" value={fixedHubId} />

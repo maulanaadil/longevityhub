@@ -1,6 +1,6 @@
 "use client";
 
-import type { CoachView } from "@repo/contracts";
+import type { CoachView, HubTimezone } from "@repo/contracts";
 import { useActionState, useState } from "react";
 
 import { DatePicker } from "@/components/date-picker";
@@ -50,7 +50,7 @@ export function DecisionPanel({
   documentsComplete: boolean;
   doctors: CoachView[];
   today: string;
-  timezone: string;
+  timezone: HubTimezone;
   defaultLocation: string;
 }) {
   const [scheduleLater, setScheduleLater] = useState(doctors.length === 0);
@@ -116,7 +116,6 @@ export function DecisionPanel({
               title="Jadwalkan skrining awal di Hub"
               hint="Pilih dokter dan waktu kedatangan, maks. 2 hari kerja setelah verifikasi. Member melihat jadwal dan nama dokter di aplikasi."
             >
-              <input type="hidden" name="timezone" value={timezone} />
               {doctors.length === 0 && (
                 <p className="rounded-2xl bg-warning-tint px-4 py-3 text-base leading-relaxed text-warning">
                   Belum ada akun dokter di Hub ini. Verifikasi dulu, lalu
