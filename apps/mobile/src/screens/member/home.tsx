@@ -1,8 +1,10 @@
 import type { ProfileView, ProgramStatus } from "@repo/contracts";
 import { useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { ActionGrid, type QuickAction } from "@/components/action-grid";
 import { Avatar } from "@/components/avatar";
@@ -27,6 +29,7 @@ import {
   PERIOD_LABEL,
   STATUS_LABEL,
 } from "@/lib/labels";
+import { useSettleEnter } from "@/lib/motion";
 import { keys } from "@/lib/query";
 import { Onboarding } from "@/screens/onboarding/onboarding";
 import { brand, colors } from "@/theme/colors";
@@ -223,7 +226,7 @@ function Journey({ profile }: { profile: ProfileView }) {
       ) : (
         <CurrentStep profile={profile} step={current?.key ?? "payment"} />
       )}
-      <JourneyCard steps={steps} current={blocked ? undefined : current} />
+      <JourneyCard steps={steps} blocked={blocked} />
     </>
   );
 }
@@ -478,8 +481,37 @@ function PaymentCard({ profile }: { profile: ProfileView }) {
   }
 }
 
-function JourneyCard({ steps, current }: { steps: Step[]; current: Step | undefined }) {
+/** Milestones finish on a pushed screen; home shows the change once it is back in view, after the pop transition. */
+const REVEAL_AFTER_MS = 350;
+
+/** Progress made on another screen lands after home is back in view; changes while it is open show at once. */
+const useRevealedOnFocus = (value: string) => {
+  const [shown, setShown] = useState(value);
+  const focusedAt = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      focusedAt.current = Date.now();
+    }, []),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setTimeout(() => setShown(value), Math.max(0, focusedAt.current + REVEAL_AFTER_MS - Date.now()));
+      return () => clearTimeout(timer);
+    }, [value]),
+  );
+  return shown;
+};
+
+function JourneyCard({ steps: latest, blocked }: { steps: Step[]; blocked: boolean }) {
+  const shownDone = useRevealedOnFocus(
+    latest
+      .filter((s) => s.done)
+      .map((s) => s.key)
+      .join(),
+  ).split(",");
+  const steps = latest.map((s) => ({ ...s, done: shownDone.includes(s.key) }));
   const done = steps.filter((s) => s.done).length;
+  const active = blocked ? undefined : steps.find((s) => !s.done);
   return (
     <Card testID="journey-card">
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
@@ -491,24 +523,29 @@ function JourneyCard({ steps, current }: { steps: Step[]; current: Step | undefi
       <View style={{ flexDirection: "row" }}>
         <ProgressTrack progress={done / steps.length} />
       </View>
-      <View style={{ gap: 14, paddingTop: 4 }}>
-        {steps.map((step, i) => (
-          <StepRow key={step.key} index={i + 1} step={step} active={step === current} />
-        ))}
-      </View>
+      <LayoutAnimationConfig skipEntering>
+        <View style={{ gap: 14, paddingTop: 4 }}>
+          {steps.map((step, i) => (
+            <StepRow key={step.key} index={i + 1} step={step} active={step === active} />
+          ))}
+        </View>
+      </LayoutAnimationConfig>
     </Card>
   );
 }
 
 function StepRow({ index, step, active }: { index: number; step: Step; active: boolean }) {
+  const settle = useSettleEnter();
   return (
     <View testID={`journey-step-${step.key}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
       {step.done ? (
-        <SymbolView
-          name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}
-          tintColor={brand.success}
-          size={28}
-        />
+        <Animated.View entering={settle}>
+          <SymbolView
+            name={{ ios: "checkmark.circle.fill", android: "check_circle", web: "check_circle" }}
+            tintColor={brand.success}
+            size={28}
+          />
+        </Animated.View>
       ) : (
         <View
           style={{

@@ -1,7 +1,9 @@
 import { ActivityIndicator, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { Button } from "@/components/button";
 import { ApiError } from "@/config/http";
+import { NOTICE_ENTER } from "@/lib/motion";
 import { brand, colors } from "@/theme/colors";
 
 export function LoadingState() {
@@ -55,14 +57,15 @@ export function InlineError({ error }: { error: unknown }) {
     ...(apiError?.fieldErrors.map((e) => `• ${e.message}`) ?? []),
   ];
   return (
-    <View
+    <Animated.View
       testID="inline-error"
+      entering={NOTICE_ENTER}
       style={{ backgroundColor: brand.dangerTint, borderRadius: 16, borderCurve: "continuous", padding: 16, gap: 4 }}>
       {lines.map((l, i) => (
         <Text key={i} selectable style={{ color: brand.danger, fontSize: 15, fontWeight: i === 0 ? "600" : "400" }}>
           {l}
         </Text>
       ))}
-    </View>
+    </Animated.View>
   );
 }

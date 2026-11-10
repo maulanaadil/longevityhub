@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from "react";
+import type { ReactElement, ReactNode, Ref } from "react";
 import { Platform, RefreshControl, ScrollView, type RefreshControlProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -21,12 +21,14 @@ type Props = {
   hasTopBar?: boolean;
   contentGap?: number;
   refreshControl?: ReactElement<RefreshControlProps>;
+  ref?: Ref<ScrollView>;
 };
 
-export function ScreenScroll({ children, testID, hasTopBar, contentGap, refreshControl }: Props) {
+export function ScreenScroll({ children, testID, hasTopBar, contentGap, refreshControl, ref }: Props) {
   const padding = useScreenPadding(hasTopBar);
   return (
     <ScrollView
+      ref={ref}
       testID={testID}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"

@@ -4,9 +4,11 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useIntro } from "@/lib/intro";
+import { useStepEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { TopBar } from "@/components/header";
 import { InlineError } from "@/components/states";
@@ -31,11 +33,6 @@ import {
   type FieldErrors,
 } from "./validation";
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const ENTER_FORWARD = FadeInRight.duration(260).easing(EASE_OUT);
-const ENTER_BACK = FadeInLeft.duration(260).easing(EASE_OUT);
-const ENTER_REDUCED = FadeIn.duration(160).reduceMotion(ReduceMotion.Never);
-
 type Mode = "sign-up" | "complete-profile";
 
 const profileBody = (d: OnboardingDraft): RegisterProfileRequest => ({
@@ -51,11 +48,11 @@ const isRegistrationSettled = (error: unknown) =>
 export function Onboarding({ mode }: { mode: Mode }) {
   const steps = mode === "sign-up" ? SIGN_UP_STEPS : PROFILE_STEPS;
   const [{ index, back }, setPosition] = useState({ index: 0, back: false });
+  const entering = useStepEnter(back);
   const [errors, setErrors] = useState<FieldErrors>({});
   const draft = useOnboarding();
   const setTokens = useSession((s) => s.setTokens);
   const setRegistration = useSetRegistration();
-  const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
 
   const step = steps[index]!;
@@ -100,7 +97,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (profile) setRegistration(profile);
       else queryClient.removeQueries({ queryKey: keys.registration });
-      await setTokens(tokens);
+      await useIntro.getState().start(tokens, () => setTokens(tokens));
       const store = useOnboarding.getState();
       if (profile) store.reset();
       else store.set({ pendingTokens: null, password: "" });
@@ -159,8 +156,6 @@ export function Onboarding({ mode }: { mode: Mode }) {
     draft.set(patch);
     if (Object.keys(errors).length) setErrors({});
   };
-
-  const entering = reduced ? ENTER_REDUCED : back ? ENTER_BACK : ENTER_FORWARD;
   const submitLabel = mode === "sign-up" ? "Daftar" : "Kirim data pendaftaran";
 
   return (

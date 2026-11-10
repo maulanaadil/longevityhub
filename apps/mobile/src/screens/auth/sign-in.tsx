@@ -2,9 +2,12 @@ import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useIntro } from "@/lib/intro";
+import { useResultEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Title, TopBar } from "@/components/header";
 import { InlineError } from "@/components/states";
@@ -19,6 +22,7 @@ export function SignIn() {
   const [password, setPassword] = useState("");
   const [totpCode, setTotpCode] = useState("");
   const [needsTotp, setNeedsTotp] = useState(false);
+  const totpEnter = useResultEnter();
   const setTokens = useSession((s) => s.setTokens);
   const insets = useSafeAreaInsets();
 
@@ -31,7 +35,8 @@ export function SignIn() {
       }),
     onSuccess: async (tokens) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await setTokens(tokens);
+      Keyboard.dismiss();
+      await useIntro.getState().start(tokens, () => setTokens(tokens));
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "MFA_REQUIRED") {
@@ -75,17 +80,20 @@ export function SignIn() {
               onChangeText={setPassword}
             />
             {needsTotp && (
-              <TextField
-                testID="sign-in-totp"
-                label="Kode verifikasi dua langkah"
-                placeholder="6 digit"
-                hint="Buka aplikasi autentikator Anda dan masukkan 6 digit kode."
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                maxLength={6}
-                value={totpCode}
-                onChangeText={setTotpCode}
-              />
+              <Animated.View entering={totpEnter}>
+                <TextField
+                  autoFocus
+                  testID="sign-in-totp"
+                  label="Kode verifikasi dua langkah"
+                  placeholder="6 digit"
+                  hint="Buka aplikasi autentikator Anda dan masukkan 6 digit kode."
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  maxLength={6}
+                  value={totpCode}
+                  onChangeText={setTotpCode}
+                />
+              </Animated.View>
             )}
           </View>
           {!mfaPrompt && <InlineError error={signIn.error} />}

@@ -3,6 +3,8 @@ import { File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
 
+import { useIntro } from "@/lib/intro";
+
 const REFRESH_KEY = "lh.refreshToken";
 const USER_KEY = "lh.user";
 
@@ -57,6 +59,7 @@ export const useSession = create<SessionState>((set, get) => ({
       await unregisterPush(accessToken);
     }
     set({ accessToken: null, refreshToken: null, user: null, mfaPending: false });
+    useIntro.getState().reset();
     await SecureStore.deleteItemAsync(REFRESH_KEY);
     await SecureStore.deleteItemAsync(USER_KEY);
     if (refreshToken) {

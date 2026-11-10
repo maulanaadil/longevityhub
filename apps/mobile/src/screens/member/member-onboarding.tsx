@@ -5,8 +5,9 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import Animated, { Easing, FadeIn, FadeInLeft, FadeInRight, ReduceMotion, useReducedMotion } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { useStepEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
@@ -17,19 +18,14 @@ import { useRegistration, useSetRegistration } from "@/hooks/registration/use-re
 import { api } from "@/services";
 import { brand, colors } from "@/theme/colors";
 
-const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
-const ENTER_FORWARD = FadeInRight.duration(260).easing(EASE_OUT);
-const ENTER_BACK = FadeInLeft.duration(260).easing(EASE_OUT);
-const ENTER_REDUCED = FadeIn.duration(160).reduceMotion(ReduceMotion.Never);
-
 const SECTIONS = ONBOARDING_GUIDE.sections;
 
 
 export function MemberOnboarding() {
   const registration = useRegistration();
   const setRegistration = useSetRegistration();
-  const reduced = useReducedMotion();
   const [{ index, back }, setPosition] = useState({ index: 0, back: false });
+  const entering = useStepEnter(back);
 
   const complete = useMutation({
     mutationFn: () => api.member.v1.membership.completeOnboarding({ version: ONBOARDING_GUIDE.version }),
@@ -60,8 +56,6 @@ export function MemberOnboarding() {
   };
 
   const onBack = () => (index > 0 ? goTo(index - 1) : router.back());
-
-  const entering = reduced ? ENTER_REDUCED : back ? ENTER_BACK : ENTER_FORWARD;
 
   return (
     <View testID="member-onboarding" style={{ flex: 1, backgroundColor: colors.background }}>

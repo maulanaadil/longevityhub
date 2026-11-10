@@ -5,8 +5,9 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Alert, Text, View } from "react-native";
-import Animated, { Easing, FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { useResultEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Card, Row } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
@@ -22,11 +23,10 @@ import { useRole } from "@/lib/session";
 import { overdueColor } from "@/screens/staff/queue-list";
 import { brand, colors } from "@/theme/colors";
 
-const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
-
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 
 export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
+  const enter = useResultEnter();
   const detail = useInvoiceDetail(invoiceId);
   const cache = usePaymentCache();
   const { isHubAdmin } = useRole();
@@ -72,7 +72,7 @@ export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
           </View>
 
           {invoice.status === "LUNAS" && (
-            <Animated.View entering={RESULT_ENTER}>
+            <Animated.View entering={enter}>
               <Card style={{ backgroundColor: brand.successTint, borderColor: brand.successTint }}>
                 <Text style={{ color: brand.success, fontSize: 15, fontWeight: "600" }}>Pembayaran lunas</Text>
                 <Text style={{ color: colors.label, fontSize: 15 }}>

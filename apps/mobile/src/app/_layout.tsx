@@ -6,17 +6,23 @@ import { Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 
+import { LogoIntro } from "@/components/logo-intro";
+import { useIntro } from "@/lib/intro";
 import { startPush, useAudience } from "@/lib/push";
 import { queryClient } from "@/lib/query";
 import { useRole, useSession } from "@/lib/session";
 import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 250, fade: true });
 Appearance.setColorScheme("light");
 
 export default function RootLayout() {
   const hydrated = useSession((s) => s.hydrated);
-  const { signedIn, isMember, isStaff, mfaPending } = useRole();
+  const { signedIn, isMember, isStaff, mfaPending, user } = useRole();
+  const introFor = useIntro((s) => s.userId);
+  const introHolding = useIntro((s) => !!s.enter);
+  const { commit: commitIntro, finish: finishIntro } = useIntro.getState();
   const reduced = useReducedMotion();
 
   useEffect(() => {
@@ -32,7 +38,7 @@ export default function RootLayout() {
   }, [signedIn]);
 
   const audience = useAudience();
-  const pushReady = isMember || isStaff;
+  const pushReady = (isMember || isStaff) && !introFor;
   useEffect(() => {
     if (!pushReady) return;
     const stop = startPush(audience);
@@ -68,6 +74,9 @@ export default function RootLayout() {
             <Stack.Screen name="notifications" />
           </Stack.Protected>
         </Stack>
+        {(introHolding || (introFor && introFor === user?.id && (isMember || isStaff))) && (
+          <LogoIntro onAssembled={commitIntro} onDone={finishIntro} />
+        )}
       </QueryClientProvider>
     </GestureHandlerRootView>
   );

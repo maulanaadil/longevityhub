@@ -4,6 +4,7 @@ import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
 import { SectionLabel } from "@/components/card";
@@ -16,6 +17,7 @@ import { useCoachingOptions } from "@/hooks/coaching/use-coaching";
 import { useMemberProgramCache } from "@/hooks/program/use-program";
 import { ApiError } from "@/config/http";
 import { hubClock, parseLocalDate, type HubClock } from "@/lib/format";
+import { useResultEnter } from "@/lib/motion";
 import { brand, colors, type } from "@/theme/colors";
 import { api } from "@/services";
 
@@ -42,6 +44,7 @@ export function CoachingScreen() {
   });
   const [time, setTime] = useState<string>();
 
+  const page = useRef<ScrollView>(null);
   const scroll = useRef<ScrollView>(null);
   const scrolledTo = useRef<string>(undefined);
 
@@ -62,6 +65,7 @@ export function CoachingScreen() {
       setDate(undefined);
       setTime(undefined);
       options.refetch();
+      page.current?.scrollTo({ y: 0, animated: true });
     },
     onError: (error) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -83,6 +87,7 @@ export function CoachingScreen() {
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
       <ScreenScroll
+        ref={page}
         testID="coaching"
         hasTopBar
         refreshControl={<Refresh refreshing={options.isRefetching} onRefresh={() => options.refetch()} />}>
@@ -90,18 +95,7 @@ export function CoachingScreen() {
           Sesi coaching
         </Title>
 
-        {upcoming.length > 0 && (
-          <ListSection title="Sudah dipesan">
-            {upcoming.map((w) => (
-              <ListRow
-                key={w.week}
-                testID={`coaching-booked-${w.week}`}
-                label={`Minggu ${w.week}`}
-                value={clock.schedule(new Date(w.session!.startsAt))}
-              />
-            ))}
-          </ListSection>
-        )}
+        <BookedSessions weeks={upcoming} clock={clock} />
 
         {!day ? (
           <EmptyState
@@ -206,5 +200,28 @@ export function CoachingScreen() {
         </ListSection>
       </ScreenScroll>
     </View>
+  );
+}
+
+/** Re-keyed by the booked times, so a new booking settles in while opening the screen stays still. */
+function BookedSessions({ weeks, clock }: { weeks: Week[]; clock: HubClock }) {
+  const enter = useResultEnter();
+  return (
+    <LayoutAnimationConfig skipEntering>
+      {weeks.length > 0 && (
+        <Animated.View key={weeks.map((w) => w.session!.startsAt).join()} entering={enter}>
+          <ListSection title="Sudah dipesan">
+            {weeks.map((w) => (
+              <ListRow
+                key={w.week}
+                testID={`coaching-booked-${w.week}`}
+                label={`Minggu ${w.week}`}
+                value={clock.schedule(new Date(w.session!.startsAt))}
+              />
+            ))}
+          </ListSection>
+        </Animated.View>
+      )}
+    </LayoutAnimationConfig>
   );
 }
