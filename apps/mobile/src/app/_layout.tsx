@@ -12,6 +12,7 @@ import { useRole, useSession } from "@/lib/session";
 import { colors } from "@/theme/colors";
 
 SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 250, fade: true });
 Appearance.setColorScheme("light");
 
 export default function RootLayout() {
