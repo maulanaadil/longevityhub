@@ -2,10 +2,11 @@ import { useMutation } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useIntro } from "@/lib/intro";
 import { useResultEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Title, TopBar } from "@/components/header";
@@ -34,7 +35,8 @@ export function SignIn() {
       }),
     onSuccess: async (tokens) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await setTokens(tokens);
+      Keyboard.dismiss();
+      await useIntro.getState().start(tokens, () => setTokens(tokens));
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === "MFA_REQUIRED") {

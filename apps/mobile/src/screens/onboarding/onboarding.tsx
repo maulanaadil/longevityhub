@@ -7,6 +7,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-na
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useIntro } from "@/lib/intro";
 import { useStepEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { TopBar } from "@/components/header";
@@ -96,7 +97,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       if (profile) setRegistration(profile);
       else queryClient.removeQueries({ queryKey: keys.registration });
-      await setTokens(tokens);
+      await useIntro.getState().start(tokens, () => setTokens(tokens));
       const store = useOnboarding.getState();
       if (profile) store.reset();
       else store.set({ pendingTokens: null, password: "" });
