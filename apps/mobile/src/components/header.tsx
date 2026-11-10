@@ -2,13 +2,12 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { EASE_OUT_CSS } from "@/lib/motion";
 import { PressableScale } from "@/components/pressable-scale";
 import { brand, colors, type } from "@/theme/colors";
-
-const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
 
 export function BackButton({ onPress, testID = "back-button" }: { onPress?: () => void; testID?: string }) {
   return (
@@ -51,7 +50,7 @@ export function ProgressTrack({ progress }: { progress: number }) {
           transform: [{ scaleX: Math.max(0.04, Math.min(1, progress)) }],
           transitionProperty: "transform",
           transitionDuration: reduced ? 0 : 300,
-          transitionTimingFunction: EASE_OUT,
+          transitionTimingFunction: EASE_OUT_CSS,
         }}
       />
     </View>

@@ -5,8 +5,9 @@ import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, AppState, Text, View } from "react-native";
-import Animated, { Easing, FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { useResultEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Card, Row } from "@/components/card";
 import { Title, TopBar } from "@/components/header";
@@ -21,8 +22,6 @@ import { keys } from "@/lib/query";
 import { uploadLabel, type UploadProgress } from "@/lib/upload";
 import { brand, colors, type } from "@/theme/colors";
 import { api } from "@/services";
-
-const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
 
 
 export function MemberInvoice() {
@@ -63,6 +62,7 @@ export function MemberInvoice() {
 }
 
 function InvoiceContent({ invoice }: { invoice: InvoiceView }) {
+  const enter = useResultEnter();
   return (
     <>
       <View style={{ gap: 12 }}>
@@ -71,7 +71,7 @@ function InvoiceContent({ invoice }: { invoice: InvoiceView }) {
       </View>
 
       {invoice.status === "LUNAS" && (
-        <Animated.View entering={RESULT_ENTER}>
+        <Animated.View entering={enter}>
           <Card testID="invoice-paid" style={{ backgroundColor: brand.successTint, borderColor: brand.successTint }}>
             <Text style={{ color: brand.success, fontSize: 20, fontWeight: "600", letterSpacing: -0.3 }}>Pembayaran lunas</Text>
             <Text style={{ color: colors.label, fontSize: 15, lineHeight: 21 }}>

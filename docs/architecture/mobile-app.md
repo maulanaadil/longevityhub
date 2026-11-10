@@ -15,6 +15,7 @@
 | Files          | `expo-camera`, `expo-image-picker`, `react-native-compressor` → signed PUT upload → confirm                                                                                                                                                      |
 | Push           | `expo-notifications` → token registered with `PUT /v1/me/devices` (notification-service, `api.notification.v1.notifications`)                                                                                                                    |
 | UI kit         | `@repo/ui/native` primitives and `@repo/ui` tokens, app-only pieces in `src/components`, `@expo/ui` native controls                                                                                                                              |
+| Motion         | Reanimated 4; shared curve and entrances in `src/lib/motion.ts` (one strong ease-out, step slides, result settle, reduced-motion fallbacks).                                                                                                     |
 | Tests          | Vitest with `@` mapped to `src`; `config/http.ts` tested through a fake axios adapter                                                                                                                                                            |
 | Builds         | **Planned:** EAS Build profiles `development`, `preview`, `production` and EAS Update during UAT                                                                                                                                                 |
 

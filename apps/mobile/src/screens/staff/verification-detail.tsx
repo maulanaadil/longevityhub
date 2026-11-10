@@ -6,8 +6,9 @@ import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { Alert, Text, View } from "react-native";
-import Animated, { Easing, FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { useResultEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { Card, Row, SectionLabel } from "@/components/card";
 import { OptionRow } from "@/components/option-row";
@@ -35,9 +36,8 @@ import { MEMBERSHIP_STATUS_LABEL, MEMBERSHIP_STATUS_TONE, PERIOD_LABEL } from "@
 import { useRole } from "@/lib/session";
 import { brand, colors } from "@/theme/colors";
 
-const RESULT_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
-
 export function VerificationDetail({ profileId }: { profileId: string }) {
+  const enter = useResultEnter();
   const detail = useRegistrationDetail(profileId);
   const cache = useVerificationCache();
   const { isHubAdmin } = useRole();
@@ -92,7 +92,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
           </View>
 
           {profile.status === "TERVERIFIKASI" && (
-            <Animated.View entering={RESULT_ENTER} style={{ gap: 20 }}>
+            <Animated.View entering={enter} style={{ gap: 20 }}>
               <Card style={{ backgroundColor: brand.successTint, borderColor: brand.successTint }}>
                 <Text style={{ color: brand.success, fontSize: 15, fontWeight: "600" }}>Pendaftaran terverifikasi</Text>
                 <View style={{ gap: 4 }}>

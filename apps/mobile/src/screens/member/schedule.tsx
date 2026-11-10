@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Text, View } from "react-native";
-import Animated, { Easing, FadeIn } from "react-native-reanimated";
+import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
 import { AgendaCard, CalendarLegend, CoachReadyCard, KIND_STYLE, MonthBar, WeekStrip } from "@/components/calendar";
@@ -26,11 +26,12 @@ import {
   type AgendaItem,
 } from "@/lib/calendar";
 import { hubClock, parseLocalDate, toIsoDate } from "@/lib/format";
+import { EASE_OUT, useStepEnter } from "@/lib/motion";
 import { type } from "@/theme/colors";
 
 const monthYear = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" });
 const dayLong = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" });
-const DAY_ENTER = FadeIn.duration(200).easing(Easing.out(Easing.quad));
+const DAY_ENTER = FadeIn.duration(160).easing(EASE_OUT);
 const UPCOMING_LIMIT = 5;
 
 const isCode = (error: unknown, code: string) => error instanceof ApiError && error.code === code;
@@ -49,7 +50,8 @@ export function MemberScheduleScreen() {
     });
     return () => sub.remove();
   }, []);
-  const [picked, setPicked] = useState<string>();
+  const [{ key: picked, back: weekBack }, setPick] = useState<{ key?: string; back: boolean }>({ back: false });
+  const weekEnter = useStepEnter(weekBack);
   const timeZone = useMyHubTimezone().data;
   const clock = useMemo(() => (timeZone ? hubClock(timeZone) : undefined), [timeZone]);
 
@@ -77,9 +79,9 @@ export function MemberScheduleScreen() {
     }
   };
 
-  const select = (key: string) => {
+  const select = (key: string, back = false) => {
     Haptics.selectionAsync();
-    setPicked(key);
+    setPick({ key, back });
   };
 
   if (isCode(schedules.error, "REGISTRATION_NOT_FOUND"))
@@ -100,7 +102,7 @@ export function MemberScheduleScreen() {
   const todayKey = clock.dayKey(today);
   const selected = picked ?? todayKey;
   const weekStart = startOfWeek(parseLocalDate(selected));
-  const shiftWeek = (weeks: number) => select(toIsoDate(addDays(weekStart, weeks * 7)));
+  const shiftWeek = (weeks: number) => select(toIsoDate(addDays(weekStart, weeks * 7)), weeks < 0);
   const dayItems = agenda.get(selected) ?? [];
   const coachDay = selected >= todayKey ? coach.get(selected) : undefined;
   const nextDay = nextBusyDay(selected, agenda, coach);
@@ -126,16 +128,20 @@ export function MemberScheduleScreen() {
           label={monthYear.format(parseLocalDate(selected))}
           onPrevious={() => shiftWeek(-1)}
           onNext={() => shiftWeek(1)}
-          onToday={toIsoDate(startOfWeek(parseLocalDate(todayKey))) === toIsoDate(weekStart) ? undefined : () => select(todayKey)}
+          onToday={toIsoDate(startOfWeek(parseLocalDate(todayKey))) === toIsoDate(weekStart) ? undefined : () => select(todayKey, todayKey < selected)}
         />
-        <WeekStrip
-          days={weekDays(weekStart)}
-          selected={selected}
-          today={todayKey}
-          agenda={agenda}
-          coach={coach}
-          onSelect={select}
-        />
+        <LayoutAnimationConfig skipEntering>
+          <Animated.View key={toIsoDate(weekStart)} entering={weekEnter}>
+            <WeekStrip
+              days={weekDays(weekStart)}
+              selected={selected}
+              today={todayKey}
+              agenda={agenda}
+              coach={coach}
+              onSelect={(key) => select(key)}
+            />
+          </Animated.View>
+        </LayoutAnimationConfig>
         <CalendarLegend />
       </View>
 

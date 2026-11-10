@@ -1,8 +1,9 @@
 import { AGREEMENT_DOCUMENTS, AgreementType, type ProfileView, type ScreeningView } from "@repo/contracts";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
-import Animated, { Easing, FadeInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
+import { useResultEnter } from "@/lib/motion";
 import { Card, Row } from "@/components/card";
 import { StatusPill } from "@/components/status-pill";
 import { useMySchedules } from "@/hooks/schedules/use-my-schedules";
@@ -26,8 +27,6 @@ import {
 import { brand, colors } from "@/theme/colors";
 
 const ON_CARD_MUTED = "rgba(255,255,255,0.85)";
-const CARD_ENTER = FadeInDown.duration(320).easing(Easing.bezier(0.23, 1, 0.32, 1));
-
 type Profile = Omit<ProfileView, "screening">;
 
 export function ProfileSummary({ profile, title = "Data pendaftar" }: { profile: Profile; title?: string }) {
@@ -49,9 +48,10 @@ export function RegistrationStatusPill({ profile, testID }: { profile: Pick<Prof
 }
 
 export function MemberIdCard({ profile }: { profile: Profile }) {
+  const enter = useResultEnter();
   const membership = profile.membership;
   return (
-    <Animated.View entering={CARD_ENTER}>
+    <Animated.View entering={enter}>
       <View
         testID="member-card"
         style={{
