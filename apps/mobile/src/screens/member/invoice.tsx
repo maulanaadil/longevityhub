@@ -49,6 +49,7 @@ export function MemberInvoice() {
               <Title>Tagihan</Title>
               <EmptyState
                 testID="invoice-empty"
+                icon={{ ios: "doc.text", android: "receipt_long", web: "receipt_long" }}
                 title="Belum ada tagihan"
                 message="Pilih paket dan periode di tab Paket untuk membuat tagihan."
               />

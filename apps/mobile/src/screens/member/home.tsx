@@ -8,7 +8,7 @@ import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { ActionGrid, type QuickAction } from "@/components/action-grid";
 import { Avatar } from "@/components/avatar";
-import { BrandHeader, BrandScreen, HeaderName, SummaryCard } from "@/components/brand-header";
+import { BrandHeader, BrandScreen, FloatingCard, HeaderName, ON_BRAND_PLACEHOLDER, SummaryCard } from "@/components/brand-header";
 import { Button } from "@/components/button";
 import { Body, Card, Heading } from "@/components/card";
 import { ProgressTrack } from "@/components/header";
@@ -17,7 +17,7 @@ import { NotificationBell } from "@/components/notification-bell";
 import { RegistrationStatusPill, ScreeningCard, ScreeningResult } from "@/components/profile";
 import { PressableScale } from "@/components/pressable-scale";
 import { MySchedulesCard } from "@/components/schedule";
-import { ErrorState, LoadingState } from "@/components/states";
+import { ErrorState, Skeleton } from "@/components/states";
 import { StatusPill } from "@/components/status-pill";
 import { isEligible } from "@/hooks/invoices/use-invoice";
 import { useRegistration } from "@/hooks/registration/use-registration";
@@ -81,7 +81,7 @@ export function MemberHome() {
 
   if (profile === undefined) {
     if (registration.error) return <ErrorState error={registration.error} onRetry={() => registration.refetch()} />;
-    return <LoadingState />;
+    return <HomeSkeleton />;
   }
   if (profile === null) return <Onboarding mode="complete-profile" />;
 
@@ -128,6 +128,33 @@ export function MemberHome() {
       )}
       {profile.screening?.eligibility === "LAYAK_BERSYARAT" && <ScreeningResult screening={profile.screening} />}
     </BrandScreen>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <View testID="home-loading" accessible accessibilityLabel="Memuat beranda" style={{ flex: 1 }}>
+      <BrandScreen
+        header={
+          <BrandHeader>
+            <View style={{ gap: 10 }}>
+              <Skeleton width={180} height={15} tint={ON_BRAND_PLACEHOLDER} />
+              <Skeleton width={240} height={26} tint={ON_BRAND_PLACEHOLDER} />
+            </View>
+          </BrandHeader>
+        }
+        floating={
+          <FloatingCard>
+            <View style={{ flexDirection: "row", gap: 18 }}>
+              <Skeleton width="45%" height={40} />
+              <Skeleton width="45%" height={40} />
+            </View>
+          </FloatingCard>
+        }>
+        <Skeleton height={86} radius={20} />
+        <Skeleton height={220} radius={20} />
+      </BrandScreen>
+    </View>
   );
 }
 

@@ -1,16 +1,46 @@
-import { ActivityIndicator, Text, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { SymbolView } from "expo-symbols";
+import { ActivityIndicator, Text, View, type DimensionValue } from "react-native";
+import { EaseView } from "react-native-ease";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
+import type { Symbol } from "@/components/list";
 import { ApiError } from "@/config/http";
-import { NOTICE_ENTER } from "@/lib/motion";
+import { NOTICE_ENTER, SPINNER_ENTER } from "@/lib/motion";
 import { brand, colors } from "@/theme/colors";
 
 export function LoadingState() {
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32, backgroundColor: colors.background }}>
-      <ActivityIndicator color={brand.primary} />
+      <Animated.View entering={SPINNER_ENTER}>
+        <ActivityIndicator color={brand.primary} accessibilityLabel="Memuat" />
+      </Animated.View>
     </View>
+  );
+}
+
+const PULSE = { type: "timing", duration: 900, easing: "easeInOut", loop: "reverse" } as const;
+
+/** The pulse runs natively (Core Animation, Android Animator), so it keeps breathing while JS is busy loading. */
+export function Skeleton({
+  width = "100%",
+  height,
+  radius = 8,
+  tint = colors.fill,
+}: {
+  width?: DimensionValue;
+  height: number;
+  radius?: number;
+  tint?: string;
+}) {
+  const reduced = useReducedMotion();
+  return (
+    <EaseView
+      initialAnimate={{ opacity: 1 }}
+      animate={{ opacity: reduced ? 1 : 0.5 }}
+      transition={reduced ? { type: "none" } : PULSE}
+      style={{ width, height, borderRadius: radius, borderCurve: "continuous", backgroundColor: tint }}
+    />
   );
 }
 
@@ -32,7 +62,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => 
   );
 }
 
-export function EmptyState({ title, message, testID }: { title: string; message: string; testID?: string }) {
+export function EmptyState({ title, message, icon, testID }: { title: string; message: string; icon?: Symbol; testID?: string }) {
   return (
     <View
       testID={testID}
@@ -43,6 +73,7 @@ export function EmptyState({ title, message, testID }: { title: string; message:
         borderCurve: "continuous",
         backgroundColor: colors.fill,
       }}>
+      {icon && <SymbolView name={icon} tintColor={colors.secondaryLabel} size={28} style={{ marginBottom: 4 }} />}
       <Text style={{ color: colors.label, fontSize: 17, fontWeight: "600" }}>{title}</Text>
       <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>{message}</Text>
     </View>

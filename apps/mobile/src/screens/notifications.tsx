@@ -53,6 +53,7 @@ export function NotificationsScreen() {
         ListEmptyComponent={
           <EmptyState
             testID="notifications-empty"
+            icon={{ ios: "bell", android: "notifications", web: "notifications" }}
             title="Belum ada pemberitahuan"
             message="Kabar tentang program, jadwal, dan sesi komunitas Anda muncul di sini."
           />

@@ -42,6 +42,7 @@ export function MemberCommunityScreen() {
         {items.length === 0 ? (
           <EmptyState
             testID="member-community-empty"
+            icon={{ ios: "person.3", android: "groups", web: "groups" }}
             title="Belum ada sesi untuk Anda"
             message="Setelah program 12 minggu Anda dimulai, Anda otomatis terdaftar di sesi komunitas mingguan di Hub. Kami kirim pemberitahuan."
           />

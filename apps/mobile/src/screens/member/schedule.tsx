@@ -90,6 +90,7 @@ export function MemberScheduleScreen() {
         <Title>Jadwal</Title>
         <EmptyState
           testID="schedule-unregistered"
+          icon={{ ios: "calendar", android: "event", web: "event" }}
           title="Jadwal belum tersedia"
           message="Jadwal kunjungan dan sesi Anda muncul di sini setelah pendaftaran selesai."
         />
