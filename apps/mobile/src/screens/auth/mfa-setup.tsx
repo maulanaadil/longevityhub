@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,10 +24,10 @@ export function MfaSetup() {
   const verify = useMutation({
     mutationFn: () => api.identity.v1.auth.verifyMfa(code),
     onSuccess: async (tokens) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       await setTokens(tokens);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   useEffect(() => {

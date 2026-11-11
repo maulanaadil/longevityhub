@@ -1,7 +1,7 @@
 import type { MembershipView, ProfileView, ScheduleType, VerifyRegistrationRequest } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -50,10 +50,10 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
   const verify = useMutation({
     mutationFn: (review: VerifyRegistrationRequest) => api.member.v1.verification.verify(profileId, review),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const confirmVerify = () =>

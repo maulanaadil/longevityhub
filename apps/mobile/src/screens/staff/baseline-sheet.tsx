@@ -7,8 +7,8 @@ import {
   type BaselineDomain,
   type RecordBaselineRequest,
 } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -46,11 +46,11 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
     mutationFn: () =>
       api.member.v1.passport.recordBaseline(profileId, domain, current ? { ...body, changeReason: changeReason.trim() } : body),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setBaseline(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (

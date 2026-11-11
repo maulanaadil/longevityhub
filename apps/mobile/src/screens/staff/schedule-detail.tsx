@@ -1,6 +1,6 @@
 import type { ScheduleType, ScheduleView, UpdateScheduleRequest } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, View } from "react-native";
@@ -39,11 +39,11 @@ export function ScheduleDetail({ scheduleId, newSchedulePath }: Props) {
   const update = useMutation({
     mutationFn: (body: UpdateScheduleRequest) => api.member.v1.schedules.update(scheduleId, body),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache.update(view);
       setNewStart(null);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const schedule = detail.data;

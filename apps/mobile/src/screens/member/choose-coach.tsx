@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -25,11 +25,11 @@ export function ChooseCoachScreen() {
   const save = useMutation({
     mutationFn: () => api.member.v1.program.chooseCoach(selected!),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
       router.dismissTo("/home");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   if (coaches.isPending) return <LoadingState />;

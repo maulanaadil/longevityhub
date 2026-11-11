@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text } from "react-native";
@@ -17,11 +17,11 @@ export function RejectProofSheet({ invoiceId }: { invoiceId: string }) {
   const reject = useMutation({
     mutationFn: () => api.member.v1.invoices.rejectProof(invoiceId, { reason: reason.trim() }),
     onSuccess: (view) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.destructive();
       cache(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (

@@ -10,9 +10,8 @@ import {
   type MealTime,
   type ProgramDetailView,
 } from "@repo/contracts";
-import { ChoiceField } from "@repo/ui/native";
+import { ChoiceField, haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState, type ReactNode } from "react";
@@ -80,11 +79,11 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
   const submit = useMutation({
     mutationFn: () => api.member.v1.program.submitVersion(program.programId, ProgramContent.parse(toContent(draft))),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (

@@ -1,6 +1,6 @@
 import { AGREEMENT_DOCUMENTS, AgreementType, type AgreementDocument, type SubmitAgreementsRequest } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -74,15 +74,15 @@ export function AgreementsForm() {
       return api.member.v1.agreements.submit(body);
     },
     onSuccess: (profile) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setRegistration(profile);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const next = () => {
-    Haptics.selectionAsync();
+    haptic.selection();
     if (last) submit.mutate();
     else setPage(page + 1);
   };

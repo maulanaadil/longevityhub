@@ -1,6 +1,6 @@
 import type { ProgramView } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Alert, Text, View } from "react-native";
 
@@ -31,11 +31,11 @@ export function MemberProgramScreen() {
   const approve = useMutation({
     mutationFn: () => api.member.v1.program.decide({ decision: "DISETUJUI" }),
     onSuccess: (profile) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(profile);
       router.replace("/choose-coach");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   if (program.isPending) return <LoadingState />;

@@ -1,6 +1,6 @@
 import type { BillingPeriod, PackageView } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Text, View } from "react-native";
@@ -109,11 +109,11 @@ function ChoosePackage({ pkg, period }: { pkg: PackageView; period: BillingPerio
   const create = useMutation({
     mutationFn: () => api.member.v1.invoices.create({ packageId: pkg.packageId, period }),
     onSuccess: (invoice) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setInvoice(invoice);
       router.push("/invoice");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   if (!profile || !isEligible(profile)) {

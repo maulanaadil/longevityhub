@@ -28,6 +28,7 @@ export function Segmented<T extends string>({ value, options, onChange, testIDPr
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
+            selection={!selected}
             containerStyle={{ flexGrow: 1 }}
             style={{
               minHeight: 40,

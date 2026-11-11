@@ -1,6 +1,6 @@
 import { DIRECTIVES_BY_STATUS, type DecideScreeningRequest, type HealthStatus, type ScreeningDirective } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
@@ -142,10 +142,10 @@ function ResultForm({ screeningId }: { screeningId: string }) {
       return api.member.v1.screening.decide(screeningId, body);
     },
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const ready =

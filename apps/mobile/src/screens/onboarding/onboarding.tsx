@@ -1,6 +1,6 @@
 import type { RegisterProfileRequest } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
@@ -94,7 +94,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
       }
     },
     onSuccess: async ({ tokens, profile }) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       if (profile) setRegistration(profile);
       else queryClient.removeQueries({ queryKey: keys.registration });
       await useIntro.getState().start(tokens, () => setTokens(tokens));
@@ -103,7 +103,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
       else store.set({ pendingTokens: null, password: "" });
     },
     onError: (error) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       showFieldErrors(fieldErrorsFrom(error));
     },
   });
@@ -111,7 +111,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
   const completeProfile = useMutation({
     mutationFn: () => api.member.v1.registration.register(profileBody(useOnboarding.getState())),
     onSuccess: (profile) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setRegistration(profile);
       useOnboarding.getState().reset();
     },
@@ -120,7 +120,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
         queryClient.invalidateQueries({ queryKey: keys.registration });
         return;
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       showFieldErrors(fieldErrorsFrom(error));
     },
   });
@@ -132,7 +132,7 @@ export function Onboarding({ mode }: { mode: Mode }) {
     const stepErrors = validateStep(step, useOnboarding.getState());
     setErrors(stepErrors);
     if (Object.keys(stepErrors).length) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
       return;
     }
     if (last) {

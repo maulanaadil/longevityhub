@@ -1,6 +1,6 @@
 import { ONBOARDING_GUIDE, type MembershipView } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
@@ -30,11 +30,11 @@ export function MemberOnboarding() {
   const complete = useMutation({
     mutationFn: () => api.member.v1.membership.completeOnboarding({ version: ONBOARDING_GUIDE.version }),
     onSuccess: (profile) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setRegistration(profile);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   if (registration.data === undefined) {

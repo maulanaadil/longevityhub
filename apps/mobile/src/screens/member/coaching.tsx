@@ -1,6 +1,6 @@
 import { LocalDate, type CoachingOptions } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -60,7 +60,7 @@ export function CoachingScreen() {
   const submit = useMutation({
     mutationFn: () => api.member.v1.coaching.bookSession({ date: exact!.date, time: chosenTime! }),
     onSuccess: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache();
       setDate(undefined);
       setTime(undefined);
@@ -68,7 +68,7 @@ export function CoachingScreen() {
       page.current?.scrollTo({ y: 0, animated: true });
     },
     onError: (error) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       if (error instanceof ApiError && (error.code === "SLOT_UNAVAILABLE" || error.code === "COACHING_WEEK_TAKEN")) {
         setTime(undefined);
         options.refetch();

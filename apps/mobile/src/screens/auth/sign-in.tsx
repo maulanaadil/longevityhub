@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
@@ -34,7 +34,7 @@ export function SignIn() {
         ...(needsTotp && totpCode ? { totpCode } : {}),
       }),
     onSuccess: async (tokens) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       Keyboard.dismiss();
       await useIntro.getState().start(tokens, () => setTokens(tokens));
     },
@@ -43,7 +43,7 @@ export function SignIn() {
         setNeedsTotp(true);
         return;
       }
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
     },
   });
 

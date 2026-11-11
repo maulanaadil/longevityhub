@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text } from "react-native";
@@ -20,11 +20,11 @@ export function ProgramRejectSheet() {
   const reject = useMutation({
     mutationFn: () => api.member.v1.program.decide({ decision: "DITOLAK", reason: reason.trim() }),
     onSuccess: (profile) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.destructive();
       cache(profile);
       router.dismissTo("/home");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (
