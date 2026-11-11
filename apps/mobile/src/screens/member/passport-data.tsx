@@ -106,7 +106,7 @@ export function PassportDataForm() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
-      <ScreenScroll testID="passport-data-form" hasTopBar>
+      <ScreenScroll testID="passport-data-form" hasTopBar doneBar>
         <Title subtitle="Data ini dicetak di Paspor Sehat Anda dan hanya digunakan untuk menghubungi Anda atau keluarga saat keadaan darurat.">
           Data diri & kontak darurat
         </Title>

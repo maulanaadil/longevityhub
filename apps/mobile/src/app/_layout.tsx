@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { LogoIntro } from "@/components/logo-intro";
@@ -51,33 +52,35 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <QueryClientProvider client={queryClient}>
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: reduced ? "fade" : "default",
-            contentStyle: { backgroundColor: colors.background },
-          }}>
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard={mfaPending}>
-            <Stack.Screen name="mfa" />
-          </Stack.Protected>
-          <Stack.Protected guard={isMember}>
-            <Stack.Screen name="(member)" />
-          </Stack.Protected>
-          <Stack.Protected guard={isStaff}>
-            <Stack.Screen name="(staff)" />
-          </Stack.Protected>
-          <Stack.Protected guard={isMember || isStaff}>
-            <Stack.Screen name="notifications" />
-          </Stack.Protected>
-        </Stack>
-        {(introHolding || (introFor && introFor === user?.id && (isMember || isStaff))) && (
-          <LogoIntro onAssembled={commitIntro} onDone={finishIntro} />
-        )}
-      </QueryClientProvider>
+      <KeyboardProvider>
+        <QueryClientProvider client={queryClient}>
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              animation: reduced ? "fade" : "default",
+              contentStyle: { backgroundColor: colors.background },
+            }}>
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="(auth)" />
+            </Stack.Protected>
+            <Stack.Protected guard={mfaPending}>
+              <Stack.Screen name="mfa" />
+            </Stack.Protected>
+            <Stack.Protected guard={isMember}>
+              <Stack.Screen name="(member)" />
+            </Stack.Protected>
+            <Stack.Protected guard={isStaff}>
+              <Stack.Screen name="(staff)" />
+            </Stack.Protected>
+            <Stack.Protected guard={isMember || isStaff}>
+              <Stack.Screen name="notifications" />
+            </Stack.Protected>
+          </Stack>
+          {(introHolding || (introFor && introFor === user?.id && (isMember || isStaff))) && (
+            <LogoIntro onAssembled={commitIntro} onDone={finishIntro} />
+          )}
+        </QueryClientProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

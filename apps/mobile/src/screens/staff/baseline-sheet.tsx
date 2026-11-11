@@ -11,9 +11,10 @@ import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { KeyboardScroll } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
@@ -54,10 +55,7 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
   });
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
+    <KeyboardScroll
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, paddingTop: 32, gap: 24 }}>
       <View style={{ gap: 8 }}>
@@ -134,6 +132,6 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
         disabled={!ready}
         onPress={() => save.mutate()}
       />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

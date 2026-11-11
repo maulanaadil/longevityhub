@@ -89,7 +89,7 @@ function BuilderForm({ program }: { program: ProgramDetailView }) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
-      <ScreenScroll testID="program-builder" hasTopBar contentGap={8}>
+      <ScreenScroll testID="program-builder" hasTopBar contentGap={8} doneBar>
         <Title subtitle={`${program.profile.fullName} · 12 minggu`}>{revising ? "Revisi program" : "Susun program"}</Title>
         {rejection && (
           <View

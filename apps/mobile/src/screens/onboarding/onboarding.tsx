@@ -3,7 +3,7 @@ import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,6 +11,7 @@ import { useIntro } from "@/lib/intro";
 import { useStepEnter } from "@/lib/motion";
 import { Button } from "@/components/button";
 import { TopBar } from "@/components/header";
+import { KeyboardScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { useSetRegistration } from "@/hooks/registration/use-registration";
 import { ApiError } from "@/config/http";
@@ -164,36 +165,33 @@ export function Onboarding({ mode }: { mode: Mode }) {
         onBack={mode === "sign-up" || index > 0 ? onBack : undefined}
         progress={(index + 1) / steps.length}
       />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          style={{ flex: 1 }}
-          contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: insets.bottom + 32 }}>
-          <Animated.View key={step} entering={entering} style={{ gap: 32 }}>
-            <View style={{ gap: 10 }}>
-              {mode === "complete-profile" && index === 0 && (
-                <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
-                  Akun Anda sudah dibuat. Lengkapi data diri agar admin Hub dapat memverifikasi pendaftaran Anda.
-                </Text>
-              )}
-              <Text accessibilityRole="header" testID={`onboarding-title-${step}`} style={type.title}>
-                {copy.title}
+      <KeyboardScroll
+        doneBar
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 16, paddingBottom: insets.bottom + 32 }}>
+        <Animated.View key={step} entering={entering} style={{ gap: 32 }}>
+          <View style={{ gap: 10 }}>
+            {mode === "complete-profile" && index === 0 && (
+              <Text style={{ color: colors.secondaryLabel, fontSize: 15, lineHeight: 21 }}>
+                Akun Anda sudah dibuat. Lengkapi data diri agar admin Hub dapat memverifikasi pendaftaran Anda.
               </Text>
-              {copy.subtitle && <Text style={{ color: colors.secondaryLabel, fontSize: 17, lineHeight: 24 }}>{copy.subtitle}</Text>}
-            </View>
-            <Step draft={draft} update={update} errors={errors} onSubmitEditing={onContinue} />
-            {last && !fieldErrorShown && <InlineError error={submit.error} />}
-            <Button
-              testID={last ? "onboarding-submit" : `onboarding-continue-${step}`}
-              label={last ? submitLabel : "Lanjut"}
-              loading={last && submit.isPending}
-              disabled={!isStepFilled(step, draft)}
-              onPress={onContinue}
-            />
-          </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+            )}
+            <Text accessibilityRole="header" testID={`onboarding-title-${step}`} style={type.title}>
+              {copy.title}
+            </Text>
+            {copy.subtitle && <Text style={{ color: colors.secondaryLabel, fontSize: 17, lineHeight: 24 }}>{copy.subtitle}</Text>}
+          </View>
+          <Step draft={draft} update={update} errors={errors} onSubmitEditing={onContinue} />
+          {last && !fieldErrorShown && <InlineError error={submit.error} />}
+          <Button
+            testID={last ? "onboarding-submit" : `onboarding-continue-${step}`}
+            label={last ? submitLabel : "Lanjut"}
+            loading={last && submit.isPending}
+            disabled={!isStepFilled(step, draft)}
+            onPress={onContinue}
+          />
+        </Animated.View>
+      </KeyboardScroll>
     </View>
   );
 }

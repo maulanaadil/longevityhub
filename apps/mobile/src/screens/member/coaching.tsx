@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
+import type { KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { Button } from "@/components/button";
@@ -44,7 +45,7 @@ export function CoachingScreen() {
   });
   const [time, setTime] = useState<string>();
 
-  const page = useRef<ScrollView>(null);
+  const page = useRef<KeyboardAwareScrollViewRef>(null);
   const scroll = useRef<ScrollView>(null);
   const scrolledTo = useRef<string>(undefined);
 

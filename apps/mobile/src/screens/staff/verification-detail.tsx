@@ -85,6 +85,7 @@ export function VerificationDetail({ profileId }: { profileId: string }) {
         <ScreenScroll
           testID="registration-detail"
           hasTopBar
+          doneBar
           refreshControl={<Refresh refreshing={detail.isRefetching} onRefresh={() => detail.refetch()} />}>
           <View style={{ gap: 12 }}>
             <Title>{profile.fullName}</Title>
