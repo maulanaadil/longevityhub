@@ -38,6 +38,7 @@ export function FilterChips<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected }}
             onPress={() => onChange(o.value)}
+            selection={!selected}
             style={{
               minHeight: 40,
               paddingHorizontal: 16,

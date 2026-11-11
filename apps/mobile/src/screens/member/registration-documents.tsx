@@ -3,9 +3,9 @@ import {
   type RegistrationDocumentType,
   type RegistrationDocumentView,
 } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
 import * as Device from "expo-device";
-import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
@@ -168,11 +168,11 @@ export function DocumentCard({
     },
     onSettled: () => setCompressing(null),
     onSuccess: (profile, file) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       if (file.contentType.startsWith("image/")) setPreview(file.uri);
       setRegistration(profile);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const progressLabel =

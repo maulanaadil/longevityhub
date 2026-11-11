@@ -1,4 +1,4 @@
-import * as Haptics from "expo-haptics";
+import { haptic } from "@repo/ui/native";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { AppState, Text, View } from "react-native";
@@ -80,7 +80,7 @@ export function MemberScheduleScreen() {
   };
 
   const select = (key: string, back = false) => {
-    Haptics.selectionAsync();
+    haptic.selection();
     setPick({ key, back });
   };
 
@@ -90,6 +90,7 @@ export function MemberScheduleScreen() {
         <Title>Jadwal</Title>
         <EmptyState
           testID="schedule-unregistered"
+          icon={{ ios: "calendar", android: "event", web: "event" }}
           title="Jadwal belum tersedia"
           message="Jadwal kunjungan dan sesi Anda muncul di sini setelah pendaftaran selesai."
         />

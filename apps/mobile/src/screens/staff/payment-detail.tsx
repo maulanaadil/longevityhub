@@ -1,6 +1,6 @@
 import type { StaffInvoiceView } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -34,10 +34,10 @@ export function PaymentDetail({ invoiceId }: { invoiceId: string }) {
   const verify = useMutation({
     mutationFn: () => api.member.v1.invoices.verify(invoiceId),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const invoice = detail.data;

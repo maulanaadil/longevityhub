@@ -10,6 +10,7 @@ import type { Symbol } from "@/components/list";
 import { brand, colors } from "@/theme/colors";
 
 export const ON_BRAND_MUTED = "rgba(255,255,255,0.78)";
+export const ON_BRAND_PLACEHOLDER = "rgba(255,255,255,0.22)";
 const OVERLAP = 44;
 
 export function BrandMark() {

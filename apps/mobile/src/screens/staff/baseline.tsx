@@ -1,6 +1,6 @@
 import type { BaselineDomain } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { View } from "react-native";
 
@@ -24,10 +24,10 @@ export function StaffBaseline({ profileId }: { profileId: string }) {
   const validate = useMutation({
     mutationFn: (domain: BaselineDomain) => api.member.v1.passport.validateBaseline(profileId, domain),
     onSuccess: (next) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setBaseline(next);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const validated = view?.domains.filter((d) => d.current?.validatedAt).length ?? 0;

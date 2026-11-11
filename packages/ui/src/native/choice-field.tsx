@@ -149,6 +149,7 @@ function Option({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
+      selection={!selected}
       containerStyle={{ flexGrow: 1 }}
       style={{
         opacity: disabled ? 0.5 : 1,

@@ -1,10 +1,11 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { Text } from "react-native";
 
 import { Button } from "@/components/button";
+import { KeyboardScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
 import { useMemberProgramCache } from "@/hooks/program/use-program";
@@ -20,20 +21,17 @@ export function ProgramRejectSheet() {
   const reject = useMutation({
     mutationFn: () => api.member.v1.program.decide({ decision: "DITOLAK", reason: reason.trim() }),
     onSuccess: (profile) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.destructive();
       cache(profile);
       router.dismissTo("/home");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (
-    <ScrollView
+    <KeyboardScroll
       testID="program-reject-sheet"
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
-      style={{ backgroundColor: colors.background }}
+            style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, paddingTop: 32, gap: 24 }}>
       <Text accessibilityRole="header" style={[type.title, { fontSize: 26, lineHeight: 32 }]}>
         Apa yang belum sesuai?
@@ -59,6 +57,6 @@ export function ProgramRejectSheet() {
         disabled={length < MIN}
         onPress={() => reject.mutate()}
       />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

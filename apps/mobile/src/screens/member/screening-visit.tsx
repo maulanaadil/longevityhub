@@ -1,6 +1,6 @@
 import type { ScreeningVisitOptions } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -37,13 +37,13 @@ export function ScreeningVisitScreen() {
   const submit = useMutation({
     mutationFn: () => api.member.v1.schedules.bookScreeningVisit({ date: day!.date, time: time!, doctorUserId }),
     onSuccess: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       client.invalidateQueries({ queryKey: keys.mySchedules });
       client.invalidateQueries({ queryKey: keys.registration });
       router.back();
     },
     onError: (error) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       if (error instanceof ApiError && error.code === "SLOT_UNAVAILABLE") {
         setTime(undefined);
         options.refetch();

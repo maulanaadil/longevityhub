@@ -1,6 +1,7 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Text, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -39,7 +40,8 @@ export function KtpCamera({ visible, onCapture, onClose }: Props) {
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "black" }}>
+      {/* Android opens a Modal in its own window, outside the app's gesture root, so the buttons need their own. */}
+      <GestureHandlerRootView style={{ flex: 1, backgroundColor: "black" }}>
         {permission?.granted && <CameraView ref={camera} facing="back" style={{ flex: 1 }} />}
         <View style={{ position: "absolute", inset: 0 }}>
           <View style={{ flex: 1, backgroundColor: SHADE, justifyContent: "flex-end", padding: SIDE }}>
@@ -69,7 +71,7 @@ export function KtpCamera({ visible, onCapture, onClose }: Props) {
             <Button testID="ktp-camera-close" label="Batal" variant="secondary" onPress={onClose} />
           </View>
         </View>
-      </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

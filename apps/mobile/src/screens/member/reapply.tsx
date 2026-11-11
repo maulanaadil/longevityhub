@@ -1,5 +1,5 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { View } from "react-native";
 
@@ -22,11 +22,11 @@ export function Reapply() {
   const submit = useMutation({
     mutationFn: () => api.member.v1.registration.reapply(),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setRegistration(view);
       router.replace("/registration-documents");
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (

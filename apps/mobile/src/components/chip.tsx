@@ -23,6 +23,7 @@ export function Chip({
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
+      selection={!selected}
       style={{
         minWidth: 76,
         minHeight: 48,

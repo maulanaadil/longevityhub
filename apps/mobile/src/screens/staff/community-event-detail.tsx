@@ -1,7 +1,6 @@
 import { ATTENDANCE_LABEL, Attendance, type CommunityEventView } from "@repo/contracts";
-import { ChoiceChips } from "@repo/ui/native";
+import { ChoiceChips, haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Alert, Text, View } from "react-native";
 
@@ -45,21 +44,18 @@ export function CommunityEventDetail({ eventId }: { eventId: string }) {
   const detail = useCommunityEvent(eventId);
   const cache = useCommunityCache();
 
-  const onError = () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  const onError = () => haptic.error();
   const cancel = useMutation({
     mutationFn: () => api.member.v1.community.cancel(eventId),
     onSuccess: (view: CommunityEventView) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache(view);
     },
     onError,
   });
   const mark = useMutation({
     mutationFn: (items: { profileId: string; attendance: Attendance }[]) => api.member.v1.community.recordAttendance(eventId, { items }),
-    onSuccess: (view: CommunityEventView) => {
-      Haptics.selectionAsync();
-      cache(view);
-    },
+    onSuccess: cache,
     onError,
   });
 

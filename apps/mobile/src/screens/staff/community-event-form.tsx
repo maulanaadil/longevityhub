@@ -1,6 +1,6 @@
 import { PROGRAM_WEEKS } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
@@ -69,17 +69,17 @@ export function CommunityEventForm() {
         notes: notes.trim() || undefined,
       }),
     onSuccess: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache();
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const onSubmit = () => {
     setAttempted(true);
     if (Object.values(errors).some(Boolean)) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
       return;
     }
     submit.mutate();
@@ -177,7 +177,7 @@ function WeekStepper({ value, onChange }: { value: number; onChange: (value: num
   const step = (delta: number) => {
     const next = Math.min(PROGRAM_WEEKS, Math.max(1, value + delta));
     if (next !== value) {
-      Haptics.selectionAsync();
+      haptic.selection();
       onChange(next);
     }
   };

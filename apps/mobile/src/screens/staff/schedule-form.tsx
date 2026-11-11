@@ -1,6 +1,6 @@
 import { ScheduleType } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -90,17 +90,17 @@ export function ScheduleForm({ profileId, fullName, initialType }: Props) {
         notes: notes.trim() || undefined,
       }),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       cache.update(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const onSubmit = () => {
     setAttempted(true);
     if (locationValue.trim().length < 2 || (screening && !officer)) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
       return;
     }
     submit.mutate();

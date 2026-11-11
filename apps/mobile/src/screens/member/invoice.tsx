@@ -1,6 +1,6 @@
 import type { InvoiceView } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -49,6 +49,7 @@ export function MemberInvoice() {
               <Title>Tagihan</Title>
               <EmptyState
                 testID="invoice-empty"
+                icon={{ ios: "doc.text", android: "receipt_long", web: "receipt_long" }}
                 title="Belum ada tagihan"
                 message="Pilih paket dan periode di tab Paket untuk membuat tagihan."
               />
@@ -112,16 +113,16 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   const upload = useMutation({
     mutationFn: (file: PickedProof) => uploadProof(invoice.invoiceId, file, setProgress),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setInvoice(view);
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const sync = useMutation({
     mutationFn: () => api.member.v1.invoices.syncPayment(invoice.invoiceId),
     onSuccess: (view) => {
-      if (view.status === "LUNAS") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (view.status === "LUNAS") haptic.celebrate();
       setInvoice(view);
     },
     onError: refreshInvoice,
@@ -131,7 +132,7 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
     mutationFn: () => openCheckout(invoice.invoiceId),
     onSuccess: () => sync.mutate(),
     onError: () => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      haptic.error();
       refreshInvoice();
     },
   });
@@ -139,11 +140,11 @@ function PaymentActions({ invoice }: { invoice: InvoiceView }) {
   const cancel = useMutation({
     mutationFn: () => api.member.v1.invoices.cancel(invoice.invoiceId),
     onSuccess: (view) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.destructive();
       setInvoice(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const pick = async () => {

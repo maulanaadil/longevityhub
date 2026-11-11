@@ -1,46 +1,46 @@
-import { useState, type ReactNode } from "react";
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { cubicBezier, useReducedMotion } from "react-native-reanimated";
+import { createAnimatedPressable, type CustomPressableProps } from "pressto";
+import type { ReactNode } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
+import { Easing, useReducedMotion, withTiming } from "react-native-reanimated";
 
-const EASE_OUT = cubicBezier(0.23, 1, 0.32, 1);
+import { haptic } from "./haptics";
 
-type Props = Omit<PressableProps, "children" | "style"> & {
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const PRESSED_SCALE = 0.97;
+
+/** Press lands fast and releases slowly, so the control feels like it gives under the finger. */
+const ScaleOnPress = createAnimatedPressable((_progress, { isPressed, config }) => {
+  "worklet";
+  return {
+    transform: [
+      { scale: withTiming(isPressed ? config.minScale : 1, { duration: isPressed ? 100 : 220, easing: EASE_OUT }) },
+    ],
+  };
+});
+
+type Props = Omit<CustomPressableProps, "children" | "style" | "onPress"> & {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   containerStyle?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  /** Ticks like a picker for controls that choose between options. */
+  selection?: boolean;
 };
 
-/** Press feedback on press-in: 3% scale, 120ms strong ease-out (animate-expo recipe). */
-export function PressableScale({ children, style, containerStyle, disabled, ...rest }: Props) {
-  const [pressed, setPressed] = useState(false);
+export function PressableScale({ children, style, containerStyle, onPress, selection, ...rest }: Props) {
   const reduced = useReducedMotion();
   return (
-    <Pressable
+    <ScaleOnPress
       {...rest}
-      style={containerStyle}
-      disabled={disabled}
-      hitSlop={8}
-      pressRetentionOffset={16}
-      onPressIn={(e) => {
-        setPressed(true);
-        rest.onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        setPressed(false);
-        rest.onPressOut?.(e);
+      hitSlop={rest.hitSlop ?? 8}
+      rippleColor={rest.rippleColor ?? "transparent"}
+      config={{ minScale: reduced ? 1 : PRESSED_SCALE }}
+      style={[containerStyle, style]}
+      onPress={() => {
+        if (selection) haptic.selection();
+        onPress?.();
       }}>
-      <Animated.View
-        style={[
-          {
-            transform: [{ scale: pressed && !reduced && !disabled ? 0.97 : 1 }],
-            transitionProperty: "transform",
-            transitionDuration: 120,
-            transitionTimingFunction: EASE_OUT,
-          },
-          style,
-        ]}>
-        {children}
-      </Animated.View>
-    </Pressable>
+      {children}
+    </ScaleOnPress>
   );
 }

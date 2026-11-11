@@ -7,13 +7,14 @@ import {
   type BaselineDomain,
   type RecordBaselineRequest,
 } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { KeyboardScroll } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
@@ -46,18 +47,15 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
     mutationFn: () =>
       api.member.v1.passport.recordBaseline(profileId, domain, current ? { ...body, changeReason: changeReason.trim() } : body),
     onSuccess: (view) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setBaseline(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
+    <KeyboardScroll
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, paddingTop: 32, gap: 24 }}>
       <View style={{ gap: 8 }}>
@@ -134,6 +132,6 @@ export function BaselineSheet({ profileId, domain }: { profileId: string; domain
         disabled={!ready}
         onPress={() => save.mutate()}
       />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

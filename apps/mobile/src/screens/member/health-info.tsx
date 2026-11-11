@@ -1,6 +1,6 @@
 import { RedFlag, type HealthInfoRequest } from "@repo/contracts";
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -43,11 +43,11 @@ export function HealthInfoForm() {
       return api.member.v1.screening.submitHealthInfo(body);
     },
     onSuccess: (screening) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       if (registration.data) setRegistration({ ...registration.data, screening });
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (

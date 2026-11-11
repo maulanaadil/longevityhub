@@ -1,7 +1,9 @@
-import type { ReactElement, ReactNode, Ref } from "react";
-import { Platform, RefreshControl, ScrollView, type RefreshControlProps } from "react-native";
+import type { ComponentProps, ReactElement, ReactNode, Ref } from "react";
+import { Platform, RefreshControl, type RefreshControlProps } from "react-native";
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { KEYBOARD_BAR_HEIGHT, KeyboardBar } from "@/components/keyboard-bar";
 import { brand, colors } from "@/theme/colors";
 
 /** iOS adjusts scroll insets for the status bar and native tab bar itself; Android needs explicit padding. */
@@ -15,29 +17,46 @@ export function Refresh({ refreshing, onRefresh }: { refreshing: boolean; onRefr
   return <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} colors={[brand.primary]} />;
 }
 
+type KeyboardScrollProps = ComponentProps<typeof KeyboardAwareScrollView> & {
+  doneBar?: boolean;
+};
+
+export function KeyboardScroll({ doneBar, ...props }: KeyboardScrollProps) {
+  return (
+    <>
+      <KeyboardAwareScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        bottomOffset={doneBar ? 24 + KEYBOARD_BAR_HEIGHT : 24}
+        {...props}
+      />
+      {doneBar && <KeyboardBar />}
+    </>
+  );
+}
+
 type Props = {
   children: ReactNode;
   testID?: string;
   hasTopBar?: boolean;
   contentGap?: number;
   refreshControl?: ReactElement<RefreshControlProps>;
-  ref?: Ref<ScrollView>;
+  ref?: Ref<KeyboardAwareScrollViewRef>;
+  doneBar?: boolean;
 };
 
-export function ScreenScroll({ children, testID, hasTopBar, contentGap, refreshControl, ref }: Props) {
+export function ScreenScroll({ children, testID, hasTopBar, contentGap, refreshControl, ref, doneBar }: Props) {
   const padding = useScreenPadding(hasTopBar);
   return (
-    <ScrollView
+    <KeyboardScroll
       ref={ref}
       testID={testID}
+      doneBar={doneBar}
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={[padding, contentGap === undefined ? undefined : { gap: contentGap }]}
       refreshControl={refreshControl}>
       {children}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

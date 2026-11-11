@@ -1,10 +1,11 @@
+import { haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
-import { ScrollView, Text } from "react-native";
+import { Text } from "react-native";
 
 import { Button } from "@/components/button";
+import { KeyboardScroll } from "@/components/screen";
 import { InlineError } from "@/components/states";
 import { TextField } from "@/components/text-field";
 import { usePaymentCache } from "@/hooks/invoices/use-payments";
@@ -17,18 +18,15 @@ export function RejectProofSheet({ invoiceId }: { invoiceId: string }) {
   const reject = useMutation({
     mutationFn: () => api.member.v1.invoices.rejectProof(invoiceId, { reason: reason.trim() }),
     onSuccess: (view) => {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      haptic.destructive();
       cache(view);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
-      automaticallyAdjustKeyboardInsets
+    <KeyboardScroll
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{ padding: 24, paddingTop: 32, gap: 24 }}>
       <Text accessibilityRole="header" style={[type.title, { fontSize: 26, lineHeight: 32 }]}>
@@ -56,6 +54,6 @@ export function RejectProofSheet({ invoiceId }: { invoiceId: string }) {
         disabled={reason.trim().length < 5}
         onPress={() => reject.mutate()}
       />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

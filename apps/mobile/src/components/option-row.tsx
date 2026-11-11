@@ -22,6 +22,7 @@ export function OptionRow({ label, description, selected, onPress, disabled, tes
       accessibilityState={{ selected, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
+      selection={!selected}
       style={{
         minHeight: 60,
         borderRadius: 16,

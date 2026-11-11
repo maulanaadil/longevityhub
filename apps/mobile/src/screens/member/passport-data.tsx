@@ -1,7 +1,6 @@
 import { EMERGENCY_RELATIONSHIPS, type CommunicationPreference, type PassportDataRequest, type ProfileView } from "@repo/contracts";
-import { ChoiceField } from "@repo/ui/native";
+import { ChoiceField, haptic } from "@repo/ui/native";
 import { useMutation } from "@tanstack/react-query";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -83,11 +82,11 @@ export function PassportDataForm() {
       return api.member.v1.membership.savePassportData(body);
     },
     onSuccess: (profile) => {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic.success();
       setRegistration(profile);
       router.back();
     },
-    onError: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),
+    onError: () => haptic.error(),
   });
 
   const serverErrors = apiFieldErrors(submit.error);
@@ -98,7 +97,7 @@ export function PassportDataForm() {
     setAttempted(true);
     const preference = draft.communicationPreference;
     if (!preference || Object.keys(validate(draft)).length > 0) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      haptic.warning();
       return;
     }
     submit.mutate(preference);
@@ -107,7 +106,7 @@ export function PassportDataForm() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <TopBar onBack={() => router.back()} />
-      <ScreenScroll testID="passport-data-form" hasTopBar>
+      <ScreenScroll testID="passport-data-form" hasTopBar doneBar>
         <Title subtitle="Data ini dicetak di Paspor Sehat Anda dan hanya digunakan untuk menghubungi Anda atau keluarga saat keadaan darurat.">
           Data diri & kontak darurat
         </Title>
