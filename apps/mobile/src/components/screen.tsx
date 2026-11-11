@@ -13,8 +13,9 @@ export const useScreenPadding = (hasTopBar = false) => {
   return { paddingHorizontal: 24, paddingTop: top, paddingBottom: 48, gap: 20 };
 };
 
-export function Refresh({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
-  return <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} colors={[brand.primary]} />;
+/** Android's ScrollView clones this with the native scroll view as its child and its outer style, so pass every prop through. */
+export function Refresh(props: RefreshControlProps) {
+  return <RefreshControl tintColor={brand.primary} colors={[brand.primary]} {...props} />;
 }
 
 type KeyboardScrollProps = ComponentProps<typeof KeyboardAwareScrollView> & {
